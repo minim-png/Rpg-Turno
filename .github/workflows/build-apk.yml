@@ -58,6 +58,29 @@ jobs:
           sed -i 's|<application|<application android:usesCleartextTraffic="true"|' AndroidManifest.xml
           grep -q 'INTERNET' AndroidManifest.xml || sed -i 's|<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>|<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>\n    <uses-permission android:name="android.permission.INTERNET"/>|' AndroidManifest.xml
 
+      - name: Write Kotlin fix script
+        run: |
+          mkdir -p "$RUNNER_TEMP/android/app"
+          cat > "$RUNNER_TEMP/android/app/fix_kotlin.py" << 'PYEOF'
+          s = open("build.gradle").read()
+          ins = (
+              "    constraints {\n"
+              "        implementation(\"org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.22\") {\n"
+              "            because(\"kotlin-stdlib-jdk7 is now a part of kotlin-stdlib\")\n"
+              "        }\n"
+              "        implementation(\"org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.22\") {\n"
+              "            because(\"kotlin-stdlib-jdk8 is now a part of kotlin-stdlib\")\n"
+              "        }\n"
+              "    }\n"
+          )
+          s = s.replace("dependencies {\n", "dependencies {\n" + ins, 1)
+          open("build.gradle", "w").write(s)
+          print("kotlin constraints added")
+          PYEOF
+
+      - name: Apply Kotlin fix
+        run: python3 "$RUNNER_TEMP/android/app/fix_kotlin.py"
+
       - name: Build debug APK
         run: |
           cd "$RUNNER_TEMP/android"
