@@ -70,6 +70,50 @@ Diagnóstico feito abrindo os GLBs (modelos Sketchfab convertidos de FBX):
   e pintados de preto (olhos amarelos mantidos). Covil marcado com espinhos
   de pedra, ossos e placa de aviso em (445, -140), encosta da montanha.
 
+# RESOLVIDO — bugs da 2ª rodada GLB (corrigidos 01/12 com ok do dono)
+
+- Causa raiz (gltfHolder não registrado) corrigida DENTRO do bindGltfModel
+  (agora ele mesmo registra g.userData.gltfHolder) → cíclope com clipes
+  Idle/Walk/Run/Attack funcionando no mapa e na arena; Guardião de Pedra
+  agora TROCA pro golem.glb.
+- Flutuação do cíclope: bindGltfModel agora calcula o bbox aplicando SKINNING
+  na CPU (computeGltfBox) — offset de chão correto para modelos esqueletais.
+- Guardião: sem mais "aperta E" — agora é monstro agressivo como o cíclope
+  (anda nas ruínas, persegue a 9.5, batalha por proximidade); golemAwaken
+  removido do fluxo; GLB sempre visível.
+- Dragão no mapa: ganhou branch própria (bater de asas + cauda + bounce) e
+  cor mais clara (0x8a4a28) pra aparecer na encosta.
+- Pedra do golem (golemThrow): já se FORMA na frente dele e cresce antes do
+  arremesso (confirmado no código; melhoria visual pendente se o dono achar).
+
+# NOVOS MODELOS DO DONO (01/12, 3ª rodada) — INSTALADOS
+
+- **models/player.glb (squire, 1MB):** NOVO PLAYER. Rig 17 ossos, clipes
+  Idle/Walk/Run, texturas embutidas. Capacete que ele segurava na mão
+  (prims Plate/Gilt/Slit) escondido. Fallback: humano procedural antigo se
+  o GLB falhar.
+- **models/knight.glb (2.6MB):** fonte das peças de ARMADURA (Plate, Gilt,
+  Mail, Slit, Plumes). As peças são TRANSPLANTADAS pro esqueleto do squire
+  (mesma ordem de ossos, confirmada) via SkinnedMesh.bind — seguem as
+  animações. Equipar armadura no inventário liga/desliga e MUDA A COR do
+  peitoral (leather=bronze, chain=aço claro, plate=original). Cabelo do
+  squire esconde quando armadura equipada (elmo fechado).
+- **Espada:** o knight.glb NÃO tinha espada visível (analisado por bbox/nuvem
+  de vértices). Espada feita em CUBOS no estilo aprovado, presa no OSSO Chest
+  (segue a animação), nas costas. Cor muda por tier (none=velha ferrugem,
+  iron=dourada, steel=aço, rune=azul rúnica).
+- **models/goblins.glb (do pack tower-defense):** 3 variantes estáticas
+  (Goblin_Bomber, Goblin_Spear, Goblin_WolfRider) usadas aleatoriamente por
+  goblin spawnado (wolf rider maior). Sem rig/anims — bob procedural.
+  O ZIP do pack ficou em prints/tower-defense.zip (futuro: esqueletos, orc,
+  wyvern etc.).
+- **Mapa grande:** tecla M (ou botão 🗺 no celular) abre overlay com o mundo
+  inteiro — regiões, estradas, casas, baús, monstros (boss em roxo), seta do
+  player. X ou M fecha.
+- ANIM DO PLAYER: clipes GLB (Idle parado, Walk andando, Run com Shift);
+  ataques na arena continuam com efeitos de corte (o modelo não tem clipe de
+  ataque); monta/desmonta do cavalo adaptado.
+
 # BUGS REPORTADOS (01/12, 2ª rodada GLB) — ANOTADOS, NÃO CORRIGIR AINDA
 
 Dono testou e reportou 6 problemas + 1 pedido. Diagnóstico feito lendo o código.

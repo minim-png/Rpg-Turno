@@ -497,3 +497,48 @@ body.touch.battle #joystick, body.touch.battle #mobile-buttons { display: none; 
   color: #ffd76a; border-color: #ffd76a;
   background: rgba(255,215,106,0.08);
 }
+
+#bigmap {
+  position: fixed; inset: 0;
+  background: rgba(8, 12, 20, 0.78);
+  display: flex; align-items: center; justify-content: center;
+  z-index: 60;
+}
+#bigmap.hidden { display: none; }
+#bigmap-panel {
+  position: relative;
+  background: #1a2332;
+  border: 2px solid #3a4a66;
+  border-radius: 14px;
+  padding: 14px 18px 10px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.55);
+  max-width: 94vw;
+}
+#bigmap-panel h2 {
+  margin: 0 0 10px;
+  color: #ffd76a;
+  font-size: 18px;
+  text-align: center;
+  letter-spacing: 1px;
+}
+#bigmap-canvas {
+  width: min(76vmin, 720px);
+  height: min(76vmin, 720px);
+  border-radius: 8px;
+  display: block;
+  border: 1px solid #2a364e;
+}
+#bigmap-x {
+  position: absolute; top: 8px; right: 10px;
+  background: #26314a; border: 1px solid #3a4a66;
+  color: #dfe6f2; border-radius: 8px;
+  width: 30px; height: 30px;
+  font-size: 15px; cursor: pointer;
+}
+#bigmap-x:hover { border-color: #ffd76a; color: #ffd76a; }
+#bigmap .map-hint {
+  margin: 8px 0 0;
+  color: #9fb4d8;
+  font-size: 11px;
+  text-align: center;
+}

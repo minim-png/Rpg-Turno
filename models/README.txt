@@ -2,8 +2,11 @@ MODELOS 3D EXTERNOS DO JOGO
 ===========================
 O jogo carrega automaticamente qualquer um destes arquivos se existirem:
 - models/spider.glb  -> Rainha Aranha (aguardando upload do dono)
-- models/golem.glb   -> Guardiao de Pedra (acorda na batalha)
+- models/golem.glb   -> Guardiao de Pedra (persegue nas ruinas)
 - models/cyclop.glb  -> Ciclope das Pedras (montanhas rochosas)
+- models/player.glb  -> Player (escudeiro; armadura vem do knight.glb)
+- models/knight.glb  -> Fonte das pecas de armadura equipaveis
+- models/goblins.glb -> 3 variantes de goblin (bomber/spear/wolf rider)
 
 COMO COLOCAR UM MODELO (arquivo grande, ate ~70mb):
 1. Hospede o arquivo num site de link direto (ex: pixeldrain.com, catbox.moe,
