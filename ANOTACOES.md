@@ -25,9 +25,15 @@ partículas quicando no chão e corrimão do píer.
 
 # Em andamento
 
-- Dono vai baixar um modelo 3D da internet (aranha grotesca) e subir em models/.
+- OK: dragão (Sketchfab, FBX→GLB, 2.1MB) e lobo (Sketchfab, FBX→GLB) importados
+  via workflow (baixa + converte + otimiza). Dragão virou BOSS (Dragão Negro,
+  3 ataques: baforada de fogo, cauda, mergulho) na encosta da montanha.
+- Dono vai mandar link Sketchfab da aranha (skfb.ly/O9rY) — precisa baixar o zip
+  no site e subir no pixeldrain (Sketchfab bloqueia download automático).
+- Se o lobo vier sem cor (texturas TGA faltando no zip), o jogo pinta o material
+  com fallback cinza — combinar com o dono se o visual ficou bom.
 - Rework em cubos (estilo Minecraft add-on): HUMANS feito (player + NPCs);
-  faltam monstros (slime rei, lobo, golem, troll, lich, aranha...).
+  faltam monstros procedurais (slime rei, golem, troll, lich...).
 
 # Direção de modelagem combinada (próxima grande atualização)
 
