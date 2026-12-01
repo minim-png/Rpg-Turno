@@ -53,6 +53,7 @@ html, body {
 }
 .hp div { background: linear-gradient(90deg, #e04545, #ff7a6b); }
 .mp div { background: linear-gradient(90deg, #3f6fe0, #63a4ff); }
+.en div { background: linear-gradient(90deg, #e07020, #ffb35a); }
 .xp { height: 8px; }
 .xp div { background: linear-gradient(90deg, #d8a012, #ffd76a); }
 
@@ -178,7 +179,7 @@ html, body {
   position: absolute; bottom: 24px; left: 50%;
   transform: translateX(-50%);
   display: grid;
-  grid-template-columns: repeat(4, minmax(130px, 160px));
+  grid-template-columns: repeat(3, minmax(110px, 150px));
   gap: 10px;
   pointer-events: auto;
 }
@@ -213,6 +214,7 @@ button:disabled { opacity: 0.45; cursor: default; }
   padding: 10px;
 }
 #submenu button small { display: block; font-weight: 400; font-size: 11px; color: #9fb4d8; }
+#submenu .back-btn { grid-column: 1 / -1; background: linear-gradient(180deg, #4a3a2c, #2c2018); }
 
 /* ---------- Menu ---------- */
 #menu {
@@ -329,14 +331,16 @@ button:disabled { opacity: 0.45; cursor: default; }
 @keyframes pulseReady { 50% { transform: scale(1.08); } }
 body.touch #joystick { display: block; }
 body.touch #mobile-buttons { display: flex; }
-body.touch.battle #joystick, body.touch.battle #mobile-buttons { display: none; }
+body.touch.battle #joystick, body.touch.battle #mb-e { display: none; }
+body.touch.battle #mobile-buttons { top: 112px; right: 14px; bottom: auto; }
 
 /* ---------- Mobile layout ---------- */
 @media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
   #status { transform: scale(0.78); transform-origin: top left; }
   #minimap { width: 96px; height: 96px; }
   #gold { font-size: 13px; padding: 4px 9px; }
-  #actions { grid-template-columns: repeat(2, minmax(150px, 190px)); bottom: 14px; gap: 8px; }
+  #actions { grid-template-columns: repeat(2, minmax(140px, 180px)); bottom: 14px; gap: 8px; }
+  #submenu { max-height: 46vh; overflow-y: auto; }
   #actions button { padding: 9px 8px; font-size: 14px; }
   #battle-msg { bottom: 128px; font-size: 14px; min-height: 42px; }
   #enemy-plate { width: 220px; top: 14px; }
@@ -349,6 +353,14 @@ body.touch.battle #joystick, body.touch.battle #mobile-buttons { display: none; 
 }
 
 /* ---------- FX ---------- */
+#fade {
+  position: fixed; inset: 0;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 58;
+}
+
 #flash {
   position: fixed; inset: 0;
   background: #ff2222;

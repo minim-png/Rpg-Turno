@@ -71,6 +71,75 @@ function updateTweens(dt) {
   }
 }
 
+// ---------- Partículas / FX ----------
+const particleSprite = (() => {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+  g.addColorStop(0, 'rgba(255,255,255,1)');
+  g.addColorStop(0.4, 'rgba(255,255,255,0.6)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+})();
+
+const particles = [];
+function spawnBurst(pos, { count = 30, color = 0xffffff, speed = 5, size = 0.35, life = 0.7, gravity = 4 } = {}) {
+  const geo = new THREE.BufferGeometry();
+  const arr = new Float32Array(count * 3);
+  const vels = [];
+  for (let i = 0; i < count; i++) {
+    arr[i * 3] = pos.x; arr[i * 3 + 1] = pos.y; arr[i * 3 + 2] = pos.z;
+    vels.push(new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize().multiplyScalar(speed * rand(0.3, 1)));
+  }
+  geo.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+  const mtl = new THREE.PointsMaterial({
+    size, map: particleSprite, color, transparent: true, opacity: 1,
+    depthWrite: false, blending: THREE.AdditiveBlending,
+  });
+  const pts = new THREE.Points(geo, mtl);
+  scene.add(pts);
+  particles.push({ pts, vels, t: 0, life, gravity, size });
+}
+function updateParticles(dt) {
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.t += dt;
+    const k = p.t / p.life;
+    const attr = p.pts.geometry.attributes.position;
+    for (let j = 0; j < p.vels.length; j++) {
+      const v = p.vels[j];
+      attr.setXYZ(j, attr.getX(j) + v.x * dt, attr.getY(j) + v.y * dt, attr.getZ(j) + v.z * dt);
+      v.y -= p.gravity * dt;
+    }
+    attr.needsUpdate = true;
+    p.pts.material.opacity = Math.max(0, 1 - k);
+    p.pts.material.size = p.size * (1 + k * 0.6);
+    if (k >= 1) {
+      scene.remove(p.pts);
+      p.pts.geometry.dispose();
+      p.pts.material.dispose();
+      particles.splice(i, 1);
+    }
+  }
+}
+
+let shakeAmt = 0;
+function addShake(a) { shakeAmt = Math.min(1.4, shakeAmt + a); }
+
+const fadeEl = document.getElementById('fade');
+async function fadeOut(dur = 300) {
+  fadeEl.style.transition = `opacity ${dur}ms ease`;
+  fadeEl.style.opacity = 1;
+  await sleep(dur + 50);
+}
+function fadeIn(dur = 420) {
+  fadeEl.style.transition = `opacity ${dur}ms ease`;
+  fadeEl.style.opacity = 0;
+}
+
 // ---------- Audio ----------
 let audioCtx = null, muted = false;
 function beep(freq, dur = 0.08, type = 'square', vol = 0.04, slide = 0) {
@@ -143,7 +212,26 @@ const toonGradient = (() => {
 })();
 const toon = (color) => new THREE.MeshToonMaterial({ color, gradientMap: toonGradient });
 
-function makeHuman({ skin = 0xffdcc0, shirt = 0x3a6fd8, pants = 0x33415c, hair = 0x4a3020, hat = null, longHair = false, beard = false } = {}) {
+function makeSword() {
+  const g = new THREE.Group();
+  const mBlade = toon(0xcfd8e8);
+  const mGold = toon(0xd8a83a);
+  const blade = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.78, 0.018), mBlade);
+  blade.position.y = 0.52;
+  const tip = new THREE.Mesh(new THREE.ConeGeometry(0.033, 0.13, 4), mBlade);
+  tip.position.y = 0.97;
+  tip.rotation.y = Math.PI / 4;
+  const guard = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.045, 0.05), mGold);
+  guard.position.y = 0.1;
+  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.032, 0.17, 8), toon(0x5a3a22));
+  const pommel = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), mGold);
+  pommel.position.y = -0.1;
+  g.add(blade, tip, guard, grip, pommel);
+  g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  return g;
+}
+
+function makeHuman({ skin = 0xffdcc0, shirt = 0x3a6fd8, pants = 0x33415c, hair = 0x4a3020, hat = null, longHair = false, beard = false, sword = false } = {}) {
   const g = new THREE.Group();
   const mSkin = toon(skin), mShirt = toon(shirt), mPants = toon(pants), mHair = toon(hair);
   const mWhite = new THREE.MeshBasicMaterial({ color: 0xffffff });
@@ -174,6 +262,12 @@ function makeHuman({ skin = 0xffdcc0, shirt = 0x3a6fd8, pants = 0x33415c, hair =
   const handG = new THREE.SphereGeometry(0.075, 8, 8);
   const handL = new THREE.Mesh(handG, mSkin); handL.position.set(0, -0.3, 0); armL.add(handL);
   const handR = new THREE.Mesh(handG, mSkin); handR.position.set(0, -0.3, 0); armR.add(handR);
+  if (sword) {
+    const sw = makeSword();
+    sw.position.set(0.02, -0.3, 0.03);
+    sw.rotation.set(0.12, 0, -0.32);
+    handR.add(sw);
+  }
 
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.34, 18, 14), mSkin);
   head.position.y = 1.3;
@@ -662,19 +756,35 @@ function buildArena() {
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2;
     const c = new THREE.Mesh(new THREE.OctahedronGeometry(rand(0.5, 0.9), 0), crystalM);
-    c.position.set(Math.cos(a) * 14.2, rand(0.6, 1.4), Math.sin(a) * 14.2);
+    const baseY = rand(0.6, 1.4);
+    c.position.set(Math.cos(a) * 14.2, baseY, Math.sin(a) * 14.2);
     c.rotation.y = rand(0, 3);
     c.castShadow = true;
+    c.userData.baseY = baseY;
+    arenaCrystals.push(c);
     g.add(c);
   }
   const sky = new THREE.Mesh(
     new THREE.SphereGeometry(60, 24, 16),
     new THREE.MeshBasicMaterial({ color: 0x121a30, side: THREE.BackSide })
   );
-  g.add(platform, ring, sky);
+  const starCount = 240;
+  const starPos = new Float32Array(starCount * 3);
+  for (let i = 0; i < starCount; i++) {
+    const v = new THREE.Vector3(rand(-1, 1), rand(0.08, 1), rand(-1, 1)).normalize().multiplyScalar(rand(46, 56));
+    starPos[i * 3] = v.x; starPos[i * 3 + 1] = v.y; starPos[i * 3 + 2] = v.z;
+  }
+  const starGeo = new THREE.BufferGeometry();
+  starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+  const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({
+    color: 0xcfe4ff, size: 0.35, map: particleSprite, transparent: true, opacity: 0.85,
+    depthWrite: false,
+  }));
+  g.add(platform, ring, sky, stars);
   g.position.copy(ARENA);
   scene.add(g);
 }
+let arenaCrystals = [];
 
 function buildClouds() {
   const cloudG = new THREE.SphereGeometry(1, 10, 8);
@@ -696,6 +806,111 @@ function buildClouds() {
   cloudMesh = clouds;
 }
 let cloudMesh = null;
+
+// ---------- Ambientação ----------
+let fireflies = null, fireflyBase = null;
+function buildFireflies() {
+  const count = 110;
+  const positions = new Float32Array(count * 3);
+  fireflyBase = new Float32Array(count * 3);
+  let i = 0, guard = 0;
+  while (i < count && guard < 2500) {
+    guard++;
+    const x = rand(-60, 60), z = rand(-60, 60);
+    if (pathFactor(x, z) > 0.3) continue;
+    if (Math.hypot(x - SPAWN.x, z - SPAWN.z) < 8) continue;
+    if (Math.hypot(x - POND.x, z - POND.z) < POND.r) continue;
+    fireflyBase[i * 3] = x; fireflyBase[i * 3 + 1] = rand(0.5, 2.6); fireflyBase[i * 3 + 2] = z;
+    positions[i * 3] = x; positions[i * 3 + 1] = fireflyBase[i * 3 + 1]; positions[i * 3 + 2] = z;
+    i++;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  fireflies = new THREE.Points(geo, new THREE.PointsMaterial({
+    color: 0xd7ff8a, size: 0.22, map: particleSprite, transparent: true, opacity: 0.8,
+    depthWrite: false, blending: THREE.AdditiveBlending,
+  }));
+  scene.add(fireflies);
+}
+
+function buildWell() {
+  const g = new THREE.Group();
+  const stoneM = mat(0x9a958a);
+  const woodM = mat(0x6e4a2c);
+  const wall = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.1, 0.9, 12), stoneM);
+  wall.position.y = 0.45;
+  const waterDisc = new THREE.Mesh(new THREE.CircleGeometry(0.78, 12), mat(0x1c3040));
+  waterDisc.rotation.x = -Math.PI / 2;
+  waterDisc.position.y = 0.9;
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.12, 8, 16), stoneM);
+  rim.rotation.x = Math.PI / 2;
+  rim.position.y = 0.92;
+  const p1 = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.7, 0.14), woodM);
+  p1.position.set(-0.9, 1.6, 0);
+  const p2 = p1.clone(); p2.position.x = 0.9;
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(1.5, 0.8, 4), mat(0xa84a3a));
+  roof.position.y = 2.85;
+  roof.rotation.y = Math.PI / 4;
+  const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.8, 6), woodM);
+  bar.rotation.z = Math.PI / 2;
+  bar.position.y = 2.15;
+  const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.8, 4), mat(0xc9b088));
+  rope.position.set(0, 1.75, 0);
+  const bucket = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.13, 0.22, 8), woodM);
+  bucket.position.set(0, 1.3, 0);
+  g.add(wall, waterDisc, rim, p1, p2, roof, bar, rope, bucket);
+  g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  g.position.set(4.5, 0, 12);
+  scene.add(g);
+  colliders.push({ x: 4.5, z: 12, r: 1.35 });
+  interactables.push({
+    kind: 'sign', x: 4.5, z: 12, label: 'Olhar o poço', r: 2.2,
+    lines: ['A água do poço reflete o céu...', 'Por um instante, você jura ter visto algo brilhar lá no fundo.'],
+  });
+}
+
+function buildSignposts() {
+  const postM = mat(0x6e4a2c);
+  const boardM = mat(0x8a6238);
+  const mk = (x, z, rot, lines) => {
+    const g = new THREE.Group();
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.4, 0.12), postM);
+    post.position.y = 0.7;
+    const board = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.5, 0.08), boardM);
+    board.position.y = 1.3;
+    g.add(post, board);
+    g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+    g.position.set(x, 0, z);
+    g.rotation.y = rot;
+    scene.add(g);
+    colliders.push({ x, z, r: 0.3 });
+    interactables.push({ kind: 'sign', x, z, label: 'Ler placa', r: 1.9, lines });
+  };
+  mk(1.8, 24.5, 0.3, ['↑ Ruínas Antigas — perigo!', '↓ Vila de Aetheria', 'Cuidado com monstros no caminho!']);
+  mk(20, 9.2, -0.4, ['→ Planícies do Leste', 'Território de lobos. Não entre sem espada!']);
+  mk(-18, 17.2, 0.5, ['← Floresta Ocidental', 'Morcegos sombrios vivem por aqui...']);
+}
+
+function buildLanterns() {
+  const spots = [[2.6, 21.5], [-2.6, 1.5], [19.5, 10.2], [-15.5, 16.8], [3, -20]];
+  const postM = mat(0x3a3430);
+  const glassM = new THREE.MeshBasicMaterial({ color: 0xffd98a });
+  const capM = mat(0x23201d);
+  const g = new THREE.Group();
+  spots.forEach(([x, z]) => {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, 2.3, 6), postM);
+    post.position.set(x, 1.15, z);
+    const box = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.42, 0.36), glassM);
+    box.position.set(x, 2.5, z);
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.24, 4), capM);
+    cap.position.set(x, 2.82, z);
+    cap.rotation.y = Math.PI / 4;
+    g.add(post, box, cap);
+    colliders.push({ x, z, r: 0.25 });
+  });
+  g.traverse((o) => { if (o.isMesh && o.material === postM) o.castShadow = true; });
+  scene.add(g);
+}
 
 // ---------- NPC dialogs ----------
 let flags = { elderGift: false, bossDown: false };
@@ -835,12 +1050,13 @@ const player = {
   level: 1, xp: 0,
   maxHp: 60, hp: 60,
   maxMp: 30, mp: 30,
+  maxEn: 40, en: 40,
   atk: 12, def: 5,
   gold: 30,
 };
 const inv = { potion: 1, ether: 0 };
 
-const playerModel = makeHuman({ shirt: 0x2f9e5f, pants: 0x35507a, hair: 0x3a2c1a, hat: 'bandana' });
+const playerModel = makeHuman({ shirt: 0x2f9e5f, pants: 0x35507a, hair: 0x3a2c1a, hat: 'bandana', sword: true });
 playerModel.position.set(SPAWN.x, 0, SPAWN.z);
 scene.add(playerModel);
 
@@ -852,9 +1068,9 @@ function gainXp(amount) {
   while (player.xp >= xpNeeded(player.level)) {
     player.xp -= xpNeeded(player.level);
     player.level++;
-    player.maxHp += 12; player.maxMp += 6;
+    player.maxHp += 12; player.maxMp += 6; player.maxEn += 6;
     player.atk += 3; player.def += 2;
-    player.hp = player.maxHp; player.mp = player.maxMp;
+    player.hp = player.maxHp; player.mp = player.maxMp; player.en = player.maxEn;
     leveled = true;
     const skills = [];
     if (player.level === 3) skills.push('Cura');
@@ -884,21 +1100,20 @@ function onKeyPress(k) {
     return;
   }
   if (state === 'battle') {
-    if (!battle.awaitingInput) return;
-    if (battle.submenu === 'skill') {
-      if (k === 'escape') { closeSubmenu(); setActionsEnabled(true); }
-      const idx = '1234'.indexOf(k);
-      if (idx >= 0 && battle.subItems && battle.subItems[idx]) battle.subItems[idx].click();
-    } else if (battle.submenu === 'item') {
-      if (k === 'escape') { closeSubmenu(); setActionsEnabled(true); }
-      const idx = '12'.indexOf(k);
-      if (idx >= 0 && battle.subItems && battle.subItems[idx]) battle.subItems[idx].click();
-    } else {
-      if (k === '1') doAction('attack');
-      if (k === '4') doAction('flee');
-      if (k === '2') { openSubmenu('skill'); actionsEl.querySelectorAll('button').forEach((b) => (b.disabled = true)); }
-      if (k === '3') { openSubmenu('item'); actionsEl.querySelectorAll('button').forEach((b) => (b.disabled = true)); }
+    if (battle.submenu) {
+      if (k === 'escape' || k === 'e') { closeSubmenu(); setActionsEnabled(true); }
+      else {
+        const idx = '12345'.indexOf(k);
+        if (idx >= 0 && battle.subItems && battle.subItems[idx]) battle.subItems[idx].click();
+      }
+      return;
     }
+    if (!battle.awaitingInput) return;
+    if (k === '1') doAction('attack');
+    else if (k === '2') doAction('skill');
+    else if (k === '3') doAction('item');
+    else if (k === '4') doAction('meditate');
+    else if (k === '5') doAction('flee');
     return;
   }
   if (state === 'menu') {
@@ -985,9 +1200,11 @@ function popupAt(worldPos, text, color = '#ffffff') {
 // ---------- HUD ----------
 const hpFill = document.getElementById('hp-fill');
 const mpFill = document.getElementById('mp-fill');
+const enFill = document.getElementById('en-fill');
 const xpFill = document.getElementById('xp-fill');
 const hpText = document.getElementById('hp-text');
 const mpText = document.getElementById('mp-text');
+const enText = document.getElementById('en-text');
 const lvlEl = document.getElementById('lvl');
 const goldEl = document.getElementById('gold');
 const hintEl = document.getElementById('hint');
@@ -995,9 +1212,11 @@ const hintEl = document.getElementById('hint');
 function updateHud() {
   hpFill.style.width = (player.hp / player.maxHp) * 100 + '%';
   mpFill.style.width = (player.mp / player.maxMp) * 100 + '%';
+  enFill.style.width = (player.en / player.maxEn) * 100 + '%';
   xpFill.style.width = (player.xp / xpNeeded(player.level)) * 100 + '%';
   hpText.textContent = `${Math.ceil(player.hp)}/${player.maxHp}`;
   mpText.textContent = `${Math.ceil(player.mp)}/${player.maxMp}`;
+  enText.textContent = `${Math.floor(player.en)}/${player.maxEn}`;
   lvlEl.textContent = 'Nv ' + player.level;
   goldEl.textContent = 'Gold ' + player.gold;
 }
@@ -1059,13 +1278,16 @@ function renderMenu() {
   document.getElementById('menu-stats').innerHTML = [
     ['Nível', player.level],
     ['HP', `${Math.ceil(player.hp)} / ${player.maxHp}`],
-    ['MP', `${Math.ceil(player.mp)} / ${player.maxMp}`],
+    ['Mana', `${Math.ceil(player.mp)} / ${player.maxMp}`],
+    ['Energia', `${Math.floor(player.en)} / ${player.maxEn}`],
     ['Ataque', player.atk],
     ['Defesa', player.def],
     ['XP', `${player.xp} / ${xpNeeded(player.level)}`],
     ['Gold', player.gold],
   ].map(([k, v]) => `<div><span>${k}</span><span>${v}</span></div>`).join('');
   document.getElementById('menu-items').innerHTML = `
+    <div class="item-row"><span>🧘 Meditar <small style="color:#9fb4d8">(recupera metade da Mana)</small></span>
+      <span><button data-use="meditate">Meditar</button></span></div>
     <div class="item-row"><span>🧪 Poção <small style="color:#9fb4d8">(cura 50 HP)</small></span>
       <span>x${inv.potion} <button data-use="potion">Usar</button></span></div>
     <div class="item-row"><span>🔮 Éter <small style="color:#9fb4d8">(+20 MP)</small></span>
@@ -1089,6 +1311,12 @@ function useItemOverworld(kind) {
     player.mp = Math.min(player.maxMp, player.mp + 20);
     sfx.heal();
     popupAt(playerModel.position, '+20 MP', '#7db4ff');
+  } else if (kind === 'meditate') {
+    if (player.mp >= player.maxMp) return toast('Mana já está cheia', 1400);
+    const amount = Math.round(player.maxMp * 0.5);
+    player.mp = Math.min(player.maxMp, player.mp + amount);
+    sfx.heal();
+    popupAt(playerModel.position, `+${amount} MP`, '#7db4ff');
   }
   updateHud();
   renderMenu();
@@ -1108,6 +1336,12 @@ const SKILLS = [
 ];
 function knownSkills() { return SKILLS.filter((s) => player.level >= s.minLvl); }
 
+const ATTACKS = [
+  { id: 'golpe', name: 'Golpe', en: 8, mult: 1.0, acc: 0.95, crit: 0.1, desc: 'Rápido e confiável' },
+  { id: 'corte', name: 'Corte', en: 14, mult: 1.45, acc: 0.9, crit: 0.2, desc: 'Golpe cruzado forte' },
+  { id: 'pesado', name: 'Ataque Pesado', en: 22, mult: 2.1, acc: 0.75, crit: 0.15, desc: 'Devastador, mas pode errar' },
+];
+
 // ---------- Battle ----------
 const battleUi = document.getElementById('battle-ui');
 const battleMsg = document.getElementById('battle-msg');
@@ -1125,7 +1359,9 @@ function setActionsEnabled(on) {
   actionsEl.querySelectorAll('button').forEach((b) => (b.disabled = !on));
 }
 
-function startBattle(monsterRef) {
+async function startBattle(monsterRef) {
+  if (battle.active || state !== 'world') return;
+  battle.active = true;
   const type = MONSTER_TYPES[monsterRef.type];
   state = 'battle';
   document.body.classList.add('battle');
@@ -1138,26 +1374,39 @@ function startBattle(monsterRef) {
   };
   battle.worldReturn = playerModel.position.clone();
 
+  await fadeOut(300);
+
   playerModel.position.set(ARENA.x - 4.5, 0, ARENA.z);
   playerModel.rotation.set(0, Math.PI / 2, 0);
   if (battle.enemyModel) scene.remove(battle.enemyModel);
   battle.enemyModel = MONSTER_FACTORIES[monsterRef.type](type.color);
   battle.enemyModel.scale.setScalar(type.modelScale || 1);
-  battle.enemyModel.position.set(ARENA.x + 4.5, 0, ARENA.z);
+  battle.enemyModel.position.set(ARENA.x + 4.5, 8, ARENA.z);
   battle.enemyModel.rotation.set(0, -Math.PI / 2, 0);
   scene.add(battle.enemyModel);
 
   document.getElementById('enemy-name').textContent = type.name;
   hintEl.classList.add('hidden');
-  battleUi.classList.remove('hidden');
+  camera.position.set(ARENA.x, 6.8, ARENA.z + 13.5);
+  camLook.set(ARENA.x, 1.4, ARENA.z);
   updateEnemyBar();
   setActionsEnabled(false);
+  battleUi.classList.remove('hidden');
+  fadeIn(450);
 
   setBattleMsg(type.boss
     ? 'O Guardião de Pedra desperta com um rugido ensurdecedor!'
     : `Um ${type.name} selvagem apareceu!`);
   sfx.hit();
-  setTimeout(() => { if (state === 'battle') playerTurn(); }, 1100);
+  await sleep(450);
+  await tween(0.4, (k) => { battle.enemyModel.position.y = 8 * (1 - k) * (1 - k); });
+  battle.enemyModel.position.y = 0;
+  spawnBurst(battle.enemyModel.position.clone().add(new THREE.Vector3(0, 0.4, 0)), {
+    count: 22, color: 0xaab4c8, speed: 4, size: 0.4, life: 0.5, gravity: 6,
+  });
+  addShake(0.5);
+  await sleep(300);
+  if (state === 'battle') playerTurn();
 }
 
 function updateEnemyBar() {
@@ -1176,9 +1425,23 @@ function openSubmenu(kind) {
   battle.submenu = kind;
   battle.subItems = [];
   submenuEl.innerHTML = '';
-  if (kind === 'skill') {
+  if (kind === 'attack') {
+    ATTACKS.forEach((a) => {
+      const b = document.createElement('button');
+      b.innerHTML = `${a.name} <small>${a.en} Energia · ${a.desc}</small>`;
+      b.disabled = player.en < a.en;
+      b.onclick = () => { closeSubmenu(); useAttack(a); };
+      submenuEl.appendChild(b);
+      battle.subItems.push(b);
+    });
+  } else if (kind === 'skill') {
     const skills = knownSkills();
-    if (!skills.length) return;
+    if (!skills.length) {
+      const b = document.createElement('button');
+      b.innerHTML = 'Nenhuma habilidade aprendida';
+      b.disabled = true;
+      submenuEl.appendChild(b);
+    }
     skills.forEach((s) => {
       const b = document.createElement('button');
       b.innerHTML = `${s.name} <small>${s.mp} MP · ${s.desc}</small>`;
@@ -1197,6 +1460,12 @@ function openSubmenu(kind) {
       battle.subItems.push(b);
     });
   }
+  const back = document.createElement('button');
+  back.className = 'back-btn';
+  back.innerHTML = '◀ Voltar';
+  back.onclick = () => { closeSubmenu(); setActionsEnabled(true); };
+  submenuEl.appendChild(back);
+  battle.subItems.push(back);
   submenuEl.classList.remove('hidden');
   sfx.select();
 }
@@ -1238,19 +1507,167 @@ function calcDamage(atk, def, mult = 1) {
   return Math.max(1, Math.round(base));
 }
 
-async function playerBasicAttack() {
-  setBattleMsg('Você ataca!');
-  await lunge(playerModel, battle.enemyModel.position, 3.2);
-  const crit = Math.random() < 0.1;
-  const dmg = Math.round(calcDamage(player.atk, battle.enemy.def) * (crit ? 1.6 : 1));
-  battle.enemy.hp -= dmg;
-  sfx[crit ? 'crit' : 'hit']();
-  flashModel(battle.enemyModel);
-  shakeModel(battle.enemyModel);
-  popupAt(battle.enemyModel.position, (crit ? 'CRIT ' : '') + '-' + dmg, crit ? '#ffd76a' : '#ff7a6b');
-  updateEnemyBar();
-  await sleep(650);
+async function useAttack(a) {
+  battle.awaitingInput = false;
+  setActionsEnabled(false);
+  player.en = Math.max(0, player.en - a.en);
+  updateHud();
+  const armR = playerModel.userData.limbs.armR;
+  setBattleMsg(`Você prepara ${a.name}...`);
+  await tween(0.16, (k) => { armR.rotation.x = -2.3 * easeOut(k); });
+  setBattleMsg(`Você usa ${a.name}!`);
+  await lunge(playerModel, battle.enemyModel.position, 3.4);
+  await tween(0.11, (k) => { armR.rotation.x = -2.3 + 2.9 * k; });
+  const hitPos = battle.enemyModel.position.clone().add(new THREE.Vector3(0, 1.4, 0));
+  if (Math.random() > a.acc) {
+    popupAt(hitPos, 'ERROU!', '#dfe6f2');
+    setBattleMsg('Você errou o golpe!');
+    beep(220, 0.1, 'sine', 0.04, -100);
+  } else {
+    const crit = Math.random() < a.crit;
+    const dmg = Math.round(calcDamage(player.atk, battle.enemy.def, a.mult) * (crit ? 1.6 : 1));
+    battle.enemy.hp -= dmg;
+    sfx[crit ? 'crit' : 'hit']();
+    flashModel(battle.enemyModel);
+    shakeModel(battle.enemyModel);
+    spawnBurst(hitPos, { count: 16, color: 0xffe9a8, speed: 4.5, size: 0.26, life: 0.45, gravity: 6 });
+    popupAt(battle.enemyModel.position, (crit ? 'CRIT! ' : '') + '-' + dmg, crit ? '#ffd76a' : '#ff7a6b');
+    updateEnemyBar();
+  }
+  await tween(0.25, (k) => { armR.rotation.x = 0.6 * (1 - k); });
+  await sleep(420);
   await afterPlayerAction();
+}
+
+async function doMeditate() {
+  battle.awaitingInput = false;
+  setActionsEnabled(false);
+  const amount = Math.max(1, Math.round(player.maxMp * 0.4));
+  player.mp = Math.min(player.maxMp, player.mp + amount);
+  sfx.heal();
+  spawnBurst(playerModel.position.clone().add(new THREE.Vector3(0, 1.1, 0)), {
+    count: 26, color: 0x7db4ff, speed: 1.6, size: 0.3, life: 1.0, gravity: -2.5,
+  });
+  popupAt(playerModel.position, `+${amount} MP`, '#7db4ff');
+  setBattleMsg('Você medita, restaurando sua mana...');
+  updateHud();
+  await sleep(1200);
+  await afterPlayerAction();
+}
+
+function makeBoltMesh() {
+  const g = new THREE.Group();
+  const m = new THREE.MeshBasicMaterial({
+    color: 0x9fd0ff, transparent: true, opacity: 0.95,
+    blending: THREE.AdditiveBlending, depthWrite: false,
+  });
+  let y = 6.4;
+  for (let i = 0; i < 5; i++) {
+    const seg = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.35, 0.1), m);
+    seg.position.set(rand(-0.35, 0.35), y, rand(-0.35, 0.35));
+    seg.rotation.z = rand(-0.4, 0.4);
+    g.add(seg);
+    y -= 1.3;
+  }
+  return g;
+}
+
+async function castFireball() {
+  const from = playerModel.position.clone().add(new THREE.Vector3(0.6, 1.5, 0.6));
+  const to = battle.enemyModel.position.clone().add(new THREE.Vector3(0, 1.7, 0));
+  const orb = new THREE.Mesh(
+    new THREE.SphereGeometry(0.22, 14, 12),
+    new THREE.MeshBasicMaterial({
+      color: 0xff8833, transparent: true, opacity: 0.95,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    })
+  );
+  const halo = new THREE.Mesh(
+    new THREE.SphereGeometry(0.4, 14, 12),
+    new THREE.MeshBasicMaterial({
+      color: 0xff4400, transparent: true, opacity: 0.4,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    })
+  );
+  orb.add(halo);
+  const light = new THREE.PointLight(0xff6622, 0, 22);
+  scene.add(orb, light);
+  sfx.fire();
+  await tween(0.5, (k) => {
+    orb.position.copy(from);
+    orb.scale.setScalar(0.15 + k * 1.2);
+    light.intensity = k * 24;
+    light.position.copy(orb.position);
+    if (Math.random() < 0.7) {
+      spawnBurst(orb.position, { count: 2, color: 0xff7722, speed: 1.4, size: 0.3, life: 0.4, gravity: -1 });
+    }
+  });
+  const ctrl = from.clone().lerp(to, 0.5).add(new THREE.Vector3(0, 2.4, 0));
+  await tween(0.42, (k) => {
+    const a = from.clone().lerp(ctrl, k);
+    const b = ctrl.clone().lerp(to, k);
+    orb.position.copy(a.lerp(b, k));
+    light.position.copy(orb.position);
+    spawnBurst(orb.position, { count: 3, color: 0xff6622, speed: 1.1, size: 0.34, life: 0.5, gravity: -0.5 });
+  });
+  scene.remove(orb);
+  spawnBurst(to, { count: 60, color: 0xff8833, speed: 8, size: 0.5, life: 0.75, gravity: 5 });
+  spawnBurst(to, { count: 25, color: 0xffdd66, speed: 4.5, size: 0.38, life: 0.55, gravity: 3 });
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.25, 0.5, 32),
+    new THREE.MeshBasicMaterial({
+      color: 0xffbb55, transparent: true, opacity: 0.85, side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    })
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.set(to.x, 0.12, to.z);
+  scene.add(ring);
+  tween(0.5, (k) => {
+    ring.scale.setScalar(1 + k * 10);
+    ring.material.opacity = 0.85 * (1 - k);
+  }).then(() => scene.remove(ring));
+  light.position.copy(to);
+  light.intensity = 70;
+  tween(0.55, (k) => (light.intensity = 70 * (1 - k))).then(() => scene.remove(light));
+  addShake(1.0);
+  sfx.crit();
+  const dmg = calcDamage(player.atk + 4, battle.enemy.def, 1.6);
+  battle.enemy.hp -= dmg;
+  flashModel(battle.enemyModel, 0xff5522);
+  shakeModel(battle.enemyModel);
+  popupAt(battle.enemyModel.position, '-' + dmg, '#ff9a4a');
+  updateEnemyBar();
+  await sleep(750);
+}
+
+async function castBolt() {
+  const to = battle.enemyModel.position.clone().add(new THREE.Vector3(0, 1.5, 0));
+  const bolt = makeBoltMesh();
+  bolt.position.set(to.x, 0.4, to.z);
+  const light = new THREE.PointLight(0x88bbff, 55, 26);
+  light.position.set(to.x, 4, to.z);
+  scene.add(bolt, light);
+  sfx.crit();
+  for (let i = 0; i < 3; i++) {
+    bolt.visible = i % 2 === 0;
+    spawnBurst(to, { count: 14, color: 0x88bbff, speed: 5, size: 0.3, life: 0.4, gravity: 2 });
+    addShake(0.35);
+    await sleep(70);
+  }
+  bolt.visible = true;
+  await sleep(140);
+  scene.remove(bolt);
+  const dmg = calcDamage(player.atk + 4, battle.enemy.def, 2.4);
+  battle.enemy.hp -= dmg;
+  flashModel(battle.enemyModel, 0x77aaff);
+  shakeModel(battle.enemyModel);
+  popupAt(battle.enemyModel.position, '-' + dmg, '#7db4ff');
+  updateEnemyBar();
+  addShake(0.5);
+  await tween(0.4, (k) => (light.intensity = 55 * (1 - k)));
+  scene.remove(light);
+  await sleep(500);
 }
 
 async function useSkill(s) {
@@ -1262,26 +1679,16 @@ async function useSkill(s) {
     const amount = Math.round(player.maxHp * 0.45);
     player.hp = Math.min(player.maxHp, player.hp + amount);
     sfx.heal();
+    spawnBurst(playerModel.position.clone().add(new THREE.Vector3(0, 1.1, 0)), {
+      count: 26, color: 0x7dff9b, speed: 1.8, size: 0.3, life: 1.0, gravity: -2.5,
+    });
     popupAt(playerModel.position, '+' + amount, '#7dff9b');
     setBattleMsg(`Você usou ${s.name}! Recuperou ${amount} HP.`);
     updateHud();
     await sleep(900);
   } else {
-    setBattleMsg(`Você conjura ${s.name}!`);
-    const color = s.id === 'fire' ? 0xff5522 : 0x77aaff;
-    const light = new THREE.PointLight(color, 30, 18);
-    light.position.copy(battle.enemyModel.position).add(new THREE.Vector3(0, 2.5, 0));
-    scene.add(light);
-    if (s.id === 'fire') sfx.fire(); else sfx.crit();
-    await sleep(350);
-    const dmg = calcDamage(player.atk + 4, battle.enemy.def, s.id === 'bolt' ? 2.4 : 1.6);
-    battle.enemy.hp -= dmg;
-    flashModel(battle.enemyModel, color);
-    shakeModel(battle.enemyModel);
-    popupAt(battle.enemyModel.position, '-' + dmg, s.id === 'fire' ? '#ff9a4a' : '#7db4ff');
-    scene.remove(light);
-    updateEnemyBar();
-    await sleep(700);
+    if (s.id === 'fire') await castFireball();
+    else await castBolt();
   }
   await afterPlayerAction();
 }
@@ -1330,10 +1737,15 @@ async function enemyTurn() {
     const dmg = calcDamage(e.atk, player.def);
     hurtPlayer(dmg);
     sfx.hit();
+    spawnBurst(playerModel.position.clone().add(new THREE.Vector3(0, 1.3, 0)), {
+      count: 14, color: 0xff6644, speed: 4, size: 0.3, life: 0.45, gravity: 5,
+    });
     popupAt(playerModel.position, '-' + dmg, '#ff7a6b');
     await sleep(600);
   }
   if (player.hp <= 0) { await defeat(); return; }
+  const regen = Math.min(player.maxEn, player.en + 9);
+  if (regen !== player.en) { player.en = regen; updateHud(); }
   playerTurn();
 }
 
@@ -1350,9 +1762,10 @@ async function doAction(act) {
   battle.awaitingInput = false;
   setActionsEnabled(false);
   closeSubmenu();
-  if (act === 'attack') { await playerBasicAttack(); return; }
+  if (act === 'attack') { openSubmenu('attack'); battle.awaitingInput = true; return; }
   if (act === 'skill') { openSubmenu('skill'); battle.awaitingInput = true; return; }
   if (act === 'item') { openSubmenu('item'); battle.awaitingInput = true; return; }
+  if (act === 'meditate') { await doMeditate(); return; }
   if (act === 'flee') { await tryFlee(); return; }
 }
 
@@ -1367,7 +1780,7 @@ async function tryFlee() {
     setBattleMsg('Você fugiu com sucesso!');
     sfx.flee();
     await sleep(800);
-    endBattle(false);
+    await endBattle(false);
   } else {
     setBattleMsg('A fuga falhou!');
     await sleep(800);
@@ -1402,7 +1815,7 @@ async function victory() {
     }
   }
   await sleep(600);
-  endBattle(true);
+  await endBattle(true);
 }
 
 async function defeat() {
@@ -1418,12 +1831,12 @@ async function defeat() {
   playerModel.rotation.set(0, Math.PI, 0);
   battle.worldReturn = new THREE.Vector3(SPAWN.x, 0, SPAWN.z);
   await sleep(200);
-  endBattle(false);
+  await endBattle(false);
   toast('Você acorda na vila, ferido mas vivo...', 3200);
   updateHud();
 }
 
-function endBattle(won = true) {
+async function endBattle(won = true) {
   battle.active = false;
   battle.awaitingInput = false;
   if (!won && battle.monsterRef && !battle.monsterRef.dead) {
@@ -1431,15 +1844,22 @@ function endBattle(won = true) {
     m.model.position.set(m.home.x, 0, m.home.z);
     m.cool = 3;
   }
+  await fadeOut(280);
   if (battle.enemyModel) { scene.remove(battle.enemyModel); battle.enemyModel = null; }
   if (battle.worldReturn) playerModel.position.copy(battle.worldReturn);
   playerModel.rotation.set(0, playerModel.rotation.y, 0);
+  playerModel.userData.limbs.armR.rotation.x = 0;
   battleUi.classList.add('hidden');
   closeSubmenu();
   state = 'world';
   document.body.classList.remove('battle');
   encounterCool = 1.2;
+  camera.position.set(playerModel.position.x, 13, playerModel.position.z + 11);
+  camLook.copy(playerModel.position).add(new THREE.Vector3(0, 1.2, 0));
+  player.en = player.maxEn;
   updateHud();
+  fadeIn(420);
+  await sleep(320);
 }
 
 actionsEl.querySelectorAll('button').forEach((b) => {
@@ -1478,6 +1898,8 @@ function tryInteract() {
       playerModel.position.z - it.npc.model.position.z
     );
     it.npc.talk(it.npc);
+  } else if (it.kind === 'sign') {
+    openDialog('Placa', it.lines);
   } else if (it.kind === 'chest') {
     const c = it.chest;
     c.opened = true;
@@ -1674,6 +2096,10 @@ function updateCamera(dt) {
   camera.position.lerp(desired, k);
   camLook.lerp(look, k);
   camera.lookAt(camLook);
+  if (shakeAmt > 0) {
+    camera.position.x += rand(-1, 1) * 0.35 * shakeAmt;
+    camera.position.y += rand(-1, 1) * 0.25 * shakeAmt;
+  }
   const focus = state === 'battle' ? ARENA : playerModel.position;
   sun.position.set(focus.x + 22, 32, focus.z + 14);
   sun.target.position.set(focus.x, 0, focus.z);
@@ -1684,6 +2110,19 @@ function updateAmbient() {
   const t = performance.now() * 0.001;
   if (water) water.position.y = 0.3 + Math.sin(t * 1.4) * 0.04;
   if (cloudMesh) cloudMesh.position.x = Math.sin(t * 0.02) * 6;
+  if (fireflies) {
+    const attr = fireflies.geometry.attributes.position;
+    for (let i = 0; i < attr.count; i++) {
+      attr.setY(i, fireflyBase[i * 3 + 1] + Math.sin(t * 1.3 + i * 1.7) * 0.35);
+      attr.setX(i, fireflyBase[i * 3] + Math.sin(t * 0.7 + i) * 0.3);
+    }
+    attr.needsUpdate = true;
+  }
+  for (let i = 0; i < arenaCrystals.length; i++) {
+    const c = arenaCrystals[i];
+    c.rotation.y = t * (0.4 + i * 0.06);
+    c.position.y = c.userData.baseY + Math.sin(t * 1.2 + i * 2) * 0.25;
+  }
 }
 
 // ---------- Main loop ----------
@@ -1693,9 +2132,14 @@ function animate() {
   const dt = Math.min(clock.getDelta(), 0.05);
   updateTweens(dt);
   updateAmbient();
+  updateParticles(dt);
+  shakeAmt = Math.max(0, shakeAmt - dt * 2.4);
 
   if (state === 'world') {
     encounterCool = Math.max(0, encounterCool - dt);
+    const beforeEn = Math.floor(player.en);
+    player.en = Math.min(player.maxEn, player.en + dt * 3.5);
+    if (Math.floor(player.en) !== beforeEn) updateHud();
     updatePlayer(dt);
     updateEntities(dt);
     updateInteractHint();
@@ -1765,6 +2209,10 @@ buildGround();
 buildWater();
 buildTrees();
 buildGrassAndRocks();
+buildWell();
+buildSignposts();
+buildLanterns();
+buildFireflies();
 makeHouse(14, 2, -0.5);
 makeHouse(-16, 4, 0.6);
 buildRuins();

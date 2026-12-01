@@ -13,6 +13,13 @@ npx serve .          # ou: python3 -m http.server 8080
 ```
 E acesse a URL indicada.
 
+## Combate
+
+- **Golpe / Corte / Ataque Pesado** gastam **Energia** (barra laranja), que recupera aos poucos a cada turno e fora de batalha.
+- **Habilidades** (Bola de Fogo, Cura, Relâmpago) gastam **Mana**.
+- Mana recupera **meditando** (botão 🧘 na batalha ou no menu) ou tomando **Éter**; HP volta com **Poções** ou com a Lyra.
+- Todos os submenus têm botão **◀ Voltar** — nunca mais fica preso sem Mana.
+
 ## Recursos
 
 - Mundo 3D low-poly: campos, floresta, lago, vilarejo, ruínas antigas
