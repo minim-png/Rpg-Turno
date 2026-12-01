@@ -1,0 +1,8 @@
+COLOQUE SEUS PRINTS AQUI! 📸
+=============================
+1. Toque em "Add file" -> "Upload files" (botaozinho no topo da lista de arquivos)
+2. Arraste/escolha a imagem do celular
+3. No campo do nome do arquivo, deixe assim: prints/nome-do-print.png
+4. Commit changes (pode deixar as opcoes padrao)
+
+Pronto! So avisar o Vibe no chat que ele abre e ve a imagem.
