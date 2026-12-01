@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 const canvas = document.getElementById('game');
 const IS_TOUCH = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, IS_TOUCH ? 1.5 : 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio, IS_TOUCH ? 1.25 : 1.75));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -24,7 +24,7 @@ const hemi = new THREE.HemisphereLight(0xbfe3ff, 0x5a7a4a, 1.1);
 scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff2d8, 2.0);
 sun.castShadow = true;
-const shadowRes = IS_TOUCH ? 1536 : 4096;
+const shadowRes = IS_TOUCH ? 1024 : 2048;
 sun.shadow.mapSize.set(shadowRes, shadowRes);
 sun.shadow.camera.left = -55;
 sun.shadow.camera.right = 55;
@@ -274,6 +274,7 @@ function pathFactor(x, z) {
 }
 
 const colliders = [];
+const camBlockers = [];
 const interactables = [];
 const npcs = [];
 const monsters = [];
@@ -811,19 +812,33 @@ function bindGltfModel(g, gltf, targetSize, opts = {}) {
   m.position.y = -box.min.y * sc;
   if (opts.zOffset) m.position.z = size.z * sc * 0.5;
   m.traverse((o) => {
+    if (o.isLight) { o.visible = false; return; }
     if (!o.isMesh) return;
+    if (opts.hideNames && o.name && opts.hideNames.some((rx) => rx.test(o.name))) { o.visible = false; return; }
     o.castShadow = true;
     const mt = o.material;
-    if (mt && !mt.map && mt.color && mt.color.r > 0.9 && mt.color.g > 0.9 && mt.color.b > 0.9) {
-      o.material = mt.clone();
-      o.material.color.setHex(opts.fallbackColor || 0x8d99a6);
+    if (mt && !mt.map) {
+      const c = mt.color;
+      const lum = c ? c.r + c.g + c.b : 1;
+      const paint = opts.paintAll && !/eye/i.test(mt.name || '');
+      if (mt.opacity < 0.6 || lum < 0.12 || paint) {
+        o.material = mt.clone();
+        o.material.transparent = false;
+        o.material.opacity = 1;
+        if (lum < 0.5 || paint) o.material.color.setHex(opts.fallbackColor || 0x8d99a6);
+      } else if (mt.transparent) {
+        o.material = mt.clone();
+        o.material.transparent = false;
+        o.material.opacity = 1;
+      }
     }
   });
   holder.add(m);
   g.add(holder);
-  if (gltf.animations && gltf.animations.length) {
+  const clips = gltf.animations || [];
+  const clip = clips.find((a) => /idle|idel/i.test(a.name)) || clips.find((a) => /fly|hover|glide|swim/i.test(a.name)) || clips[0];
+  if (clip) {
     const mixer = new THREE.AnimationMixer(m);
-    const clip = gltf.animations.find((c) => /idle|swim|fly|glide|hover/i.test(c.name)) || gltf.animations[0];
     mixer.clipAction(clip).play();
     g.userData.mixer = mixer;
     activeMixers.push(mixer);
@@ -905,7 +920,7 @@ function makeWolf(color = 0x7d8ba0) {
   g.userData.tail = tail;
   try {
     new GLTFLoader().load('models/wolf.glb', (gltf) => {
-      g.userData.gltfHolder = bindGltfModel(g, gltf, 1.9, { fallbackColor: 0x7d8ba0 });
+      g.userData.gltfHolder = bindGltfModel(g, gltf, 1.9, { fallbackColor: 0x8d99a6, paintAll: true, hideNames: [/^plane$/i, /^hemi/i, /^wolf[123]$/i] });
       [body, mane, ruff, head, snout, nose, e1, e2, ey1, ey2, wf1, wf2, tail, ...legs].forEach((o) => { o.visible = false; });
     }, undefined, () => {});
   } catch (err) { /* fallback: modelo procedural */ }
@@ -997,7 +1012,7 @@ function makeDragon(color = 0x2c2620) {
   g.userData.body = chest;
   try {
     new GLTFLoader().load('models/dragon.glb', (gltf) => {
-      g.userData.gltfHolder = bindGltfModel(g, gltf, 5.2, { fallbackColor: 0x2c2620 });
+      g.userData.gltfHolder = bindGltfModel(g, gltf, 5.2, { fallbackColor: 0x2f2620, paintAll: true });
       parts.forEach((o) => { o.visible = false; });
     }, undefined, () => {});
   } catch (err) { /* fallback: modelo procedural */ }
@@ -2050,7 +2065,8 @@ function makeHouse(x, z, rotY) {
   g.position.set(x, 0, z);
   g.rotation.y = rotY;
   scene.add(g);
-  colliders.push({ x, z, r: 5.1 });
+  colliders.push({ x, z, hw: 4.7, hd: 3.95, rot: rotY });
+  camBlockers.push(g);
 }
 
 function buildRuins() {
@@ -3169,8 +3185,48 @@ function buildMonsters() {
   spawnMonster('slimeking', 60, 420, 3);
   spawnMonster('spider', DEEPFOREST.x, DEEPFOREST.z, 3);
   spawnMonster('lich', SWAMP.x, SWAMP.z, 3);
-  spawnMonster('troll', MOUNTAIN.x, MOUNTAIN.z, 3);
-  spawnMonster('dragon', 445, -140, 3);
+  buildDragonLair();
+}
+
+function buildDragonLair() {
+  const lx = 445, lz = -140;
+  spawnMonster('dragon', lx, lz, 3);
+  const rockM = mat(0x3d3630);
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + 0.3;
+    const x = lx + Math.cos(a) * 9.5;
+    const z = lz + Math.sin(a) * 9.5;
+    const h = 2.2 + hash(x, z) * 3.6;
+    const sp = new THREE.Mesh(new THREE.ConeGeometry(1.0, h, 5), rockM);
+    sp.position.set(x, h / 2, z);
+    sp.rotation.y = hash(z, x) * 3;
+    sp.castShadow = true;
+    sp.receiveShadow = true;
+    scene.add(sp);
+    colliders.push({ x, z, r: 1.2 });
+  }
+  const boneM = mat(0xd8d0c0);
+  [[-3, 4, 0.5], [2.5, 5, -0.3], [-4, 6.5, 1.1]].forEach(([bx, bz, br]) => {
+    const bone = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.18, 2.6, 6), boneM);
+    bone.position.set(lx + bx, 0.16, lz + bz);
+    bone.rotation.set(Math.PI / 2, 0, br);
+    bone.castShadow = true;
+    scene.add(bone);
+  });
+  const postM = mat(0x6e4a2c);
+  const boardM = mat(0x8a6238);
+  const sg = new THREE.Group();
+  const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.4, 0.12), postM);
+  post.position.y = 0.7;
+  const board = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.5, 0.08), boardM);
+  board.position.y = 1.3;
+  sg.add(post, board);
+  sg.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  sg.position.set(lx - 7, 0, lz + 7);
+  sg.rotation.y = 0.8;
+  scene.add(sg);
+  interactables.push({ kind: 'sign', x: lx - 7, z: lz + 7, label: 'Ler placa', r: 1.9,
+    lines: ['⚠ Covil do Dragão Negro — água não apaga essas chamas.', 'Só entra quem tiver armadura boa e coragem maior.'] });
 }
 
 // ---------- Player ----------
@@ -5568,6 +5624,21 @@ function collide(pos, radius) {
   for (const c of colliders) {
     if (c.pond && pier) continue;
     const dx = pos.x - c.x, dz = pos.z - c.z;
+    if (c.hw !== undefined) {
+      const ca = Math.cos(c.rot), sa = Math.sin(c.rot);
+      const lx = dx * ca - dz * sa;
+      const lz = dx * sa + dz * ca;
+      const ox = c.hw + radius - Math.abs(lx);
+      const oz = c.hd + radius - Math.abs(lz);
+      if (ox > 0 && oz > 0) {
+        let px = 0, pz = 0;
+        if (ox < oz) px = (lx >= 0 ? 1 : -1) * ox;
+        else pz = (lz >= 0 ? 1 : -1) * oz;
+        pos.x += px * ca + pz * sa;
+        pos.z += -px * sa + pz * ca;
+      }
+      continue;
+    }
     const d = Math.hypot(dx, dz);
     const min = c.r + radius;
     if (d < min && d > 0.0001) {
@@ -5717,7 +5788,8 @@ function updateEntities(dt) {
       collide(m.model.position, 0.5);
     }
 
-    if (m.type === 'slime') {
+    if (dist > 55) {
+    } else if (m.type === 'slime') {
       const body = m.model.userData.body;
       const sq = 1 + Math.sin(performance.now() * 0.006 + m.id) * 0.12;
       body.scale.set(1.05 * sq, 0.72 * (2 - sq), 1.05 * sq);
@@ -5839,8 +5911,19 @@ function updateCamera(dt) {
     desired = new THREE.Vector3(ARENA.x + Math.sin(t * 0.25) * 1.4, 6.8, ARENA.z + 13.5);
     look = new THREE.Vector3(ARENA.x, 1.6, ARENA.z);
   } else {
-    desired = camWorldPos(playerModel.position);
     look = playerModel.position.clone().add(new THREE.Vector3(0, 1.4, 0));
+    desired = camWorldPos(playerModel.position);
+    const cdir = desired.clone().sub(look);
+    const clen = cdir.length();
+    if (clen > 0.5 && camBlockers.length) {
+      camRay.set(look, cdir.clone().normalize());
+      camRay.far = clen;
+      const hits = camRay.intersectObjects(camBlockers, true);
+      if (hits.length && hits[0].distance < clen) {
+        desired = look.clone().add(cdir.normalize().multiplyScalar(Math.max(1.6, hits[0].distance - 0.6)));
+        if (desired.y < 0.8) desired.y = 0.8;
+      }
+    }
   }
   const k = 1 - Math.exp(-dt * 4.5);
   camera.position.lerp(desired, k);
@@ -5856,6 +5939,7 @@ function updateCamera(dt) {
   if (skyDome) skyDome.position.copy(camera.position);
 }
 const camLook = new THREE.Vector3(0, 0, 20);
+const camRay = new THREE.Raycaster();
 let camYaw = 0, camPitch = 0.87, camDist = 17;
 
 function camWorldPos(focus) {
