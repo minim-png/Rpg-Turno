@@ -11,7 +11,23 @@
    fixo e não respeitam a altura do piso da arena).
 5. **Píer: corrimãos ("cercas") sem hitbox** — dá pra atravessar, cair na água e
    o empurrão do collider te devolve pra terra. Falta collider fino nas laterais
-   do corredor do píer (fora das tábuas).
+   do corredor do píer (fora das tábuas). **[CORRIGIDO]**
+6. **Quinas/bordas das casas atravessáveis** — o collider é um círculo (r 5.1)
+   no centro da casa, então os cantos ficam de fora (dá pra entrar pela quina).
+   Correção futura: colisão retangular (AABB) por casa, alinhada à rotação.
+7. **Câmera entra dentro das casas/construções** — a câmera livre não tem
+   colisão com geometria. Correção futura: raycast da câmera pro alvo e
+   encurtar a distância quando atravessar parede/telhado (camera collision),
+   ou clamp mínimo de distância perto de colliders.
+
+**[CORRIGIDOS: 1, 2, 3, 4, 5]** — golem dormindo, patadas do Kraken, geiser,
+partículas quicando no chão e corrimão do píer.
+
+# Em andamento
+
+- Dono vai baixar um modelo 3D da internet (aranha grotesca) e subir em models/.
+- Rework em cubos (estilo Minecraft add-on): HUMANS feito (player + NPCs);
+  faltam monstros (slime rei, lobo, golem, troll, lich, aranha...).
 
 # Direção de modelagem combinada (próxima grande atualização)
 
