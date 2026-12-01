@@ -828,6 +828,11 @@ function makeBat(color = 0x6a4f9a) {
 }
 
 const activeMixers = [];
+function gltfComp(attr, i, k) {
+  if (attr.getComponent) return attr.getComponent(i, k);
+  if (attr.data && attr.data.array) return attr.data.array[i * attr.data.stride + attr.offset + k];
+  return attr.array[i * attr.itemSize + k];
+}
 function computeGltfBox(root) {
   root.updateMatrixWorld(true);
   const box = new THREE.Box3();
@@ -848,9 +853,9 @@ function computeGltfBox(root) {
       v4.set(pos.getX(i), pos.getY(i), pos.getZ(i), 1).applyMatrix4(bm);
       sum.set(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
       for (let k = 0; k < 4; k++) {
-        const w = sw.getComponent(i, k);
+        const w = gltfComp(sw, i, k);
         if (w <= 0.001) continue;
-        const bi = Math.min(si.getComponent(i, k) | 0, bones.length - 1);
+        const bi = Math.min(gltfComp(si, i, k) | 0, bones.length - 1);
         boneM.multiplyMatrices(bones[bi].matrixWorld, inv[bi]);
         tmp.copy(boneM).multiplyScalar(w);
         sum.add(tmp);
