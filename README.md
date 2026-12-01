@@ -22,13 +22,15 @@ E acesse a URL indicada.
 
 ## Recursos
 
-- **Mapa gigante (1080×1080)** com campos, floresta escura, pântano enevoado, montanhas rochosas, lago, ruínas antigas — biomas espalhados e conectados por trilhas, com vento animando árvores, grama e arbustos
+- **Mapa gigante (1080×1080)** preenchido de ponta a ponta: campos, floresta densa, pântano enevoado, montanhas rochosas, lago e ruínas antigas, tudo conectado por uma rede de trilhas — com vento animando árvores, grama, arbustos e bandeiras
+- **5 locais construídos no mapa**: Fazenda (celeiro vermelho, silo, plantação, abóboras, fardos), Cemitério abandonado (cripta, lápides, cruzes, árvores mortas), Acampamento Goblin (tendas, fogueira acesa, totum, estande de armas), Mina abandonada (portal de madeira, trilhos, vagoneta, picareta) e Torre de Vigia (ameias e bandeira ao vento) — todos com baús e placas indicando o caminho
+- **Cavalo para montar**: ele past preso na vila perto das placas; aperte E perto dele para cavalgar (1,9× mais rápido, trote animado, desmonta sozinho em batalha)
 - **Vila de verdade**: 8 casas organizadas em anel ao redor da praça com o poço central (todas viradas para a praça), cercas com colisão de verdade, barracas de feira, fogueira acesa, espantalho, píer com barco — e nenhum monstro dentro dela
 - **8 NPCs**: Ancião Rowan, Curandeira Lyra, Luna, **Mercador Finn** (poções), **Ferreira Mira** (armas e armaduras), Tom, Kael e Pip
 - **Loja com interface própria**: compre poções com o Finn e equipamentos na forja da Mira
 - **Armas e armaduras equipáveis** (Ferro, Aço, Rúnica / Couro, Malha, Placas) que somam no ataque e na defesa
 - **Pontos de atributo**: ao subir de nível você ganha 3 pontos e escolhe onde gastar (Força, Resistência, Vida, Mana, Energia) no menu
-- 6 monstros: Slime, Morcego Sombrio, Lobo da Névoa, **Goblin** e **Espectro** — mais **6 chefes**: Guardião de Pedra (golem corcunda de pedra esverdeada com olho azul), **Kraken do Lago** (roxo-avermelhado, 8 tentáculos com ventosas), **Rei dos Slimes** (translúcido com coroa dourada, na pradaria ao sul), **Rainha Aranha** (8 pernas articuladas, na floresta escura), **Lich do Pântano** (crânio flutuante com cajado de orb ciano) e **Troll das Pedras** (clava espinhosa, nas montanhas)
+- 6 monstros espalhados pelos biomas: Slime, Morcego Sombrio, Lobo da Névoa, **Goblin** e **Espectro** — mais **6 chefes** nos cantos do mapa, cada um com idle vivo (respiração, partes se mexendo, lascas caindo) e ataque próprio animado: Guardião de Pedra (ruínas ao norte), **Kraken do Lago**, **Rei dos Slimes** (salto e desabada — olhos, coroa e gosma colados no corpo), **Rainha Aranha** (salto com presas, 8 pernas com joelhos articulados), **Lich do Pântano** (lança arcana, crânio procurando, mandíbula batendo) e **Troll das Pedras** (clavada, respiração e pedras rangendo)
 - **Botão de teste no menu Sistema**: coloca o herói no nível 15 com todos os pontos de atributo e +900 gold, pra testar tudo sem grind
 - HUD completo: HP/Mana/Energia/XP, nível, gold, minimapa em tempo real, objetivo e **contador de FPS** no topo
 - **Menu em abas**: Status (atributos), **Inventário** (troque arma e armadura na hora) e Sistema

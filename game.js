@@ -221,23 +221,37 @@ const sfx = {
 // ---------- World layout ----------
 const PATHS = [
   [0, 122, 0, 30],
-  [0, 30, 0, -152],
+  [0, 30, 0, -120],
+  [0, -120, 40, -290],
+  [0, -120, 150, -80],
+  [150, -80, 290, -190],
+  [290, -190, 400, -320],
   [0, 76, 120, 76],
-  [120, 76, 270, 130],
-  [270, 130, 150, 320],
+  [120, 76, 280, 150],
+  [120, 76, 60, 420],
   [0, 92, -110, 96],
-  [-110, 96, -300, 190],
+  [-110, 96, -150, 30],
+  [-150, 30, -260, 140],
+  [-260, 140, -330, 230],
+  [-330, 230, -430, 320],
+  [-150, 30, -148, -150],
   [-110, 80, -210, 20],
+  [-210, 20, -60, 20],
   [-60, 20, -130, -172],
-  [40, -150, 310, -230],
 ];
 const POND = { x: -150, z: -190, r: 20 };
-const RUINS = { x: 0, z: -160 };
+const RUINS = { x: 40, z: -300 };
 const SPAWN = { x: 0, z: 118 };
 const VILLAGE = { x: 0, z: 80, r: 40 };
-const SWAMP = { x: -380, z: 240, rx: 70, rz: 55 };
-const DEEPFOREST = { x: -280, z: -80, rx: 90, rz: 70 };
-const MOUNTAIN = { x: 330, z: -240, rx: 100, rz: 80 };
+const SWAMP = { x: -430, z: 320, rx: 85, rz: 60 };
+const DEEPFOREST = { x: -370, z: -170, rx: 115, rz: 90 };
+const MOUNTAIN = { x: 400, z: -320, rx: 115, rz: 90 };
+const FARM = { x: -150, z: 30 };
+const GRAVEYARD = { x: -330, z: 230 };
+const CAMP = { x: 280, z: 150 };
+const MINE = { x: 330, z: -280 };
+const TOWER = { x: 150, z: -80 };
+const HORSE_SPOT = { x: -16, z: 104 };
 const ARENA = new THREE.Vector3(500, 0, 500);
 
 function distToSeg(px, pz, seg) {
@@ -1034,33 +1048,38 @@ function makeSlimeKing() {
   const mGold = toon(0xe8b23a);
 
   const body = new THREE.Mesh(new THREE.SphereGeometry(1.5, 14, 12), mBody);
-  body.scale.set(1.15, 0.9, 1.15);
   body.position.y = 1.15;
-  const lip = new THREE.Mesh(new THREE.TorusGeometry(1.55, 0.16, 8, 18), mDark);
+  body.scale.set(1.15, 0.9, 1.15);
+
+  const lip = new THREE.Mesh(new THREE.TorusGeometry(1.35, 0.16, 8, 18), mDark);
   lip.rotation.x = Math.PI / 2;
-  lip.position.y = 0.55;
+  lip.position.y = -0.85;
+  body.add(lip);
   const inner = new THREE.Mesh(new THREE.IcosahedronGeometry(0.7, 1), mDark);
-  inner.position.y = 1.0;
+  inner.position.y = 0.35;
+  body.add(inner);
   const core = new THREE.Mesh(new THREE.IcosahedronGeometry(0.34, 1), new THREE.MeshBasicMaterial({ color: 0xbdf5c8 }));
-  core.position.y = 1.35;
-  g.add(body, lip, inner, core);
+  core.position.set(0, 0.25, 1.15);
+  body.add(core);
 
   const mWhite = new THREE.MeshLambertMaterial({ color: 0xffffff });
   const mBlack = new THREE.MeshBasicMaterial({ color: 0x1a1a24 });
   [-1, 1].forEach((s) => {
     const e = new THREE.Mesh(new THREE.SphereGeometry(0.26, 10, 8), mWhite);
-    e.position.set(0.5 * s, 1.55, 1.15);
+    e.position.set(0.45 * s, 0.42, 1.02);
     e.scale.set(1, 1.15, 0.7);
+    body.add(e);
     const p = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), mBlack);
-    p.position.set(0.5 * s, 1.55, 1.5);
+    p.position.set(0.45 * s, 0.42, 1.32);
+    body.add(p);
     const shine = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 6), mWhite);
-    shine.position.set(0.55 * s, 1.65, 1.58);
-    g.add(e, p, shine);
+    shine.position.set(0.5 * s, 0.52, 1.42);
+    body.add(shine);
   });
   const mouth = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), mBlack);
   mouth.scale.set(1.5, 0.55, 0.4);
-  mouth.position.set(0, 0.95, 1.5);
-  g.add(mouth);
+  mouth.position.set(0, -0.28, 1.32);
+  body.add(mouth);
 
   const crown = new THREE.Group();
   const band = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.46, 0.22, 8), mGold);
@@ -1074,21 +1093,25 @@ function makeSlimeKing() {
   const jewel = new THREE.Mesh(new THREE.OctahedronGeometry(0.1, 0), new THREE.MeshBasicMaterial({ color: 0x54d8ff }));
   jewel.position.set(0, 0.3, 0.44);
   crown.add(jewel);
-  crown.position.y = 2.42;
+  crown.position.y = 1.62;
   crown.rotation.y = 0.4;
-  g.add(crown);
+  body.add(crown);
 
+  const drips = [];
   for (let i = 0; i < 3; i++) {
     const drip = new THREE.Mesh(new THREE.SphereGeometry(0.16 + i * 0.03, 8, 6), mDark);
-    drip.position.set(Math.sin(i * 2.4) * 1.1, 0.3 - i * 0.12, Math.cos(i * 2.4) * 1.1);
+    drip.position.set(Math.sin(i * 2.4) * 1.2, 0.35 - i * 0.1, Math.cos(i * 2.4) * 1.2);
     drip.scale.y = 1.5;
     g.add(drip);
+    drips.push(drip);
   }
 
   g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   g.userData.body = body;
   g.userData.crown = crown;
   g.userData.core = core;
+  g.userData.drips = drips;
+  g.userData.mouth = mouth;
   return g;
 }
 
@@ -1150,6 +1173,8 @@ function makeSpiderQueen() {
     foot.rotation.x = Math.PI;
     knee.add(foot);
     hip.add(knee);
+    hip.userData.knee = knee;
+    knee.userData.baseZ = sx * 1.25;
     hip.userData.baseY = sx * (0.9 - row * 0.25);
     hip.userData.baseZ = sx * -0.5;
     g.add(hip);
@@ -1159,6 +1184,7 @@ function makeSpiderQueen() {
   g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   g.userData.legs = legs;
   g.userData.body = abdomen;
+  g.userData.head = head;
   return g;
 }
 
@@ -1229,6 +1255,8 @@ function makeLich() {
   g.userData.orb = orb;
   g.userData.staff = staff;
   g.userData.skull = skull;
+  g.userData.jaw = jaw;
+  g.userData.aura = aura;
   return g;
 }
 
@@ -1299,6 +1327,7 @@ function makeTroll() {
   }
   club.position.set(0, -1.5, 0.1);
   club.rotation.x = 0.5;
+  club.userData.baseX = 0.5;
   armR.add(club);
 
   const mkLeg = (sx) => {
@@ -1325,6 +1354,9 @@ function makeTroll() {
 
   g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   g.userData.limbs = { armL, armR, legL, legR };
+  g.userData.body = body;
+  g.userData.head = head;
+  g.userData.club = club;
   g.userData.rocks = rocks;
   return g;
 }
@@ -1397,6 +1429,7 @@ function treeSpotOk(x, z) {
   if (Math.hypot(x - POND.x, z - POND.z) < POND.r + 2.4) return false;
   if (Math.hypot(x - SPAWN.x, z - SPAWN.z) < 6) return false;
   if (Math.hypot(x - RUINS.x, z - RUINS.z) < 14) return false;
+  for (const p of [FARM, GRAVEYARD, CAMP, MINE, TOWER, HORSE_SPOT]) if (Math.hypot(x - p.x, z - p.z) < 16) return false;
   for (const h of houseSpots) if (Math.hypot(x - h[0], z - h[1]) < 7.2) return false;
   if (Math.hypot(x - VILLAGE.x, z - VILLAGE.z) < VILLAGE.r) return false;
   return Math.abs(x) < 500 && Math.abs(z) < 500;
@@ -1409,7 +1442,7 @@ function buildTrees() {
     tries++;
     const x = rand(-500, 500), z = rand(-500, 500);
     if (!treeSpotOk(x, z)) continue;
-    const inForest = x < -12 && z > -6;
+    const inForest = Math.max(Math.abs(x - DEEPFOREST.x) / DEEPFOREST.rx, Math.abs(z - DEEPFOREST.z) / DEEPFOREST.rz) < 1;
     if (inForest || Math.random() < 0.45) pines.push([x, z, rand(1.05, 1.75)]);
     else leafy.push([x, z, rand(1.05, 1.6)]);
   }
@@ -1482,7 +1515,7 @@ function buildGrassAndRocks() {
     let x = 0, z = 0, ok = false, g2 = 0;
     while (!ok && g2 < 60) {
       g2++;
-      x = rand(-350, 350); z = rand(-350, 350);
+      x = rand(-500, 500); z = rand(-500, 500);
       ok = pathFactor(x, z) < 0.15 && Math.hypot(x - POND.x, z - POND.z) > POND.r + 2;
     }
     dummy.position.set(x, 0.3, z);
@@ -1502,7 +1535,7 @@ function buildGrassAndRocks() {
   let fi = 0, fg = 0;
   while (fi < 800 && fg < 14000) {
     fg++;
-    const x = rand(-350, 350), z = rand(-350, 350);
+    const x = rand(-500, 500), z = rand(-500, 500);
     if (pathFactor(x, z) > 0.15) continue;
     if (Math.hypot(x - POND.x, z - POND.z) < POND.r + 1.5) continue;
     dummy.position.set(x, 0.26, z);
@@ -1797,6 +1830,13 @@ function buildSignposts() {
   mk(2, 108, 0.3, ['↑ Vila de Aetheria — a praça fica ao norte', '↓ Pradaria do Rei Slime — perigo!', 'Cuidado com monstros no caminho!']);
   mk(14, 74, -0.4, ['→ Planícies do Leste', 'Território de lobos. Não entre sem espada!']);
   mk(-14, 74, 0.5, ['← Floresta Ocidental e Pântano', 'Morcegos sombrios... e algo pior no pântano.']);
+  mk(-30, 116, 0.2, ['← Fazenda do Oeste e Lago Nebuloso', 'O cavalo dorme aqui perto. Ele leva você longe!']);
+  mk(112, 70, -0.9, ['→ Acampamento Goblin e Montanhas Rochosas', 'Território perigoso. Lobos e goblins à espreita.']);
+  mk(-104, 86, 1.5, ['← Fazenda, Cemitério e Pântano Sombrio', 'Dizem que um Lich ronda as névoas do pântano...']);
+  mk(-16, 34, 2.6, ['↑ Ruínas Antigas ao norte', '↓ Pradaria do Rei Slime ao sul', 'Um Guardião de Pedra dorme entre as colunas...']);
+  mk(146, -72, -0.5, ['→ Torre de Vigia', 'Nordeste: Montanhas Rochosas. Um Troll das Pedras vive lá.']);
+  mk(-262, 146, 2.2, ['→ Cemitério abandonado', 'Além: o Pântano Sombrio. Espectros e algo pior na névoa.']);
+  mk(128, 96, 0.4, ['→ Acampamento Goblin', '↓ Pradaria do Rei Slime ao sul']);
 }
 
 function buildLanterns() {
@@ -1845,6 +1885,440 @@ function buildProps() {
     }
     colliders.push({ x, z, r: 0.6 });
   });
+}
+
+// ---------- POIs do mapa ----------
+const poiFlames = [];
+
+function buildPOIs() {
+  buildFarm();
+  buildGraveyard();
+  buildGoblinCamp();
+  buildMine();
+  buildWatchtower();
+}
+
+function buildFarm() {
+  const g = new THREE.Group();
+  const woodD = mat(0x6e4a2c);
+  const redM = mat(0xb5432f);
+  const redD = mat(0x93331f);
+  const whiteM = mat(0xe8e2d4);
+
+  const barn = new THREE.Group();
+  const bBody = new THREE.Mesh(new THREE.BoxGeometry(8, 4.2, 6), redM);
+  bBody.position.y = 2.1;
+  barn.add(bBody);
+  const roofL = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.3, 6.6), redD);
+  roofL.position.set(-2.0, 5.05, 0);
+  roofL.rotation.z = 0.72;
+  const roofR = roofL.clone();
+  roofR.position.x = 2.0;
+  roofR.rotation.z = -0.72;
+  barn.add(roofL, roofR);
+  const ridge = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.35, 6.8), redD);
+  ridge.position.y = 6.2;
+  barn.add(ridge);
+  const door = new THREE.Mesh(new THREE.BoxGeometry(2.6, 3.2, 0.15), woodD);
+  door.position.set(0, 1.6, 3.05);
+  barn.add(door);
+  const trim1 = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.22, 0.18), whiteM);
+  trim1.position.set(0, 2.6, 3.12);
+  trim1.rotation.z = 0.72;
+  const trim2 = trim1.clone();
+  trim2.rotation.z = -0.72;
+  barn.add(trim1, trim2);
+  const loft = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.1, 0.15), woodD);
+  loft.position.set(0, 5.0, 3.02);
+  barn.add(loft);
+  barn.position.set(FARM.x - 4, 0, FARM.z - 6);
+  barn.rotation.y = 0.35;
+  g.add(barn);
+  colliders.push({ x: barn.position.x, z: barn.position.z, r: 5.4 });
+
+  const silo = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.7, 7.5, 12), mat(0xc9c2b4));
+  silo.position.set(FARM.x + 5, 3.75, FARM.z - 7);
+  const siloCap = new THREE.Mesh(new THREE.SphereGeometry(1.75, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), redD);
+  siloCap.position.set(FARM.x + 5, 7.5, FARM.z - 7);
+  g.add(silo, siloCap);
+  colliders.push({ x: FARM.x + 5, z: FARM.z - 7, r: 2.0 });
+
+  const field = new THREE.Mesh(new THREE.BoxGeometry(12, 0.12, 9), mat(0x6e5233));
+  field.position.set(FARM.x + 2, 0.06, FARM.z + 5);
+  field.receiveShadow = true;
+  g.add(field);
+  const crops = new THREE.InstancedMesh(new THREE.SphereGeometry(0.22, 6, 5), mat(0x4f9a3c), 54);
+  const pumpkins = new THREE.InstancedMesh(new THREE.SphereGeometry(0.36, 8, 6), mat(0xe07830), 5);
+  const dummy = new THREE.Object3D();
+  let ci = 0;
+  for (let row = 0; row < 6; row++) {
+    for (let col = 0; col < 9; col++) {
+      const px = FARM.x + 2 - 5.4 + col * 1.35;
+      const pz = FARM.z + 5 - 3.6 + row * 1.45;
+      dummy.position.set(px, 0.28, pz);
+      dummy.scale.set(1, rand(0.8, 1.5), 1);
+      dummy.rotation.set(0, 0, 0);
+      dummy.updateMatrix();
+      crops.setMatrixAt(ci++, dummy.matrix);
+      if (row === 5 && col % 2 === 0 && col / 2 < 5) {
+        dummy.position.set(px, 0.34, pz + 0.5);
+        dummy.scale.set(1, 0.8, 1);
+        dummy.updateMatrix();
+        pumpkins.setMatrixAt(col / 2, dummy.matrix);
+      }
+    }
+  }
+  crops.castShadow = true;
+  pumpkins.castShadow = true;
+  g.add(crops, pumpkins);
+
+  const fenceRail = new THREE.BoxGeometry(1.6, 0.08, 0.08);
+  const railM = mat(0x9a7a4a);
+  const fx = FARM.x + 2, fz = FARM.z + 5;
+  for (let i = 0; i <= 8; i++) {
+    const px = fx - 6.4 + i * 1.6;
+    if (i !== 4) {
+      const p = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.0, 0.14), woodD);
+      p.position.set(px, 0.5, fz - 5);
+      p.castShadow = true;
+      g.add(p);
+    }
+    if (i < 8) {
+      const r = new THREE.Mesh(fenceRail, railM);
+      r.position.set(px + 0.8, 0.78, fz - 5);
+      g.add(r);
+    }
+  }
+
+  const hayM = mat(0xd8b35a);
+  [[-9, 3, 1.4], [-10.2, 5, 0.5], [9, 6, -0.8]].forEach(([ox, oz, rot]) => {
+    const hay = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 1.2, 10), hayM);
+    hay.rotation.z = Math.PI / 2;
+    hay.rotation.y = rot;
+    hay.position.set(FARM.x + ox, 0.75, FARM.z + oz);
+    hay.castShadow = true;
+    g.add(hay);
+    colliders.push({ x: FARM.x + ox, z: FARM.z + oz, r: 1.0 });
+  });
+
+  const trough = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.5, 0.8), woodD);
+  trough.position.set(FARM.x + 8, 0.35, FARM.z + 9);
+  g.add(trough);
+  colliders.push({ x: FARM.x + 8, z: FARM.z + 9, r: 1.2 });
+
+  g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  scene.add(g);
+}
+
+function buildGraveyard() {
+  const g = new THREE.Group();
+  const stoneM = mat(0x8f8d88);
+  const stoneD = mat(0x6f6d68);
+
+  const crypt = new THREE.Group();
+  const base = new THREE.Mesh(new THREE.BoxGeometry(5, 2.6, 4), stoneM);
+  base.position.y = 1.3;
+  crypt.add(base);
+  [-1.6, 1.6].forEach((ox) => {
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.4, 2.2, 8), stoneD);
+    col.position.set(ox, 3.0, 1.6);
+    crypt.add(col);
+  });
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(3.4, 1.6, 4), stoneD);
+  roof.position.y = 4.2;
+  roof.rotation.y = Math.PI / 4;
+  crypt.add(roof);
+  const door = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.8, 0.2), mat(0x2a2622));
+  door.position.set(0, 0.9, 2.05);
+  crypt.add(door);
+  crypt.position.set(GRAVEYARD.x, 0, GRAVEYARD.z - 6);
+  crypt.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  g.add(crypt);
+  colliders.push({ x: crypt.position.x, z: crypt.position.z, r: 3.2 });
+
+  const stones = new THREE.InstancedMesh(new THREE.BoxGeometry(0.8, 1.1, 0.22), stoneM, 14);
+  const crosses = new THREE.InstancedMesh(new THREE.BoxGeometry(0.16, 1.5, 0.16), stoneD, 4);
+  const dummy = new THREE.Object3D();
+  for (let i = 0; i < 14; i++) {
+    const a = hash(i * 3.7, i * 1.3) * 6.28;
+    const rr = 4 + hash(i, 7) * 8;
+    const px = GRAVEYARD.x + Math.cos(a) * rr;
+    const pz = GRAVEYARD.z + 3 + Math.sin(a) * rr * 0.7;
+    dummy.position.set(px, 0.5, pz);
+    dummy.rotation.set((hash(px, pz) - 0.5) * 0.16, a, (hash(pz, px) - 0.5) * 0.16);
+    dummy.scale.setScalar(rand(0.8, 1.25));
+    dummy.updateMatrix();
+    stones.setMatrixAt(i, dummy.matrix);
+  }
+  for (let i = 0; i < 4; i++) {
+    const px = GRAVEYARD.x - 6 + i * 4;
+    const pz = GRAVEYARD.z + 8;
+    dummy.position.set(px, 0.75, pz);
+    dummy.rotation.set((hash(px, pz) - 0.5) * 0.2, 0, (hash(pz, px) - 0.5) * 0.2);
+    dummy.scale.setScalar(1);
+    dummy.updateMatrix();
+    crosses.setMatrixAt(i, dummy.matrix);
+    colliders.push({ x: px, z: pz, r: 0.4 });
+  }
+  stones.castShadow = crosses.castShadow = true;
+  g.add(stones, crosses);
+
+  for (let i = 0; i < 5; i++) {
+    const t = new THREE.Group();
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.3, 3.2, 6), mat(0x4a3a30));
+    trunk.position.y = 1.6;
+    trunk.rotation.z = (hash(i, 2) - 0.5) * 0.3;
+    t.add(trunk);
+    for (let b = 0; b < 3; b++) {
+      const br = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.09, 1.4, 5), mat(0x4a3a30));
+      br.position.set((b - 1) * 0.5, 2.4 + b * 0.4, 0);
+      br.rotation.z = (b % 2 ? 1 : -1) * (0.9 + hash(i, b) * 0.4);
+      t.add(br);
+    }
+    const a = hash(i * 5, i) * 6.28;
+    t.position.set(GRAVEYARD.x + Math.cos(a) * 12, 0, GRAVEYARD.z + 3 + Math.sin(a) * 9);
+    t.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+    g.add(t);
+    colliders.push({ x: t.position.x, z: t.position.z, r: 0.5 });
+  }
+
+  scene.add(g);
+}
+
+function buildGoblinCamp() {
+  const g = new THREE.Group();
+  const clothM = mat(0x9a7a4a);
+  const clothD = mat(0x7a5c38);
+
+  [[-6, 2, 0.4], [5, 4, -0.7], [1, -7, 2.2]].forEach(([ox, oz, rot]) => {
+    const tent = new THREE.Group();
+    const cloth = new THREE.Mesh(new THREE.ConeGeometry(2.0, 2.6, 5), clothM);
+    cloth.position.y = 1.3;
+    tent.add(cloth);
+    const flap = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.4, 0.1), clothD);
+    flap.position.set(0, 0.7, 1.85);
+    flap.rotation.x = 0.3;
+    tent.add(flap);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 3.0, 6), mat(0x5a4328));
+    pole.position.y = 1.5;
+    tent.add(pole);
+    tent.position.set(CAMP.x + ox, 0, CAMP.z + oz);
+    tent.rotation.y = rot;
+    tent.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+    g.add(tent);
+    colliders.push({ x: CAMP.x + ox, z: CAMP.z + oz, r: 1.8 });
+  });
+
+  const fire = new THREE.Group();
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * Math.PI * 2;
+    const st = new THREE.Mesh(new THREE.DodecahedronGeometry(0.24, 0), mat(0x6f6d68));
+    st.position.set(Math.cos(a) * 0.75, 0.12, Math.sin(a) * 0.75);
+    fire.add(st);
+  }
+  const log1 = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 1.1, 6), mat(0x5a4328));
+  log1.rotation.z = Math.PI / 2;
+  log1.rotation.y = 0.5;
+  log1.position.y = 0.12;
+  const log2 = log1.clone();
+  log2.rotation.y = -0.7;
+  fire.add(log1, log2);
+  const flame = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.85, 7), new THREE.MeshBasicMaterial({ color: 0xff9a3a, transparent: true, opacity: 0.9 }));
+  flame.position.y = 0.55;
+  flame.userData.ph = rand(0, 6.28);
+  poiFlames.push(flame);
+  fire.add(flame);
+  const fLight = new THREE.PointLight(0xff9a4a, 14, 9);
+  fLight.position.y = 1.2;
+  fire.add(fLight);
+  fire.position.set(CAMP.x, 0, CAMP.z);
+  g.add(fire);
+  colliders.push({ x: CAMP.x, z: CAMP.z, r: 1.0 });
+
+  const totem = new THREE.Group();
+  let ty = 0;
+  [[0x8a6238, 1.1], [0x6e4a2c, 0.9], [0x8a6238, 0.7]].forEach(([c, s]) => {
+    const seg = new THREE.Mesh(new THREE.BoxGeometry(s, 0.9, s), mat(c));
+    seg.position.y = ty + 0.45;
+    totem.add(seg);
+    ty += 0.9;
+  });
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 6), mat(0xd8cfb8));
+  skull.position.y = ty + 0.25;
+  skull.scale.set(1, 0.85, 0.9);
+  totem.add(skull);
+  [-1, 1].forEach((sx) => {
+    const e = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 6), new THREE.MeshBasicMaterial({ color: 0x30241c }));
+    e.position.set(0.12 * sx, ty + 0.3, 0.24);
+    totem.add(e);
+  });
+  totem.position.set(CAMP.x - 8, 0, CAMP.z - 3);
+  totem.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  g.add(totem);
+  colliders.push({ x: CAMP.x - 8, z: CAMP.z - 3, r: 0.8 });
+
+  const rack = new THREE.Group();
+  [-0.6, 0.6].forEach((ox) => {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.5, 0.12), mat(0x5a4328));
+    post.position.set(ox, 0.75, 0);
+    rack.add(post);
+  });
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.1, 0.1), mat(0x5a4328));
+  bar.position.y = 1.45;
+  rack.add(bar);
+  [0, 1, 2].forEach((i) => {
+    const w = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.7, 0.2), mat(0xb8b8c0));
+    w.position.set(-0.4 + i * 0.4, 1.05, 0);
+    w.rotation.z = (i - 1) * 0.15;
+    rack.add(w);
+  });
+  rack.position.set(CAMP.x + 8, 0, CAMP.z + 2);
+  rack.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  g.add(rack);
+  colliders.push({ x: CAMP.x + 8, z: CAMP.z + 2, r: 0.8 });
+
+  const sackM = mat(0xb59a68);
+  [[6, -4, 0.5], [6.8, -3.4, -0.4], [6.2, -2.8, 0.9]].forEach(([ox, oz, rot]) => {
+    const sack = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 6), sackM);
+    sack.scale.set(1, 1.1, 0.9);
+    sack.position.set(CAMP.x + ox, 0.4, CAMP.z + oz);
+    sack.rotation.y = rot;
+    sack.castShadow = true;
+    g.add(sack);
+  });
+
+  scene.add(g);
+}
+
+function buildMine() {
+  const g = new THREE.Group();
+  const rockM = mat(0x7d7a72);
+  const woodM = mat(0x6e4a2c);
+  const woodD = mat(0x54371e);
+
+  const mound = new THREE.Group();
+  for (let i = 0; i < 12; i++) {
+    const a = hash(i * 2.1, i) * 6.28;
+    const rr = 2.6 + hash(i, 3) * 2.2;
+    const r = new THREE.Mesh(new THREE.DodecahedronGeometry(0.9 + hash(i, 9) * 1.1, 0), rockM);
+    r.position.set(Math.cos(a) * rr, 0.4 + hash(i, 4) * 1.4, Math.sin(a) * rr * 0.8);
+    r.rotation.set(hash(i, 1) * 3, hash(i, 2) * 3, 0);
+    r.castShadow = true;
+    mound.add(r);
+  }
+  const opening = new THREE.Mesh(new THREE.SphereGeometry(1.6, 12, 10), new THREE.MeshBasicMaterial({ color: 0x0c0a10 }));
+  opening.position.set(0, 1.2, 0.4);
+  opening.scale.set(1.3, 1.1, 0.5);
+  mound.add(opening);
+  const lintel = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.4, 0.5), woodD);
+  lintel.position.set(0, 2.7, 1.0);
+  mound.add(lintel);
+  [-1.5, 1.5].forEach((ox) => {
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(0.4, 2.8, 0.5), woodM);
+    beam.position.set(ox, 1.3, 1.0);
+    mound.add(beam);
+  });
+  mound.position.set(MINE.x, 0, MINE.z);
+  mound.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  g.add(mound);
+  colliders.push({ x: MINE.x, z: MINE.z, r: 3.4 });
+
+  const railM = mat(0x55565c);
+  for (let i = 0; i < 8; i++) {
+    const rz = MINE.z + 2 + i * 1.2;
+    [-0.4, 0.4].forEach((ox) => {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.08, 1.2), railM);
+      rail.position.set(MINE.x + ox, 0.1, rz);
+      g.add(rail);
+    });
+    const tie = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.08, 0.25), woodD);
+    tie.position.set(MINE.x, 0.05, rz);
+    g.add(tie);
+  }
+  const cart = new THREE.Group();
+  const cb = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.7, 1.5), woodM);
+  cb.position.y = 0.55;
+  cart.add(cb);
+  [[-0.45, 0.5], [0.45, 0.5], [-0.45, -0.5], [0.45, -0.5]].forEach(([ox, oz]) => {
+    const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.1, 10), woodD);
+    wheel.rotation.z = Math.PI / 2;
+    wheel.position.set(ox, 0.22, oz);
+    cart.add(wheel);
+  });
+  const ore = new THREE.Mesh(new THREE.DodecahedronGeometry(0.3, 0), mat(0x8a8578));
+  ore.position.y = 1.0;
+  cart.add(ore);
+  cart.position.set(MINE.x + 0.1, 0, MINE.z + 5.5);
+  cart.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  g.add(cart);
+  colliders.push({ x: cart.position.x, z: cart.position.z, r: 0.9 });
+
+  const pick = new THREE.Group();
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 1.0, 6), woodM);
+  shaft.rotation.z = 0.9;
+  pick.add(shaft);
+  const pickHead = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.09, 0.09), mat(0x8a8c92));
+  pickHead.position.set(-0.4, 0.42, 0);
+  pickHead.rotation.z = 0.35;
+  pick.add(pickHead);
+  pick.position.set(MINE.x - 3, 0.3, MINE.z + 2);
+  pick.rotation.y = 0.8;
+  g.add(pick);
+
+  scene.add(g);
+}
+
+function buildWatchtower() {
+  const g = new THREE.Group();
+  const stoneM = mat(0x9a958c);
+  const stoneD = mat(0x7a756c);
+  const woodM = mat(0x6e4a2c);
+
+  const tower = new THREE.Group();
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.5, 8, 10), stoneM);
+  shaft.position.y = 4;
+  tower.add(shaft);
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const mer = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.8, 0.45), stoneD);
+    mer.position.set(Math.cos(a) * 1.95, 8.35, Math.sin(a) * 1.95);
+    mer.rotation.y = -a + Math.PI / 2;
+    tower.add(mer);
+  }
+  const deck = new THREE.Mesh(new THREE.CylinderGeometry(2.15, 2.15, 0.3, 10), stoneD);
+  deck.position.y = 7.95;
+  tower.add(deck);
+  const door = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.9, 0.25), woodM);
+  door.position.set(0, 0.95, 2.42);
+  tower.add(door);
+  [4.4, 6.2].forEach((oy) => {
+    const win = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.8, 0.2), mat(0x2a2622));
+    win.position.set(0, oy, 2.35);
+    tower.add(win);
+  });
+  const flagPole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.2, 6), woodM);
+  flagPole.position.y = 9.8;
+  tower.add(flagPole);
+  const flagM = mat(0x3a6fd8);
+  addWind(flagM, 0.35);
+  const flag = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.8, 0.06), flagM);
+  flag.position.set(0.75, 10.4, 0);
+  tower.add(flag);
+  tower.position.set(TOWER.x, 0, TOWER.z);
+  tower.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  g.add(tower);
+  colliders.push({ x: TOWER.x, z: TOWER.z, r: 2.8 });
+
+  for (let i = 0; i < 5; i++) {
+    const a = hash(i * 3, 7) * 6.28;
+    const rr = 4.5 + hash(i, 5) * 2.5;
+    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.5 + hash(i, 2) * 0.5, 0), stoneD);
+    rock.position.set(TOWER.x + Math.cos(a) * rr, 0.3, TOWER.z + Math.sin(a) * rr);
+    rock.rotation.set(hash(i, 1) * 3, hash(i, 4) * 3, 0);
+    rock.castShadow = true;
+    g.add(rock);
+  }
+  scene.add(g);
 }
 
 // ---------- NPC dialogs ----------
@@ -2159,6 +2633,15 @@ function buildChests() {
   addChest(-70, 110, { potion: 2 });
   addChest(30, -40, { ether: 2, potion: 1 });
   addChest(RUINS.x + 3, RUINS.z - 2, { gold: 60, ether: 1 });
+  addChest(GRAVEYARD.x + 4, GRAVEYARD.z - 3, { ether: 2, gold: 40 });
+  addChest(MINE.x + 5, MINE.z + 2, { gold: 80, potion: 1 });
+  addChest(CAMP.x - 5, CAMP.z + 3, { potion: 2, gold: 30 });
+  addChest(TOWER.x + 3, TOWER.z + 4, { ether: 1, gold: 45 });
+  addChest(FARM.x + 8, FARM.z - 5, { potion: 1, gold: 25 });
+  addChest(400, 380, { gold: 70, ether: 1 });
+  addChest(-430, -400, { ether: 2, potion: 2 });
+  addChest(420, 200, { gold: 55, potion: 1 });
+  addChest(-420, -60, { potion: 2, gold: 50 });
 }
 
 // ---------- Monsters ----------
@@ -2198,17 +2681,17 @@ function spawnMonster(type, x, z, wanderR = 6) {
 }
 
 function buildMonsters() {
-  for (let i = 0; i < 7; i++) spawnMonster('slime', rand(-60, 80), rand(190, 290), 8);
-  for (let i = 0; i < 6; i++) spawnMonster('bat', rand(-220, -120), rand(-60, 40), 8);
-  for (let i = 0; i < 6; i++) spawnMonster('wolf', rand(140, 260), rand(-80, 20), 9);
-  for (let i = 0; i < 6; i++) spawnMonster('goblin', rand(240, 340), rand(140, 240), 8);
-  for (let i = 0; i < 6; i++) spawnMonster('wraith', rand(-440, -320), rand(200, 280), 9);
+  for (let i = 0; i < 8; i++) spawnMonster('slime', rand(-90, 130), rand(200, 490), 8);
+  for (let i = 0; i < 7; i++) spawnMonster('bat', rand(-480, -240), rand(-300, -40), 8);
+  for (let i = 0; i < 7; i++) spawnMonster('wolf', rand(150, 430), rand(-180, 40), 9);
+  for (let i = 0; i < 7; i++) spawnMonster('goblin', rand(210, 390), rand(70, 270), 8);
+  for (let i = 0; i < 7; i++) spawnMonster('wraith', rand(-510, -350), rand(230, 420), 9);
   spawnMonster('golem', RUINS.x, RUINS.z - 3, 2.5);
   spawnMonster('kraken', POND.x, POND.z, 0);
-  spawnMonster('slimeking', 150, 320, 3);
-  spawnMonster('spider', -280, -80, 3);
-  spawnMonster('lich', -380, 240, 3);
-  spawnMonster('troll', 330, -240, 3);
+  spawnMonster('slimeking', 60, 420, 3);
+  spawnMonster('spider', DEEPFOREST.x, DEEPFOREST.z, 3);
+  spawnMonster('lich', SWAMP.x, SWAMP.z, 3);
+  spawnMonster('troll', MOUNTAIN.x, MOUNTAIN.z, 3);
 }
 
 // ---------- Player ----------
@@ -2433,6 +2916,10 @@ function drawMinimap() {
   mmCtx.fill();
   mmCtx.fillStyle = '#b5b0a4';
   mmCtx.fillRect(cx(RUINS.x) - 8, cz(RUINS.z) - 8, 16, 16);
+  mmCtx.fillStyle = '#d8b35a';
+  [FARM, CAMP, MINE].forEach((p) => mmCtx.fillRect(cx(p.x) - 2, cz(p.z) - 2, 4, 4));
+  mmCtx.fillStyle = '#9a958c';
+  [GRAVEYARD, TOWER].forEach((p) => mmCtx.fillRect(cx(p.x) - 2, cz(p.z) - 2, 4, 4));
   mmCtx.fillStyle = '#e8dcc0';
   for (const [hx, hz] of houseSpots) mmCtx.fillRect(cx(hx) - 3, cz(hz) - 3, 6, 6);
   mmCtx.fillStyle = '#ffd76a';
@@ -2693,6 +3180,7 @@ function setActionsEnabled(on) {
 async function startBattle(monsterRef) {
   if (battle.active || state !== 'world') return;
   battle.active = true;
+  if (horseState && horseState.mounted) dismountHorse(true);
   battle.busy = true;
   const type = MONSTER_TYPES[monsterRef.type];
   state = 'battle';
@@ -2761,21 +3249,88 @@ function playerTurn() {
 }
 
 let battleChipAt = 0;
+function slimekingIdleAnim(model, t) {
+  const b = model.userData.body;
+  if (b) {
+    const sq = 1 + Math.sin(t * 2.6) * 0.09;
+    b.scale.set(1.15 * sq, 0.9 * (2 - sq), 1.15 * sq);
+  }
+  const cr = model.userData.crown;
+  if (cr) cr.rotation.y = t * 0.6;
+  const co = model.userData.core;
+  if (co) co.scale.setScalar(1 + Math.sin(t * 3) * 0.12);
+  const mo = model.userData.mouth;
+  if (mo) mo.scale.y = 0.55 + Math.max(0, Math.sin(t * 1.3)) * 0.5;
+  (model.userData.drips || []).forEach((dp, i) => {
+    dp.scale.y = 1.5 + Math.sin(t * 2.2 + i * 2) * 0.3;
+  });
+}
+
+function spiderIdleAnim(model, t) {
+  (model.userData.legs || []).forEach((lg, i) => {
+    lg.rotation.y = lg.userData.baseY + Math.sin(t * 1.6 + i * 0.8) * 0.09;
+    lg.rotation.z = lg.userData.baseZ + Math.sin(t * 2.2 + i * 1.3) * 0.07;
+    const kn = lg.userData.knee;
+    if (kn) kn.rotation.z = kn.userData.baseZ + Math.sin(t * 2.2 + i * 1.3 + 0.9) * 0.14;
+  });
+  const ab = model.userData.body;
+  if (ab) ab.position.y = 1.0 + Math.sin(t * 1.8) * 0.06;
+  const hd = model.userData.head;
+  if (hd) hd.rotation.y = Math.sin(t * 0.7) * 0.24;
+}
+
+function lichIdleAnim(model, t) {
+  model.position.y = 0.15 + Math.sin(t * 1.4) * 0.12;
+  const orb = model.userData.orb;
+  if (orb) {
+    orb.scale.setScalar(1 + Math.sin(t * 2.6) * 0.18);
+    orb.rotation.y = t * 1.2;
+  }
+  const st = model.userData.staff;
+  if (st) st.rotation.z = -0.12 + Math.sin(t * 1.1) * 0.06;
+  const sk = model.userData.skull;
+  if (sk) sk.rotation.y = Math.sin(t * 0.55) * 0.3;
+  const jaw = model.userData.jaw;
+  if (jaw) jaw.position.y = -0.22 + Math.max(0, Math.sin(t * 1.7)) * 0.05;
+  const au = model.userData.aura;
+  if (au) au.material.opacity = 0.06 + Math.sin(t * 2.2) * 0.03;
+}
+
+function trollIdleAnim(model, t) {
+  const l = model.userData.limbs;
+  if (l) {
+    l.armL.rotation.x = Math.sin(t * 0.8) * 0.08;
+    l.armR.rotation.x = Math.sin(t * 0.8 + 2) * 0.08;
+    l.legL.rotation.x = Math.sin(t * 0.8) * 0.04;
+    l.legR.rotation.x = -Math.sin(t * 0.8) * 0.04;
+  }
+  const club = model.userData.club;
+  if (club) club.rotation.x = (club.userData.baseX || 0.5) + Math.sin(t * 0.8 + 2) * 0.1;
+  const bd = model.userData.body;
+  if (bd) bd.scale.set(1.1 * (1 + Math.sin(t * 1.9) * 0.02), 1, 0.85);
+  const hd = model.userData.head;
+  if (hd) hd.rotation.z = Math.sin(t * 0.6) * 0.08;
+  (model.userData.rocks || []).forEach((rk, i) => {
+    rk.rotation.x = Math.sin(t * 0.9 + i) * 0.3;
+  });
+}
+
 function updateBattleIdle() {
   if (!battle.enemyModel || !battle.enemy || battle.enemy.hp <= 0) return;
   const t = performance.now() * 0.001;
   const model = battle.enemyModel;
   const type = battle.enemyType;
-  if (!battle.busy && (type === 'golem' || type === 'kraken') && t > battleChipAt) {
+  if (!battle.busy && ['golem', 'kraken', 'slimeking', 'troll', 'lich', 'spider'].includes(type) && t > battleChipAt) {
     battleChipAt = t + rand(1.0, 2.4);
-    spawnBurst(
-      type === 'golem'
-        ? model.position.clone().add(new THREE.Vector3(rand(-1.2, 1.2), rand(1.5, 3), rand(-0.8, 0.8)))
-        : model.position.clone().add(new THREE.Vector3(rand(-2.5, 2.5), 0.4, rand(-2.5, 2.5))),
-      type === 'golem'
-        ? { count: 3, color: 0x8f8578, speed: 1.4, size: 0.24, life: 0.8, gravity: 5 }
-        : { count: 4, color: 0x6fb8e8, speed: 2, size: 0.3, life: 0.6, gravity: 6 }
-    );
+    const chipSpec = {
+      golem: [new THREE.Vector3(rand(-1.2, 1.2), rand(1.5, 3), rand(-0.8, 0.8)), { count: 3, color: 0x8f8578, speed: 1.4, size: 0.24, life: 0.8, gravity: 5 }],
+      kraken: [new THREE.Vector3(rand(-2.5, 2.5), 0.4, rand(-2.5, 2.5)), { count: 4, color: 0x6fb8e8, speed: 2, size: 0.3, life: 0.6, gravity: 6 }],
+      slimeking: [new THREE.Vector3(rand(-1.4, 1.4), rand(0.4, 2), rand(-1.4, 1.4)), { count: 4, color: 0x7ee8a0, speed: 1.4, size: 0.26, life: 0.7, gravity: 4 }],
+      troll: [new THREE.Vector3(rand(-1, 1), rand(2, 3.4), rand(-1, 0.6)), { count: 3, color: 0x9a958c, speed: 1.2, size: 0.22, life: 0.8, gravity: 5 }],
+      lich: [new THREE.Vector3(rand(-1, 1), rand(0.6, 2.4), rand(-1, 1)), { count: 3, color: 0x66e8ff, speed: 0.8, size: 0.3, life: 1, gravity: -1.2 }],
+      spider: [new THREE.Vector3(rand(-1.6, 1.6), rand(0.4, 1.6), rand(-1.6, 1.6)), { count: 3, color: 0x5a4a7a, speed: 1.2, size: 0.22, life: 0.8, gravity: 2 }],
+    }[type];
+    spawnBurst(model.position.clone().add(chipSpec[0]), chipSpec[1]);
   }
   if (!battle.busy) {
     if (type === 'slime') {
@@ -2842,41 +3397,13 @@ function updateBattleIdle() {
       });
       model.position.y = 0;
     } else if (type === 'slimeking') {
-      const b = model.userData.body;
-      if (b) {
-        const sq = 1 + Math.sin(t * 2.6) * 0.09;
-        b.scale.set(1.15 * sq, 0.9 * (2 - sq), 1.15 * sq);
-      }
-      const cr = model.userData.crown;
-      if (cr) cr.rotation.y = t * 0.6;
-      const co = model.userData.core;
-      if (co) co.scale.setScalar(1 + Math.sin(t * 3) * 0.12);
+      slimekingIdleAnim(model, t);
     } else if (type === 'spider') {
-      const legs = model.userData.legs;
-      if (legs) legs.forEach((lg, i) => {
-        lg.rotation.y = lg.userData.baseY + Math.sin(t * 2.4 + i * 0.7) * 0.08;
-        lg.rotation.z = lg.userData.baseZ + Math.sin(t * 3.2 + i * 1.1) * 0.06;
-      });
-      const ab = model.userData.body;
-      if (ab) ab.position.y = 1.0 + Math.sin(t * 1.8) * 0.06;
+      spiderIdleAnim(model, t);
     } else if (type === 'lich') {
-      model.position.y = 0.15 + Math.sin(t * 1.4) * 0.12;
-      const orb = model.userData.orb;
-      if (orb) {
-        orb.scale.setScalar(1 + Math.sin(t * 2.6) * 0.18);
-        orb.rotation.y = t * 1.2;
-      }
-      const st = model.userData.staff;
-      if (st) st.rotation.z = -0.12 + Math.sin(t * 1.1) * 0.06;
+      lichIdleAnim(model, t);
     } else if (type === 'troll') {
-      const l = model.userData.limbs;
-      if (l) {
-        l.armL.rotation.x = Math.sin(t * 0.8) * 0.08;
-        l.armR.rotation.x = Math.sin(t * 0.8 + 2) * 0.08;
-      }
-      (model.userData.rocks || []).forEach((rk, i) => {
-        rk.rotation.x = Math.sin(t * 0.9 + i) * 0.3;
-      });
+      trollIdleAnim(model, t);
     }
   }
   if (battle.awaitingInput) {
@@ -3525,6 +4052,117 @@ async function krakenCrush() {
   await sleep(350);
 }
 
+async function slimeSlam() {
+  const e = battle.enemy;
+  setBattleMsg('O Rei dos Slimes salta alto... e desaba em cima de voc\u00ea!');
+  const m = battle.enemyModel;
+  const spot = (m.userData.battleSpot || m.position.clone()).clone();
+  const from = m.position.clone();
+  const to = playerModel.position.clone();
+  to.y = 0;
+  await tween(0.38, (k) => {
+    m.position.lerpVectors(from, to, k);
+    m.position.y = Math.sin(k * Math.PI) * 5.5;
+    m.scale.setScalar(1.5 * (1 - Math.sin(k * Math.PI) * 0.08));
+  });
+  spawnBurst(to.clone().add(new THREE.Vector3(0, 0.4, 0)), { count: 30, color: 0x7ee8a0, speed: 6, size: 0.34, life: 0.6, gravity: 7 });
+  addShake(1.0);
+  sfx.crit();
+  const dmg = Math.round(calcDamage(e.atk, effDef(), 1.25));
+  hurtPlayer(dmg);
+  popupAt(playerModel.position, '-' + dmg, '#8ae86a');
+  await sleep(350);
+  await tween(0.4, (k) => {
+    m.position.lerpVectors(to, spot, k);
+    m.scale.setScalar(1.5);
+  });
+  m.position.copy(spot);
+  await sleep(300);
+}
+
+async function spiderPounce() {
+  const e = battle.enemy;
+  setBattleMsg('A Rainha Aranha salta com as presas \u00e0 frente!');
+  const m = battle.enemyModel;
+  const spot = (m.userData.battleSpot || m.position.clone()).clone();
+  const from = m.position.clone();
+  const to = playerModel.position.clone();
+  to.y = 0;
+  await tween(0.3, (k) => {
+    m.position.lerpVectors(from, to, k);
+    m.position.y = Math.sin(k * Math.PI) * 2.2;
+  });
+  const hit = playerModel.position.clone().add(new THREE.Vector3(0, 1.2, 0));
+  const dmg = Math.round(calcDamage(e.atk, effDef(), 1.15));
+  hurtPlayer(dmg);
+  sfx.hit();
+  spawnBurst(hit, { count: 22, color: 0x8aff6a, speed: 5, size: 0.3, life: 0.55, gravity: 5 });
+  popupAt(playerModel.position, '-' + dmg, '#a8ff8a');
+  addShake(0.7);
+  await sleep(300);
+  await tween(0.3, (k) => {
+    m.position.lerpVectors(to, spot, k);
+    m.position.y = Math.sin(k * Math.PI) * 1.6;
+  });
+  m.position.copy(spot);
+  await sleep(300);
+}
+
+async function lichBolt() {
+  const e = battle.enemy;
+  setBattleMsg('O Lich ergue o cajado... e uma lan\u00e7a arcana dispara!');
+  const m = battle.enemyModel;
+  await tween(0.35, (k) => {
+    if (m.userData.staff) m.userData.staff.rotation.z = -0.12 - k * 0.5;
+    m.position.y = 0.15 + k * 0.5;
+  });
+  const orb = m.userData.orb;
+  const from = orb
+    ? orb.getWorldPosition(new THREE.Vector3())
+    : m.position.clone().add(new THREE.Vector3(0.8, 2.6, 0));
+  const bolt = new THREE.Mesh(new THREE.IcosahedronGeometry(0.22, 1), new THREE.MeshBasicMaterial({ color: 0x66e8ff }));
+  bolt.position.copy(from);
+  scene.add(bolt);
+  const to = playerModel.position.clone().add(new THREE.Vector3(0, 1.2, 0));
+  await tween(0.42, (k) => {
+    bolt.position.lerpVectors(from, to, k);
+    bolt.rotation.y += 0.3;
+    bolt.scale.setScalar(1 + Math.sin(k * Math.PI) * 0.5);
+  });
+  scene.remove(bolt);
+  spawnBurst(to, { count: 26, color: 0x66e8ff, speed: 5, size: 0.32, life: 0.6, gravity: 2 });
+  const dmg = Math.round(calcDamage(e.atk, effDef(), 1.3));
+  hurtPlayer(dmg);
+  sfx.crit();
+  popupAt(playerModel.position, '-' + dmg, '#8ae8ff');
+  addShake(0.8);
+  await tween(0.3, (k) => {
+    if (m.userData.staff) m.userData.staff.rotation.z = -0.62 + 0.5 * k;
+    m.position.y = 0.65 - 0.5 * k;
+  });
+  await sleep(300);
+}
+
+async function trollSmash() {
+  const e = battle.enemy;
+  setBattleMsg('O Troll ergue a clava espinhosa e desce o bra\u00e7o!');
+  const m = battle.enemyModel;
+  const arm = m.userData.limbs ? m.userData.limbs.armR : null;
+  if (arm) await tween(0.32, (k) => { arm.rotation.x = -2.4 * easeOut(k); });
+  await advance(m, playerModel.position, 3.8, 0.25);
+  if (arm) tween(0.1, (k) => { arm.rotation.x = -2.4 + 2.9 * k; });
+  const hit = playerModel.position.clone().add(new THREE.Vector3(0, 1.4, 0));
+  const dmg = Math.round(calcDamage(e.atk, effDef(), 1.3));
+  hurtPlayer(dmg);
+  sfx.crit();
+  spawnBurst(hit, { count: 26, color: 0x9a9084, speed: 5.5, size: 0.4, life: 0.55, gravity: 7 });
+  addShake(1.0);
+  popupAt(playerModel.position, '-' + dmg, '#ffb35a');
+  if (arm) await tween(0.35, (k) => { arm.rotation.x = 0.5 * (1 - k); });
+  await returnToSpot();
+  await sleep(450);
+}
+
 async function enemyTurn() {
   const e = battle.enemy;
   battle.busy = true;
@@ -3538,6 +4176,14 @@ async function enemyTurn() {
     if (roll < 0.4) await golemPunch();
     else if (roll < 0.72) await golemThrow();
     else await golemSlam();
+  } else if (battle.enemyType === 'slimeking') {
+    await slimeSlam();
+  } else if (battle.enemyType === 'spider') {
+    await spiderPounce();
+  } else if (battle.enemyType === 'lich') {
+    await lichBolt();
+  } else if (battle.enemyType === 'troll') {
+    await trollSmash();
   } else if (e.boss) {
     setBattleMsg(`${e.name} desfere um golpe brutal!`);
     await lunge(battle.enemyModel, playerModel.position, 3.6);
@@ -3693,13 +4339,188 @@ actionsEl.querySelectorAll('button').forEach((b) => {
 
 // ---------- Interaction ----------
 let nearestInteract = null;
+// ---------- Cavalo ----------
+let horseState = null;
+let horseInteract = null;
+
+function makeHorse() {
+  const g = new THREE.Group();
+  const mBody = toon(0x8a5a34);
+  const mDark = toon(0x5c3a1e);
+  const mMane = toon(0x3a2512);
+  const mSock = toon(0xe8e2d4);
+  const mSaddle = toon(0xc23b2e);
+  const mBlanket = toon(0x3a6fd8);
+
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.5, 0.95, 6, 12), mBody);
+  body.rotation.x = Math.PI / 2;
+  body.position.y = 1.3;
+  g.add(body);
+  const chest = new THREE.Mesh(new THREE.SphereGeometry(0.48, 10, 8), mBody);
+  chest.position.set(0, 1.32, 0.62);
+  const rump = new THREE.Mesh(new THREE.SphereGeometry(0.5, 10, 8), mBody);
+  rump.position.set(0, 1.32, -0.72);
+  g.add(chest, rump);
+
+  const neck = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 0.6, 6, 10), mBody);
+  neck.position.set(0, 1.85, 0.75);
+  neck.rotation.x = 0.55;
+  g.add(neck);
+  const head = new THREE.Group();
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), mBody);
+  skull.scale.set(0.85, 0.9, 1.35);
+  head.add(skull);
+  const muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6), mDark);
+  muzzle.scale.set(0.9, 0.8, 1.1);
+  muzzle.position.set(0, -0.05, 0.3);
+  head.add(muzzle);
+  g.userData.ears = [];
+  [-1, 1].forEach((s) => {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 6), new THREE.MeshBasicMaterial({ color: 0x1a1a24 }));
+    eye.position.set(0.15 * s, 0.06, 0.14);
+    head.add(eye);
+    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.22, 5), mBody);
+    ear.position.set(0.1 * s, 0.22, -0.05);
+    head.add(ear);
+    g.userData.ears.push(ear);
+  });
+  const forelock = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 6), mMane);
+  forelock.position.set(0, 0.04, 0.1);
+  head.add(forelock);
+  head.position.set(0, 2.12, 1.08);
+  g.add(head);
+  for (let i = 0; i < 4; i++) {
+    const mn = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.16, 0.42), mMane);
+    mn.position.set(0, 1.62 + i * 0.16, 0.62 + i * 0.16);
+    mn.rotation.x = 0.55;
+    g.add(mn);
+  }
+
+  const mkLeg = (sx, oz, front) => {
+    const hip = new THREE.Group();
+    hip.position.set(0.3 * sx, 1.1, oz);
+    const upG = new THREE.CapsuleGeometry(0.13, 0.45, 4, 8);
+    upG.translate(0, -0.25, 0);
+    hip.add(new THREE.Mesh(upG, mBody));
+    const knee = new THREE.Group();
+    knee.position.y = -0.5;
+    const loG = new THREE.CapsuleGeometry(0.09, 0.4, 4, 8);
+    loG.translate(0, -0.22, 0);
+    knee.add(new THREE.Mesh(loG, front ? mSock : mDark));
+    const hoof = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.12, 8), mDark);
+    hoof.position.y = -0.48;
+    knee.add(hoof);
+    hip.add(knee);
+    return hip;
+  };
+  const fl = mkLeg(-1, 0.62, true), fr = mkLeg(1, 0.62, true);
+  const bl = mkLeg(-1, -0.62, false), br = mkLeg(1, -0.62, false);
+  g.add(fl, fr, bl, br);
+
+  const tailRoot = new THREE.Group();
+  tailRoot.position.set(0, 1.55, -1.0);
+  tailRoot.rotation.x = -0.7;
+  let tp = tailRoot;
+  for (let i = 0; i < 3; i++) {
+    const seg = new THREE.Group();
+    const m = new THREE.Mesh(new THREE.CapsuleGeometry(0.11 - i * 0.02, 0.3, 4, 8), mMane);
+    m.position.y = -0.18;
+    seg.add(m);
+    seg.position.y = i ? -0.34 : 0;
+    tp.add(seg);
+    tp = seg;
+  }
+  g.add(tailRoot);
+
+  const blanket = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.06, 1.0), mBlanket);
+  blanket.position.set(0, 1.78, -0.05);
+  const saddle = new THREE.Mesh(new THREE.SphereGeometry(0.34, 10, 8), mSaddle);
+  saddle.scale.set(1.1, 0.55, 1.0);
+  saddle.position.set(0, 1.86, -0.05);
+  g.add(blanket, saddle);
+  const strap = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.035, 6, 16), mSaddle);
+  strap.rotation.y = Math.PI / 2;
+  strap.position.set(0, 1.32, 0.05);
+  g.add(strap);
+
+  g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  g.userData.limbs = { fl, fr, bl, br };
+  g.userData.tail = tailRoot;
+  g.userData.head = head;
+  return g;
+}
+
+function buildHorse() {
+  const postM = mat(0x6e4a2c);
+  [-0.9, 0.9].forEach((ox) => {
+    const p = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.3, 0.16), postM);
+    p.position.set(HORSE_SPOT.x + ox, 0.65, HORSE_SPOT.z);
+    p.castShadow = true;
+    scene.add(p);
+    colliders.push({ x: HORSE_SPOT.x + ox, z: HORSE_SPOT.z, r: 0.25 });
+  });
+  const rail = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.1, 0.12), mat(0x8a6a45));
+  rail.position.set(HORSE_SPOT.x, 1.15, HORSE_SPOT.z);
+  scene.add(rail);
+
+  const model = makeHorse();
+  model.position.set(HORSE_SPOT.x, 0, HORSE_SPOT.z + 1.6);
+  model.rotation.y = Math.PI;
+  scene.add(model);
+  horseState = { model, mounted: false, walk: 0 };
+  horseInteract = { kind: 'horse', x: 0, z: 0, label: 'Montar o cavalo', r: 3.2 };
+  interactables.push(horseInteract);
+}
+
+function mountHorse() {
+  horseState.mounted = true;
+  horseInteract.label = 'Desmontar do cavalo';
+  sfx.select();
+  toast('Cavalgando! Voc\u00ea se move muito mais r\u00e1pido.', 1800);
+}
+
+function dismountHorse(silent = false) {
+  horseState.mounted = false;
+  horseInteract.label = 'Montar o cavalo';
+  const p = playerModel.position;
+  horseState.model.position.set(p.x, 0, p.z);
+  p.x += 1.3;
+  collide(p, 0.5);
+  p.y = 0;
+  const pl = playerModel.userData.limbs;
+  pl.legL.rotation.set(0, 0, 0);
+  pl.legR.rotation.set(0, 0, 0);
+  if (!silent) {
+    sfx.select();
+    toast('Voc\u00ea desmontou.', 1400);
+  }
+}
+
+function updateHorse(dt) {
+  if (!horseState) return;
+  const t = performance.now() * 0.001;
+  const h = horseState.model;
+  if (h.userData.tail) h.userData.tail.rotation.x = -0.7 + Math.sin(t * 1.8) * 0.22;
+  if (h.userData.head) h.userData.head.rotation.x = Math.sin(t * 1.1) * 0.06 + (Math.sin(t * 0.13) > 0.94 ? -0.22 : 0);
+  (h.userData.ears || []).forEach((e, i) => {
+    e.rotation.z = (i ? -1 : 1) * (0.12 + Math.max(0, Math.sin(t * 0.9 + i * 2)) * 0.28);
+  });
+  if (!horseState.mounted) {
+    const l = h.userData.limbs;
+    l.fl.rotation.x = Math.sin(t * 1.4) * 0.03;
+    l.br.rotation.x = Math.sin(t * 1.4) * 0.03;
+    l.fr.rotation.x = -Math.sin(t * 1.4) * 0.03;
+    l.bl.rotation.x = -Math.sin(t * 1.4) * 0.03;
+  }
+}
+
 function updateInteractHint() {
   nearestInteract = null;
   let best = 1e9;
   for (const it of interactables) {
     if (it.kind === 'chest' && it.chest.opened) continue;
-    const ix = it.kind === 'npc' ? it.npc.model.position.x : it.x;
-    const iz = it.kind === 'npc' ? it.npc.model.position.z : it.z;
+    const ix = it.kind === 'npc' ? it.npc.model.position.x : it.kind === 'horse' ? horseState.model.position.x : it.x;
+    const iz = it.kind === 'npc' ? it.npc.model.position.z : it.kind === 'horse' ? horseState.model.position.z : it.z;
     const d = Math.hypot(playerModel.position.x - ix, playerModel.position.z - iz);
     if (d < it.r && d < best) { best = d; nearestInteract = it; }
   }
@@ -3725,6 +4546,9 @@ function tryInteract() {
     it.npc.talk(it.npc);
   } else if (it.kind === 'sign') {
     openDialog('Placa', it.lines);
+  } else if (it.kind === 'horse') {
+    if (horseState.mounted) dismountHorse();
+    else mountHorse();
   } else if (it.kind === 'chest') {
     const c = it.chest;
     c.opened = true;
@@ -3811,30 +4635,54 @@ function updatePlayer(dt) {
   if (touchVec) { mv.x += touchVec.x; mv.z += touchVec.y; }
   const mag = Math.min(1, mv.length());
   const moving = mag > 0.05;
+  const riding = horseState && horseState.mounted;
   if (moving) {
     mv.normalize();
-    const speed = (keys['shift'] ? 9 : 5.6) * mag;
-    playerModel.position.addScaledVector(mv, speed * dt);
-    collide(playerModel.position, 0.5);
+    const base = keys['shift'] ? 9 : 5.6;
+    const speed = (riding ? base * 1.9 : base) * mag;
+    const actor = riding ? horseState.model : playerModel;
+    actor.position.addScaledVector(mv, speed * dt);
+    collide(actor.position, 0.6);
     const target = Math.atan2(mv.x, mv.z);
-    const cur = playerModel.rotation.y;
+    const cur = actor.rotation.y;
     let diff = target - cur;
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
-    playerModel.rotation.y = cur + diff * Math.min(1, dt * 12);
+    actor.rotation.y = cur + diff * Math.min(1, dt * 12);
   }
   const limbs = playerModel.userData.limbs;
-  walkTime += moving ? dt * (keys['shift'] ? 13 : 9) * (0.5 + 0.5 * mag) : 0;
-  const swing = moving ? Math.sin(walkTime) * 0.55 : 0;
-  const idleSway = moving ? 0 : Math.sin(performance.now() * 0.0016) * 0.07;
-  limbs.armL.rotation.x = moving ? swing : idleSway;
-  limbs.armR.rotation.x = moving ? -swing : idleSway;
-  limbs.legL.rotation.x = -swing;
-  limbs.legR.rotation.x = swing;
-  playerModel.position.y = moving ? Math.abs(Math.sin(walkTime)) * 0.08 : 0;
+  if (riding) {
+    const h = horseState.model;
+    horseState.walk += moving ? dt * (keys['shift'] ? 13 : 9) * (0.5 + 0.5 * mag) : 0;
+    const sw = moving ? Math.sin(horseState.walk * 1.7) * 0.55 : 0;
+    const l = h.userData.limbs;
+    l.fl.rotation.x = sw;
+    l.fr.rotation.x = -sw;
+    l.bl.rotation.x = -sw;
+    l.br.rotation.x = sw;
+    h.position.y = moving ? Math.abs(Math.sin(horseState.walk * 1.7)) * 0.07 : 0;
+    const fwd = new THREE.Vector3(Math.sin(h.rotation.y), 0, Math.cos(h.rotation.y));
+    playerModel.position.copy(h.position).addScaledVector(fwd, -0.1);
+    playerModel.position.y += 1.62;
+    playerModel.rotation.y = h.rotation.y;
+    limbs.legL.rotation.set(-0.5, 0, 0.55);
+    limbs.legR.rotation.set(-0.5, 0, -0.55);
+    limbs.armL.rotation.set(-0.55, 0, 0.25);
+    limbs.armR.rotation.set(-0.55, 0, -0.25);
+  } else {
+    walkTime += moving ? dt * (keys['shift'] ? 13 : 9) * (0.5 + 0.5 * mag) : 0;
+    const swing = moving ? Math.sin(walkTime) * 0.55 : 0;
+    const idleSway = moving ? 0 : Math.sin(performance.now() * 0.0016) * 0.07;
+    limbs.armL.rotation.x = moving ? swing : idleSway;
+    limbs.armR.rotation.x = moving ? -swing : idleSway;
+    limbs.legL.rotation.x = -swing;
+    limbs.legR.rotation.x = swing;
+    playerModel.position.y = moving ? Math.abs(Math.sin(walkTime)) * 0.08 : 0;
+  }
 }
 
 function updateEntities(dt) {
+  updateHorse(dt);
   for (const npc of npcs) {
     npc.timer -= dt;
     if (npc.timer <= 0) {
@@ -3990,15 +4838,7 @@ function updateEntities(dt) {
       }
     } else if (m.type === 'slimeking') {
       const tt = performance.now() * 0.001;
-      const b = m.model.userData.body;
-      if (b) {
-        const sq = 1 + Math.sin(tt * 2.6) * 0.09;
-        b.scale.set(1.15 * sq, 0.9 * (2 - sq), 1.15 * sq);
-      }
-      const cr = m.model.userData.crown;
-      if (cr) cr.rotation.y = tt * 0.6;
-      const co = m.model.userData.core;
-      if (co) co.scale.setScalar(1 + Math.sin(tt * 3) * 0.12);
+      slimekingIdleAnim(m.model, tt);
       m.chipT = (m.chipT || rand(1, 3)) - dt;
       if (m.chipT <= 0) {
         m.chipT = rand(1, 2.5);
@@ -4007,34 +4847,12 @@ function updateEntities(dt) {
         });
       }
     } else if (m.type === 'spider') {
-      const tt = performance.now() * 0.001;
-      const legs = m.model.userData.legs;
-      if (legs) legs.forEach((lg, i) => {
-        lg.rotation.y = lg.userData.baseY + Math.sin(tt * 2.4 + i * 0.7) * 0.08;
-        lg.rotation.z = lg.userData.baseZ + Math.sin(tt * 3.2 + i * 1.1) * 0.06;
-      });
-      const ab = m.model.userData.body;
-      if (ab) ab.position.y = 1.0 + Math.sin(tt * 1.8) * 0.06;
+      spiderIdleAnim(m.model, performance.now() * 0.001);
     } else if (m.type === 'lich') {
-      const tt = performance.now() * 0.001;
-      m.model.position.y = 0.15 + Math.sin(tt * 1.4) * 0.12;
-      const orb = m.model.userData.orb;
-      if (orb) {
-        orb.scale.setScalar(1 + Math.sin(tt * 2.6) * 0.18);
-        orb.rotation.y = tt * 1.2;
-      }
-      const st = m.model.userData.staff;
-      if (st) st.rotation.z = -0.12 + Math.sin(tt * 1.1) * 0.06;
+      lichIdleAnim(m.model, performance.now() * 0.001);
     } else if (m.type === 'troll') {
       const tt = performance.now() * 0.001;
-      const l = m.model.userData.limbs;
-      if (l) {
-        l.armL.rotation.x = Math.sin(tt * 0.8) * 0.08;
-        l.armR.rotation.x = Math.sin(tt * 0.8 + 2) * 0.08;
-      }
-      (m.model.userData.rocks || []).forEach((rk, i) => {
-        rk.rotation.x = Math.sin(tt * 0.9 + i) * 0.3;
-      });
+      trollIdleAnim(m.model, tt);
       m.chipT = (m.chipT || rand(1, 3)) - dt;
       if (m.chipT <= 0) {
         m.chipT = rand(1.2, 2.6);
@@ -4096,6 +4914,10 @@ function updateAmbient() {
     campfireFlame.scale.set(1 + f * 0.15, 1 + f * 0.25, 1 + f * 0.15);
     if (campfireLight) campfireLight.intensity = 26 + f * 6;
     if (Math.random() < 0.1) spawnBurst(campfireFlame.getWorldPosition(new THREE.Vector3()), { count: 1, color: 0xffb040, speed: 1.1, size: 0.2, life: 0.7, gravity: -2.5 });
+  }
+  for (const fl of poiFlames) {
+    const f = Math.sin(t * 10 + fl.userData.ph) * 0.5 + Math.sin(t * 21 + fl.userData.ph) * 0.2;
+    fl.scale.set(1 + f * 0.18, 1 + f * 0.3, 1 + f * 0.18);
   }
   if (boatU) {
     boatU.position.y = 0.32 + Math.sin(t * 1.3) * 0.06;
@@ -4223,6 +5045,8 @@ houseSpots.forEach(([hx, hz]) => makeHouse(hx, hz, Math.atan2(-hx, VILLAGE.z - h
 buildVillageProps();
 buildDecor();
 buildRuins();
+buildPOIs();
+buildHorse();
 buildArena();
 buildClouds();
 buildChests();
