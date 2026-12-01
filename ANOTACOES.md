@@ -23,11 +23,13 @@
 
 **[CORRIGIDOS: 1, 2, 3, 4, 5, 6, 7]**
 
-# BUGS EM ABERTO — modelos GLB invisíveis (dono confirmou 01/12)
+# RESOLVIDO — dragão e lobo GLB invisíveis (dono confirmou 01/12, resolvido 01/12)
 
-FPS ficou estável em 60 (otimização funcionou), MAS dragão e lobo
-continuam INVISÍVEIS no jogo. Dono vai procurar modelos mais simples.
-NÃO mexer por enquanto — só quando ele trouxer os novos.
+Dragão e lobo GLB (Sketchfab, convertidos de FBX) nunca apareceram mesmo após
+correção de materiais. Dono trouxe modelos novos (golem + cyclop, game-ready)
+e pediu: dragão virou monstro comum em cubos, lobo voltou ao procedural.
+Os dois GLB problemáticos foram REMOVIDOS do repo. Diagnóstico mantido abaixo
+para referência caso um GLB futuro não apareça.
 
 Diagnóstico feito abrindo os GLBs (modelos Sketchfab convertidos de FBX):
 
@@ -70,15 +72,39 @@ Diagnóstico feito abrindo os GLBs (modelos Sketchfab convertidos de FBX):
 
 # Em andamento
 
-- OK: dragão (Sketchfab, FBX→GLB, 2.1MB) e lobo (Sketchfab, FBX→GLB) importados
-  via workflow (baixa + converte + otimiza). Dragão virou BOSS (Dragão Negro,
-  3 ataques: baforada de fogo, cauda, mergulho) na encosta da montanha.
-- Dono vai mandar link Sketchfab da aranha (skfb.ly/O9rY) — precisa baixar o zip
-  no site e subir no pixeldrain (Sketchfab bloqueia download automático).
-- Se o lobo vier sem cor (texturas TGA faltando no zip), o jogo pinta o material
-  com fallback cinza — combinar com o dono se o visual ficou bom.
-- Rework em cubos (estilo Minecraft add-on): HUMANS feito (player + NPCs);
-  faltam monstros procedurais (slime rei, golem, troll, lich...).
+## Modelos GLB do dono instalados (01/12, 2ª rodada)
+
+- **golem.glb (3.5MB)** e **cyclop.glb (3.7MB)** vindos de prints/ via git mv.
+  Game-ready: 1 mesh skinned cada, texturas embutidas e referenciadas,
+  materiais OPAQUE, bbox sã (golem 2.33 alto, cyclop 2.39), 6 anims cada:
+  Idle, Walk, Run, Attack, Roar, Die (~52k verts). Carregados com {raw:true}
+  (materiais originais preservados).
+- **Guardião de Pedra:** dorme procedural nas ruínas (interact E). Ao acordar
+  (golemAwaken) troca para o GLB (golemUseGltf). Na batalha usa clipes GLB
+  (Idle/Attack/Die) via setGltfClip.
+- **Cíclope das Pedras** (substitui o Troll, mesmo tipo 'troll'): GLB sempre
+  visível, spawn nas Montanhas Rochosas (406, -294) — spawn havia sido
+  perdido num refactor anterior, restaurado. Placas atualizadas.
+- **Perseguição (pedido do dono):** cíclope caminha pela área dele (wanderR 9)
+  e, ao avistar o player (aggro 9.5), CORRE na direção dele (speed 4.3, clipe
+  Run). Golem só persegue depois de acordado (awakenedOnce). Ataque normal dos
+  dois na arena: corre até o player e bate (clipe Attack).
+- **Dragão:** deixou de ser boss — monstro comum em cubos, 2 na encosta
+  (445, -140) com covil mantido (espinhos, ossos, placa). dragon.glb removido.
+- **Lobo:** voltou ao modelo procedural antigo ("bota o lobo antigo") —
+  loader do wolf.glb removido, wolf.glb deletado.
+
+## Pendente (combinado com o dono)
+
+- **Animação da pedra do golem** (golemThrow): dono disse "você ainda vai ter
+  que fazer" — pedra deve se FORMAR na frente dele e ser arremessada (hoje
+  vem "da bunda" kkk). Pendente, dono autorizou.
+- **Aranha:** dono vai baixar a aranha grotesca do Sketchfab (skfb.ly/O9rY) como
+  glTF e subir no pixeldrain; jogo já suporta spider.glb com animações.
+- Teste visual dos novos GLBs pelo dono (alta confiança: texturas embutidas,
+  opacos, bbox sã). Se algo não aparecer, plano de debug está na seção acima.
+- Verify: tween de morte (rotation.z + scale down) roda junto com clipe Die —
+  conferir se não fica estranho no victory().
 
 # Direção de modelagem combinada (próxima grande atualização)
 

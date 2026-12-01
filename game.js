@@ -817,6 +817,7 @@ function bindGltfModel(g, gltf, targetSize, opts = {}) {
     if (opts.hideNames && o.name && opts.hideNames.some((rx) => rx.test(o.name))) { o.visible = false; return; }
     o.castShadow = true;
     const mt = o.material;
+    if (opts.raw) return;
     if (mt && !mt.map) {
       const c = mt.color;
       const lum = c ? c.r + c.g + c.b : 1;
@@ -836,14 +837,46 @@ function bindGltfModel(g, gltf, targetSize, opts = {}) {
   holder.add(m);
   g.add(holder);
   const clips = gltf.animations || [];
-  const clip = clips.find((a) => /idle|idel/i.test(a.name)) || clips.find((a) => /fly|hover|glide|swim/i.test(a.name)) || clips[0];
-  if (clip) {
+  if (clips.length) {
     const mixer = new THREE.AnimationMixer(m);
-    mixer.clipAction(clip).play();
+    g.userData.gltfClips = clips.map((c) => {
+      const action = mixer.clipAction(c);
+      if (/attack|die|roar|hit/i.test(c.name)) {
+        action.loop = THREE.LoopOnce;
+        action.clampWhenFinished = true;
+      }
+      return { name: c.name, action };
+    });
+    const clip = clips.find((a) => /idle|idel/i.test(a.name)) || clips.find((a) => /fly|hover|glide|swim/i.test(a.name)) || clips[0];
+    g.userData.gltfCur = g.userData.gltfClips.find((c) => c.action.getClip() === clip) || g.userData.gltfClips[0];
+    g.userData.gltfCur.action.play();
     g.userData.mixer = mixer;
     activeMixers.push(mixer);
   }
   return holder;
+}
+
+function setGltfClip(model, pattern) {
+  const uc = model.userData;
+  if (!uc.gltfClips || !uc.gltfHolder || !uc.gltfHolder.visible) return;
+  const next = uc.gltfClips.find((c) => pattern.test(c.name));
+  if (!next || next === uc.gltfCur) return;
+  next.action.reset().fadeIn(0.22).play();
+  if (uc.gltfCur) uc.gltfCur.action.fadeOut(0.22);
+  uc.gltfCur = next;
+}
+
+function gltfActive(model) {
+  const h = model.userData.gltfHolder;
+  return !!(h && h.visible);
+}
+
+function golemUseGltf(model, on) {
+  const uc = model.userData;
+  if (!uc.gltfHolder) return;
+  uc.gltfHolder.visible = on;
+  (uc.gltfParts || []).forEach((p) => { p.visible = !on; });
+  if (on) setGltfClip(model, /idle/i);
 }
 
 function makeWolf(color = 0x7d8ba0) {
@@ -918,12 +951,6 @@ function makeWolf(color = 0x7d8ba0) {
   g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   g.userData.legs = legs;
   g.userData.tail = tail;
-  try {
-    new GLTFLoader().load('models/wolf.glb', (gltf) => {
-      g.userData.gltfHolder = bindGltfModel(g, gltf, 1.9, { fallbackColor: 0x8d99a6, paintAll: true, hideNames: [/^plane$/i, /^hemi/i, /^wolf[123]$/i] });
-      [body, mane, ruff, head, snout, nose, e1, e2, ey1, ey2, wf1, wf2, tail, ...legs].forEach((o) => { o.visible = false; });
-    }, undefined, () => {});
-  } catch (err) { /* fallback: modelo procedural */ }
   return g;
 }
 
@@ -1010,12 +1037,6 @@ function makeDragon(color = 0x2c2620) {
   g.userData.wings = wings;
   g.userData.tail = tailPiv;
   g.userData.body = chest;
-  try {
-    new GLTFLoader().load('models/dragon.glb', (gltf) => {
-      g.userData.gltfHolder = bindGltfModel(g, gltf, 5.2, { fallbackColor: 0x2f2620, paintAll: true });
-      parts.forEach((o) => { o.visible = false; });
-    }, undefined, () => {});
-  } catch (err) { /* fallback: modelo procedural */ }
   return g;
 }
 
@@ -1082,11 +1103,13 @@ function makeGolem() {
   const bk3 = new THREE.Mesh(spikeG, mDark); bk3.position.set(-0.5, 2.55, -0.8); bk3.rotation.x = -0.7; bk3.rotation.z = 0.3;
 
   const mossG = new THREE.SphereGeometry(0.3, 10, 8);
+  const mossParts = [];
   [[-0.8, 3.1, 0.2, 0.75], [0.85, 3.0, 0.15, 0.65], [0.1, 3.5, -0.35, 0.5], [-0.5, 1.4, 0.7, 0.55]].forEach(([x, y, z, s]) => {
     const msh = new THREE.Mesh(mossG, mMoss);
     msh.scale.set(s, s * 0.45, s);
     msh.position.set(x, y, z);
     g.add(msh);
+    mossParts.push(msh);
   });
 
   g.add(sh1, sh2, core, bk1, bk2, bk3, body, head, armL, armR, legL, legR);
@@ -1098,6 +1121,13 @@ function makeGolem() {
   core.visible = false;
   g.userData.head = head;
   g.userData.body = body;
+  try {
+    new GLTFLoader().load('models/golem.glb', (gltf) => {
+      const holder = bindGltfModel(g, gltf, 2.75, { raw: true });
+      holder.visible = false;
+      g.userData.gltfParts = [body, head, armL, armR, legL, legR, sh1, sh2, core, bk1, bk2, bk3, ...mossParts];
+    }, undefined, () => {});
+  } catch (err) { /* fallback: modelo procedural */ }
   return g;
 }
 
@@ -1795,6 +1825,12 @@ function makeTroll() {
   g.userData.head = head;
   g.userData.club = club;
   g.userData.rocks = rocks;
+  try {
+    new GLTFLoader().load('models/cyclop.glb', (gltf) => {
+      const holder = bindGltfModel(g, gltf, 2.8, { raw: true });
+      g.children.slice().forEach((o) => { if (o !== holder) o.visible = false; });
+    }, undefined, () => {});
+  } catch (err) { /* fallback: modelo procedural */ }
   return g;
 }
 
@@ -2289,7 +2325,7 @@ function buildSignposts() {
   mk(112, 70, -0.9, ['→ Acampamento Goblin e Montanhas Rochosas', 'Território perigoso. Lobos e goblins à espreita.']);
   mk(-104, 86, 1.5, ['← Fazenda, Cemitério e Pântano Sombrio', 'Dizem que um Lich ronda as névoas do pântano...']);
   mk(-16, 34, 2.6, ['↑ Ruínas Antigas ao norte', '↓ Pradaria do Rei Slime ao sul', 'Um Guardião de Pedra dorme entre as colunas...']);
-  mk(146, -72, -0.5, ['→ Torre de Vigia', 'Nordeste: Montanhas Rochosas. Um Troll das Pedras vive lá.']);
+  mk(146, -72, -0.5, ['→ Torre de Vigia', 'Nordeste: Montanhas Rochosas. Um Cíclope das Pedras vive lá.']);
   mk(-262, 146, 2.2, ['→ Cemitério abandonado', 'Além: o Pântano Sombrio. Espectros e algo pior na névoa.']);
   mk(128, 96, 0.4, ['→ Acampamento Goblin', '↓ Pradaria do Rei Slime ao sul']);
 }
@@ -3146,10 +3182,10 @@ const MONSTER_TYPES = {
   slimeking: { name: 'Rei dos Slimes', hp: 220, atk: 18, def: 7, xp: 260, gold: 200, color: 0x5fbf6e, boss: true, modelScale: 1.5 },
   spider: { name: 'Rainha Aranha', hp: 240, atk: 19, def: 6, xp: 300, gold: 230, color: 0x3a2c4e, boss: true, modelScale: 1.35 },
   lich: { name: 'Lich do Pântano', hp: 260, atk: 21, def: 7, xp: 340, gold: 270, color: 0x2c2440, boss: true, modelScale: 1.25 },
-  troll: { name: 'Troll das Pedras', hp: 300, atk: 23, def: 9, xp: 380, gold: 320, color: 0x7a8f5a, boss: true, modelScale: 1.25 },
+  troll: { name: 'Cíclope das Pedras', hp: 300, atk: 23, def: 9, xp: 380, gold: 320, color: 0x8a7a5a, boss: true, modelScale: 1.25 },
   golem: { name: 'Guardião de Pedra', hp: 170, atk: 20, def: 8, xp: 200, gold: 150, color: 0x8f8578, boss: true, modelScale: 1.15 },
   kraken: { name: 'Kraken do Lago', hp: 280, atk: 25, def: 9, xp: 340, gold: 280, color: 0x5a3a8a, boss: true, modelScale: 1.15 },
-  dragon: { name: 'Dragão Negro', hp: 380, atk: 27, def: 10, xp: 520, gold: 450, color: 0x2c2620, boss: true, modelScale: 1.05 },
+  dragon: { name: 'Dragão', hp: 110, atk: 16, def: 6, xp: 110, gold: 80, color: 0x2c2620, modelScale: 0.9 },
 };
 
 let monsterSeq = 0;
@@ -3185,12 +3221,14 @@ function buildMonsters() {
   spawnMonster('slimeking', 60, 420, 3);
   spawnMonster('spider', DEEPFOREST.x, DEEPFOREST.z, 3);
   spawnMonster('lich', SWAMP.x, SWAMP.z, 3);
+  spawnMonster('troll', MOUNTAIN.x + 6, MOUNTAIN.z + 26, 9);
   buildDragonLair();
 }
 
 function buildDragonLair() {
   const lx = 445, lz = -140;
-  spawnMonster('dragon', lx, lz, 3);
+  spawnMonster('dragon', lx, lz, 4);
+  spawnMonster('dragon', lx - 12, lz + 10, 5);
   const rockM = mat(0x3d3630);
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2 + 0.3;
@@ -3226,7 +3264,7 @@ function buildDragonLair() {
   sg.rotation.y = 0.8;
   scene.add(sg);
   interactables.push({ kind: 'sign', x: lx - 7, z: lz + 7, label: 'Ler placa', r: 1.9,
-    lines: ['⚠ Covil do Dragão Negro — água não apaga essas chamas.', 'Só entra quem tiver armadura boa e coragem maior.'] });
+    lines: ['⚠ Encosta dos Dragões — eles atacam quem se aproxima.', 'Dizem que um Cíclope vive nas pedras ao lado.'] });
 }
 
 // ---------- Player ----------
@@ -3762,9 +3800,7 @@ async function startBattle(monsterRef) {
   setBattleMsg(type.boss
     ? (battle.enemyType === 'kraken'
         ? 'As águas fervem... o Kraken do Lago emerge!'
-        : battle.enemyType === 'dragon'
-          ? 'Um rugido ecoa pelas montanhas... o Dragão Negro desce dos céus!'
-          : 'O Guardião de Pedra desperta com um rugido ensurdecedor!')
+        : 'O Guardião de Pedra desperta com um rugido ensurdecedor!')
     : `Um ${type.name} selvagem apareceu!`);
   sfx.hit();
   await sleep(450);
@@ -3864,6 +3900,7 @@ async function golemAwaken() {
   });
   m.position.y = 0;
   m.userData.awake = true;
+  golemUseGltf(m, true);
   await sleep(300);
 }
 
@@ -4011,8 +4048,12 @@ function updateBattleIdle() {
       const legs = model.userData.legs;
       if (legs) legs.forEach((leg, i) => { leg.rotation.x = Math.sin(t * 3 + i * 1.6) * 0.05; });
     } else if (type === 'golem') {
-      golemIdleAnim(model, t, model.userData.awake !== false);
-      model.rotation.z = Math.sin(t * 0.7) * 0.03;
+      if (gltfActive(model)) {
+        setGltfClip(model, /idle/i);
+      } else {
+        golemIdleAnim(model, t, model.userData.awake !== false);
+        model.rotation.z = Math.sin(t * 0.7) * 0.03;
+      }
     } else if (type === 'goblin') {
       const l = model.userData.limbs;
       if (l) {
@@ -4054,7 +4095,8 @@ function updateBattleIdle() {
     } else if (type === 'lich') {
       lichIdleAnim(model, t);
     } else if (type === 'troll') {
-      trollIdleAnim(model, t);
+      if (gltfActive(model)) setGltfClip(model, /idle/i);
+      else trollIdleAnim(model, t);
     } else if (type === 'dragon') {
       if (model.userData.gltfHolder) {
         model.userData.gltfHolder.position.y = Math.sin(t * 1.6) * 0.1;
@@ -4606,6 +4648,7 @@ async function dragonSwoop() {
 async function golemPunch() {
   const e = battle.enemy;
   setBattleMsg('O Guardião ergue o punho de pedra!');
+  setGltfClip(battle.enemyModel, /attack/i);
   const arm = battle.enemyModel.userData.limbs ? battle.enemyModel.userData.limbs.armR : null;
   if (arm) await tween(0.3, (k) => { arm.rotation.x = -2.2 * easeOut(k); });
   await advance(battle.enemyModel, playerModel.position, 3.8, 0.25);
@@ -4625,6 +4668,7 @@ async function golemPunch() {
 async function golemThrow() {
   const e = battle.enemy;
   setBattleMsg('O Guardião monta uma rocha no ar e a arremessa!');
+  setGltfClip(battle.enemyModel, /attack/i);
   const model = battle.enemyModel;
   const arm = model.userData.limbs ? model.userData.limbs.armR : null;
   const rockM = new THREE.MeshLambertMaterial({ color: 0x8f8578, flatShading: true });
@@ -4915,8 +4959,9 @@ async function lichBolt() {
 
 async function trollSmash() {
   const e = battle.enemy;
-  setBattleMsg('O Troll ergue a clava espinhosa e desce o bra\u00e7o!');
+  setBattleMsg('O Ciclope avanca e desce o soco!');
   const m = battle.enemyModel;
+  setGltfClip(m, /attack|roar/i);
   const arm = m.userData.limbs ? m.userData.limbs.armR : null;
   if (arm) await tween(0.32, (k) => { arm.rotation.x = -2.4 * easeOut(k); });
   await advance(m, playerModel.position, 3.8, 0.25);
@@ -5207,6 +5252,7 @@ async function enemyTurn() {
     popupAt(playerModel.position, '-' + dmg, '#ff7a6b');
     await sleep(600);
   }
+  setGltfClip(battle.enemyModel, /idle/i);
   battle.busy = false;
   if (player.hp <= 0) { await defeat(); return; }
   const regen = Math.min(player.maxEn, player.en + 9);
@@ -5257,6 +5303,7 @@ async function victory() {
   const e = battle.enemy;
   const ref = battle.monsterRef;
   setBattleMsg(`${e.name} foi derrotado!`);
+  setGltfClip(battle.enemyModel, /die/i);
   sfx.victory();
   await tween(0.6, (k) => {
     battle.enemyModel.rotation.z = k * Math.PI * 0.5;
@@ -5748,23 +5795,26 @@ function updateEntities(dt) {
     m.cool = Math.max(0, m.cool - dt);
     const t = MONSTER_TYPES[m.type];
     const dist = Math.hypot(playerModel.position.x - m.model.position.x, playerModel.position.z - m.model.position.z);
-    const aggro = m.type === 'kraken' ? 10.5 : (t.boss ? 3.2 : 5.5);
+    const big = m.type === 'golem' || m.type === 'troll';
+    const aggro = m.type === 'kraken' ? 10.5 : big ? 9.5 : (t.boss ? 3.2 : 5.5);
+    const chaseOk = m.type !== 'golem' || m.awakenedOnce;
 
-    if (state === 'world' && m.type !== 'golem' && dist < aggro && m.cool <= 0) {
+    if (state === 'world' && chaseOk && dist < aggro && m.cool <= 0) {
       const dir = Math.atan2(
         playerModel.position.x - m.model.position.x,
         playerModel.position.z - m.model.position.z
       );
-      const speed = m.type === 'kraken' ? 3.6 : (t.boss ? 2.2 : 3.4);
+      const speed = m.type === 'kraken' ? 3.6 : big ? 4.3 : (t.boss ? 2.2 : 3.4);
       m.model.position.x += Math.sin(dir) * speed * dt;
       m.model.position.z += Math.cos(dir) * speed * dt;
       m.model.rotation.y = dir;
+      setGltfClip(m.model, /run|walk/i);
     } else {
       m.timer -= dt;
       if (m.timer <= 0) {
         m.timer = rand(1.5, 4);
         m.dir = rand(0, Math.PI * 2);
-        m.walking = !t.boss && Math.random() < 0.55;
+        m.walking = (!t.boss || big) && Math.random() < 0.6;
       }
       if (m.walking) {
         const p = m.model.position;
@@ -5775,6 +5825,7 @@ function updateEntities(dt) {
         }
         m.model.rotation.y = m.dir;
       }
+      setGltfClip(m.model, m.walking ? /walk/i : /idle/i);
     }
     if (m.type === 'kraken') {
       const dx = m.model.position.x - POND.x, dz = m.model.position.z - POND.z;
@@ -5814,7 +5865,7 @@ function updateEntities(dt) {
       }
     } else if (m.type === 'golem') {
       const tt = performance.now() * 0.001 + m.id;
-      golemIdleAnim(m.model, tt, false);
+      if (!gltfActive(m.model)) golemIdleAnim(m.model, tt, false);
       if (!m.awakenedOnce) {
         m.awakenedOnce = true;
         m.model.userData.eye.scale.setScalar(0.05);
@@ -5888,7 +5939,7 @@ function updateEntities(dt) {
       lichIdleAnim(m.model, performance.now() * 0.001);
     } else if (m.type === 'troll') {
       const tt = performance.now() * 0.001;
-      trollIdleAnim(m.model, tt);
+      if (!gltfActive(m.model)) trollIdleAnim(m.model, tt);
       m.chipT = (m.chipT || rand(1, 3)) - dt;
       if (m.chipT <= 0) {
         m.chipT = rand(1.2, 2.6);
