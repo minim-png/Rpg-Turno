@@ -40,9 +40,9 @@ jobs:
           cp "$GITHUB_WORKSPACE/game.js" www/
           cp "$GITHUB_WORKSPACE/style.css" www/
           cp "$GITHUB_WORKSPACE/models/README.txt" www/models/ || true
-          if [ -f "$GITHUB_WORKSPACE/models/spider.glb" ]; then
-            cp "$GITHUB_WORKSPACE/models/spider.glb" www/models/
-          fi
+          for f in "$GITHUB_WORKSPACE"/models/*.glb; do
+            [ -e "$f" ] && cp "$f" www/models/
+          done
 
       - name: Init Capacitor
         run: |

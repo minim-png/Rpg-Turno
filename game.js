@@ -799,6 +799,38 @@ function makeBat(color = 0x6a4f9a) {
   return g;
 }
 
+const activeMixers = [];
+function bindGltfModel(g, gltf, targetSize, opts = {}) {
+  const holder = new THREE.Group();
+  const m = gltf.scene;
+  const box = new THREE.Box3().setFromObject(m);
+  const size = new THREE.Vector3();
+  box.getSize(size);
+  const sc = targetSize / Math.max(size.x, size.y, size.z, 0.001);
+  m.scale.setScalar(sc);
+  m.position.y = -box.min.y * sc;
+  if (opts.zOffset) m.position.z = size.z * sc * 0.5;
+  m.traverse((o) => {
+    if (!o.isMesh) return;
+    o.castShadow = true;
+    const mt = o.material;
+    if (mt && !mt.map && mt.color && mt.color.r > 0.9 && mt.color.g > 0.9 && mt.color.b > 0.9) {
+      o.material = mt.clone();
+      o.material.color.setHex(opts.fallbackColor || 0x8d99a6);
+    }
+  });
+  holder.add(m);
+  g.add(holder);
+  if (gltf.animations && gltf.animations.length) {
+    const mixer = new THREE.AnimationMixer(m);
+    const clip = gltf.animations.find((c) => /idle|swim|fly|glide|hover/i.test(c.name)) || gltf.animations[0];
+    mixer.clipAction(clip).play();
+    g.userData.mixer = mixer;
+    activeMixers.push(mixer);
+  }
+  return holder;
+}
+
 function makeWolf(color = 0x7d8ba0) {
   const g = new THREE.Group();
   const mFur = toon(color);
@@ -873,19 +905,100 @@ function makeWolf(color = 0x7d8ba0) {
   g.userData.tail = tail;
   try {
     new GLTFLoader().load('models/wolf.glb', (gltf) => {
-      const m = gltf.scene;
-      const box = new THREE.Box3().setFromObject(m);
-      const size = new THREE.Vector3();
-      box.getSize(size);
-      const sc = 1.9 / Math.max(size.x, size.z, 0.001);
-      m.scale.setScalar(sc);
-      m.position.y = -box.min.y * sc;
-      m.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-      const holder = new THREE.Group();
-      holder.add(m);
-      g.add(holder);
+      g.userData.gltfHolder = bindGltfModel(g, gltf, 1.9, { fallbackColor: 0x7d8ba0 });
       [body, mane, ruff, head, snout, nose, e1, e2, ey1, ey2, wf1, wf2, tail, ...legs].forEach((o) => { o.visible = false; });
-      g.userData.gltfHolder = holder;
+    }, undefined, () => {});
+  } catch (err) { /* fallback: modelo procedural */ }
+  return g;
+}
+
+function makeDragon(color = 0x2c2620) {
+  const g = new THREE.Group();
+  const mBody = mat(color);
+  const mBelly = mat(0x4a4038);
+  const mMem = mat(0x382c22);
+  const mHorn = mat(0xd8d0c0);
+  const mEye = new THREE.MeshBasicMaterial({ color: 0xffb020 });
+  const parts = [];
+  const add = (mesh, parent) => { (parent || g).add(mesh); parts.push(mesh); return mesh; };
+
+  const body = add(new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.1, 2.6), mBody));
+  body.position.set(0, 1.5, -0.3);
+  const chest = add(new THREE.Mesh(new THREE.BoxGeometry(1.55, 1.3, 1.5), mBody));
+  chest.position.set(0, 1.6, 0.95);
+  const belly = add(new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.65, 2.3), mBelly));
+  belly.position.set(0, 1.0, 0.3);
+  const neck = add(new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.72, 1.2), mBody));
+  neck.position.set(0, 2.15, 1.95);
+  neck.rotation.x = 0.45;
+  const head = add(new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.78, 1.55), mBody));
+  head.position.set(0, 2.8, 2.7);
+  const snout = add(new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.42, 0.75), mBody));
+  snout.position.set(0, 2.66, 3.7);
+  const jaw = add(new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.18, 0.7), mBelly));
+  jaw.position.set(0, 2.42, 3.65);
+  [-0.32, 0.32].forEach((x) => {
+    const horn = add(new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.55, 0.15), mHorn));
+    horn.position.set(x, 3.3, 2.45);
+    horn.rotation.x = -0.55;
+  });
+  [-0.3, 0.3].forEach((x) => {
+    const eye = add(new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.1, 0.1), mEye));
+    eye.position.set(x, 2.92, 3.28);
+  });
+  [1.3, 0.7, 0.1, -0.5, -1.1].forEach((z, i) => {
+    const sp = add(new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.34 + (i < 2 ? 0.14 : 0), 0.28), mHorn));
+    sp.position.set(0, i < 2 ? 2.45 : 2.2, z);
+  });
+  const wings = [];
+  [-1, 1].forEach((sx) => {
+    const piv = new THREE.Group();
+    piv.position.set(sx * 0.75, 2.35, 0.9);
+    g.add(piv);
+    parts.push(piv);
+    const arm1 = add(new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.12, 0.7), mBody), piv);
+    arm1.position.set(sx * 0.8, 0.08, 0);
+    const mem1 = add(new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.05, 1.5), mMem), piv);
+    mem1.position.set(sx * 0.8, 0, -0.75);
+    const arm2 = add(new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.1, 0.5), mBody), piv);
+    arm2.position.set(sx * 2.05, 0.3, 0.15);
+    arm2.rotation.z = sx * -0.4;
+    const mem2 = add(new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.05, 1.9), mMem), piv);
+    mem2.position.set(sx * 2.0, 0.2, -0.95);
+    wings.push(piv);
+  });
+  const tailPiv = new THREE.Group();
+  tailPiv.position.set(0, 1.7, -1.5);
+  g.add(tailPiv);
+  parts.push(tailPiv);
+  let parent = tailPiv;
+  [1.2, 1.0, 0.85].forEach((L, i) => {
+    const piv = new THREE.Group();
+    piv.position.z = i === 0 ? 0 : -[1.2, 1.0][i - 1];
+    parent.add(piv);
+    parts.push(piv);
+    const seg = add(new THREE.Mesh(new THREE.BoxGeometry(0.52 - i * 0.13, 0.48 - i * 0.1, L), mBody), piv);
+    seg.position.z = -L / 2;
+    if (i < 2) {
+      const sp = add(new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.3, 0.2), mHorn), piv);
+      sp.position.set(0, 0.34, -L / 2);
+    }
+    parent = piv;
+  });
+  [[-0.55, 0.95], [0.55, 0.95], [-0.5, -0.85], [0.5, -0.85]].forEach(([x, z]) => {
+    const leg = add(new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.2, 0.48), mBody));
+    leg.position.set(x, 0.62, z);
+    const foot = add(new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.26, 0.72), mBelly), leg);
+    foot.position.set(0, -0.52, 0.12);
+  });
+  g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  g.userData.wings = wings;
+  g.userData.tail = tailPiv;
+  g.userData.body = chest;
+  try {
+    new GLTFLoader().load('models/dragon.glb', (gltf) => {
+      g.userData.gltfHolder = bindGltfModel(g, gltf, 5.2, { fallbackColor: 0x2c2620 });
+      parts.forEach((o) => { o.visible = false; });
     }, undefined, () => {});
   } catch (err) { /* fallback: modelo procedural */ }
   return g;
@@ -1401,20 +1514,8 @@ function makeSpiderQueen() {
 
   try {
     new GLTFLoader().load('models/spider.glb', (gltf) => {
-      const holder = new THREE.Group();
-      const m = gltf.scene;
-      const box = new THREE.Box3().setFromObject(m);
-      const size = new THREE.Vector3();
-      box.getSize(size);
-      const sc = 3.4 / Math.max(size.x, size.z, 0.001);
-      m.scale.setScalar(sc);
-      m.position.y = -box.min.y * sc;
-      m.position.z = size.z * sc * 0.5;
-      m.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-      holder.add(m);
-      g.add(holder);
+      g.userData.gltfHolder = bindGltfModel(g, gltf, 3.4, { zOffset: true, fallbackColor: 0x3a2c4e });
       [abdomen, thorax, neck, head, ...pedipalps, ...legs].forEach((o) => { o.visible = false; });
-      g.userData.gltfHolder = holder;
     }, undefined, () => {});
   } catch (err) { /* fallback: modelo procedural */ }
 
@@ -1682,7 +1783,7 @@ function makeTroll() {
   return g;
 }
 
-const MONSTER_FACTORIES = { slime: makeSlime, bat: makeBat, wolf: makeWolf, golem: makeGolem, kraken: makeKraken, goblin: makeGoblin, wraith: makeWraith, slimeking: makeSlimeKing, spider: makeSpiderQueen, lich: makeLich, troll: makeTroll };
+const MONSTER_FACTORIES = { slime: makeSlime, bat: makeBat, wolf: makeWolf, golem: makeGolem, kraken: makeKraken, goblin: makeGoblin, wraith: makeWraith, slimeking: makeSlimeKing, spider: makeSpiderQueen, lich: makeLich, troll: makeTroll, dragon: makeDragon };
 
 // ---------- Terrain ----------
 let water = null;
@@ -3032,6 +3133,7 @@ const MONSTER_TYPES = {
   troll: { name: 'Troll das Pedras', hp: 300, atk: 23, def: 9, xp: 380, gold: 320, color: 0x7a8f5a, boss: true, modelScale: 1.25 },
   golem: { name: 'Guardião de Pedra', hp: 170, atk: 20, def: 8, xp: 200, gold: 150, color: 0x8f8578, boss: true, modelScale: 1.15 },
   kraken: { name: 'Kraken do Lago', hp: 280, atk: 25, def: 9, xp: 340, gold: 280, color: 0x5a3a8a, boss: true, modelScale: 1.15 },
+  dragon: { name: 'Dragão Negro', hp: 380, atk: 27, def: 10, xp: 520, gold: 450, color: 0x2c2620, boss: true, modelScale: 1.05 },
 };
 
 let monsterSeq = 0;
@@ -3068,6 +3170,7 @@ function buildMonsters() {
   spawnMonster('spider', DEEPFOREST.x, DEEPFOREST.z, 3);
   spawnMonster('lich', SWAMP.x, SWAMP.z, 3);
   spawnMonster('troll', MOUNTAIN.x, MOUNTAIN.z, 3);
+  spawnMonster('dragon', 445, -140, 3);
 }
 
 // ---------- Player ----------
@@ -3603,7 +3706,9 @@ async function startBattle(monsterRef) {
   setBattleMsg(type.boss
     ? (battle.enemyType === 'kraken'
         ? 'As águas fervem... o Kraken do Lago emerge!'
-        : 'O Guardião de Pedra desperta com um rugido ensurdecedor!')
+        : battle.enemyType === 'dragon'
+          ? 'Um rugido ecoa pelas montanhas... o Dragão Negro desce dos céus!'
+          : 'O Guardião de Pedra desperta com um rugido ensurdecedor!')
     : `Um ${type.name} selvagem apareceu!`);
   sfx.hit();
   await sleep(450);
@@ -3813,7 +3918,7 @@ function updateBattleIdle() {
   const t = performance.now() * 0.001;
   const model = battle.enemyModel;
   const type = battle.enemyType;
-  if (!battle.busy && ['golem', 'kraken', 'slimeking', 'troll', 'lich', 'spider'].includes(type) && t > battleChipAt) {
+  if (!battle.busy && ['golem', 'kraken', 'slimeking', 'troll', 'lich', 'spider', 'dragon'].includes(type) && t > battleChipAt) {
     battleChipAt = t + rand(1.0, 2.4);
     const chipSpec = {
       golem: [new THREE.Vector3(rand(-1.2, 1.2), rand(1.5, 3), rand(-0.8, 0.8)), { count: 3, color: 0x8f8578, speed: 1.4, size: 0.24, life: 0.8, gravity: 5 }],
@@ -3822,6 +3927,7 @@ function updateBattleIdle() {
       troll: [new THREE.Vector3(rand(-1, 1), rand(2, 3.4), rand(-1, 0.6)), { count: 3, color: 0x9a958c, speed: 1.2, size: 0.22, life: 0.8, gravity: 5 }],
       lich: [new THREE.Vector3(rand(-1, 1), rand(0.6, 2.4), rand(-1, 1)), { count: 3, color: 0x66e8ff, speed: 0.8, size: 0.3, life: 1, gravity: -1.2 }],
       spider: [new THREE.Vector3(rand(-1.6, 1.6), rand(0.4, 1.6), rand(-1.6, 1.6)), { count: 3, color: 0x5a4a7a, speed: 1.2, size: 0.22, life: 0.8, gravity: 2 }],
+      dragon: [new THREE.Vector3(rand(-1.5, 1.5), rand(2.4, 4.2), rand(-1.5, 1.5)), { count: 4, color: 0xff7a2a, speed: 1.2, size: 0.26, life: 0.9, gravity: -1.5 }],
     }[type];
     spawnBurst(model.position.clone().add(chipSpec[0]), chipSpec[1]);
   }
@@ -3893,6 +3999,17 @@ function updateBattleIdle() {
       lichIdleAnim(model, t);
     } else if (type === 'troll') {
       trollIdleAnim(model, t);
+    } else if (type === 'dragon') {
+      if (model.userData.gltfHolder) {
+        model.userData.gltfHolder.position.y = Math.sin(t * 1.6) * 0.1;
+        model.userData.gltfHolder.rotation.x = Math.sin(t * 1.1) * 0.02;
+      }
+      if (model.userData.wings) {
+        const f = Math.sin(t * 2.2) * 0.3;
+        model.userData.wings[0].rotation.z = 0.12 + f;
+        model.userData.wings[1].rotation.z = -0.12 - f;
+      }
+      if (model.userData.tail) model.userData.tail.rotation.y = Math.sin(t * 1.4) * 0.22;
     }
   }
   if (battle.awaitingInput) {
@@ -4362,6 +4479,72 @@ async function returnToSpot(hop = 0.25) {
   if (!spot) return;
   const d = model.position.distanceTo(spot);
   if (d > 0.05) await retreat(model, spot.clone(), d, hop);
+}
+
+async function dragonBreath() {
+  const e = battle.enemy;
+  setBattleMsg('O Dragão Negro inspira fundo e lança uma baforada de fogo!');
+  const m = battle.enemyModel;
+  const mouth = m.position.clone().add(new THREE.Vector3(0, 2.6, 1.5));
+  await tween(0.45, (k) => { m.rotation.x = -0.15 * Math.sin(k * Math.PI); });
+  sfx.fire();
+  const target = playerModel.position.clone().add(new THREE.Vector3(0, 1.2, 0));
+  for (let i = 0; i < 7; i++) {
+    const p = mouth.clone().lerp(target, (i + 1) / 7);
+    spawnBurst(p, { count: 14, color: i % 2 ? 0xff8a2a : 0xffb040, speed: 2.6, size: 0.42, life: 0.5, gravity: -3 });
+    await sleep(70);
+  }
+  const dmg = Math.round(calcDamage(e.atk, effDef(), 1.25));
+  hurtPlayer(dmg);
+  sfx.crit();
+  spawnBurst(target, { count: 30, color: 0xff7a2a, speed: 6, size: 0.42, life: 0.6, gravity: 2 });
+  addShake(0.9);
+  popupAt(playerModel.position, '-' + dmg, '#ff7a2a');
+  await sleep(500);
+}
+
+async function dragonTail() {
+  const e = battle.enemy;
+  setBattleMsg('O Dragão gira e chicoteia com a cauda espinhosa!');
+  const m = battle.enemyModel;
+  await tween(0.3, (k) => { m.rotation.y = easeOut(k) * 0.9; });
+  await tween(0.18, (k) => { m.rotation.y = 0.9 - 1.8 * easeOut(k); });
+  const hit = playerModel.position.clone().add(new THREE.Vector3(0, 1.2, 0));
+  slashArc(hit, 0xffc46b, 2.2);
+  const dmg = Math.round(calcDamage(e.atk, effDef(), 1.1));
+  hurtPlayer(dmg);
+  sfx.hit();
+  spawnBurst(hit, { count: 24, color: 0xffc46b, speed: 5, size: 0.36, life: 0.5, gravity: 6 });
+  addShake(0.7);
+  popupAt(playerModel.position, '-' + dmg, '#ffb35a');
+  await tween(0.4, (k) => { m.rotation.y = -0.9 * (1 - k); });
+  await sleep(450);
+}
+
+async function dragonSwoop() {
+  const e = battle.enemy;
+  setBattleMsg('O Dragão alça voo e mergulha sobre você!');
+  const m = battle.enemyModel;
+  const base = m.position.clone();
+  const target = playerModel.position.clone();
+  target.y = 0;
+  await tween(0.55, (k) => {
+    m.position.y = base.y + easeInOut(k) * 4.4;
+    m.rotation.x = -0.25 * easeInOut(k);
+  });
+  sfx.fire();
+  await advance(m, target, 2.4, 0);
+  const hit = playerModel.position.clone().add(new THREE.Vector3(0, 1.3, 0));
+  const dmg = Math.round(calcDamage(e.atk, effDef(), 1.4));
+  hurtPlayer(dmg);
+  sfx.crit();
+  spawnBurst(hit, { count: 34, color: 0xff6a2a, speed: 6.5, size: 0.45, life: 0.6, gravity: 4 });
+  slashArc(hit, 0xffd28a, 2.6);
+  addShake(1.1);
+  popupAt(playerModel.position, '-' + dmg, '#ff7a2a');
+  await returnToSpot(0.3);
+  await tween(0.35, (k) => { m.rotation.x = -0.25 * (1 - k); });
+  await sleep(450);
 }
 
 async function golemPunch() {
@@ -4940,6 +5123,11 @@ async function enemyTurn() {
     if (roll < 0.38) await trollSmash();
     else if (roll < 0.7) await trollBoulder();
     else await trollQuake();
+  } else if (battle.enemyType === 'dragon') {
+    const roll = Math.random();
+    if (roll < 0.36) await dragonBreath();
+    else if (roll < 0.7) await dragonTail();
+    else await dragonSwoop();
   } else if (e.boss) {
     setBattleMsg(`${e.name} desfere um golpe brutal!`);
     await lunge(battle.enemyModel, playerModel.position, 3.6);
@@ -5638,7 +5826,7 @@ function updateEntities(dt) {
       }
     }
 
-    if (state === 'world' && m.type !== 'golem' && encounterCool <= 0 && dist < (m.type === 'kraken' ? 3.4 : 1.5) && m.cool <= 0) {
+    if (state === 'world' && m.type !== 'golem' && encounterCool <= 0 && dist < (m.type === 'kraken' || m.type === 'dragon' ? 3.4 : 1.5) && m.cool <= 0) {
       startBattle(m);
     }
   }
@@ -5740,6 +5928,7 @@ function animate() {
   updateTweens(dt);
   updateAmbient();
   updateParticles(dt);
+  for (const mx of activeMixers) mx.update(dt);
   shakeAmt = Math.max(0, shakeAmt - dt * 2.4);
 
   if (state === 'world') {
