@@ -46,8 +46,27 @@ jobs:
               unzip -o /tmp/model_raw -d /tmp/ext
               GLB=$(find /tmp/ext -iname '*.glb' | head -1)
               [ -z "$GLB" ] && GLB=$(find /tmp/ext -iname '*.gltf' | head -1)
-              [ -z "$GLB" ] && { echo "ERRO: zip sem glb/gltf dentro"; ls -R /tmp/ext; continue; }
-              IN="$GLB"
+              if [ -n "$GLB" ]; then
+                IN="$GLB"
+              else
+                FBX=$(find /tmp/ext -iname '*Sketchfab-Version*.fbx' | head -1)
+                [ -z "$FBX" ] && FBX=$(find /tmp/ext -iname '*7.4*binary*.fbx' | head -1)
+                [ -z "$FBX" ] && FBX=$(find /tmp/ext -iname '*Animation*.fbx' | head -1)
+                [ -z "$FBX" ] && FBX=$(find /tmp/ext -iname '*.fbx' -printf '%s %p\n' | sort -rn | head -1 | cut -d' ' -f2-)
+                if [ -z "$FBX" ]; then echo "ERRO: zip sem glb/gltf/fbx dentro"; ls -R /tmp/ext; continue; fi
+                echo "FBX escolhido: $FBX"
+                curl -sL -o /tmp/fbx2gltf https://github.com/facebookincubator/FBX2glTF/releases/download/v0.9.7/FBX2glTF-linux-x64 \
+                  || true
+                if [ -s /tmp/fbx2gltf ] && head -c 4 /tmp/fbx2gltf | grep -qa 'ELF'; then
+                  chmod +x /tmp/fbx2gltf
+                  /tmp/fbx2gltf --input "$FBX" --output "/tmp/${NAME}_conv" --binary --pbr-metallic-roughness
+                else
+                  npm install --no-save fbx2gltf
+                  node -e "const c=require('fbx2gltf'); c.convertFile(process.argv[1], process.argv[2], ['--binary','--pbr-metallic-roughness']).then(()=>console.log('fbx2gltf ok')).catch(e=>{console.error(e);process.exit(1)})" "$FBX" "/tmp/${NAME}_conv.glb"
+                fi
+                [ -f "/tmp/${NAME}_conv.glb" ] || { echo "ERRO: conversao fbx falhou"; continue; }
+                IN="/tmp/${NAME}_conv.glb"
+              fi
             else
               if head -c 4 /tmp/model_raw | grep -q 'glTF'; then
                 echo 'GLB ok'
@@ -62,7 +81,7 @@ jobs:
             fi
             ls -la "$IN"
             npx --yes @gltf-transform/cli optimize "$IN" "/tmp/${NAME}_out.glb" \
-              --texture-compress webp --texture-size 1024 \
+              --texture-compress webp --texture-size 1024 --compress false \
               || cp "$IN" "/tmp/${NAME}_out.glb"
             cp "/tmp/${NAME}_out.glb" "models/${NAME}.glb"
             ls -la "models/${NAME}.glb"
