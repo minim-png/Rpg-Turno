@@ -9,6 +9,8 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.12;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x8ecae6);
@@ -17,9 +19,9 @@ scene.fog = new THREE.Fog(0x9fd4ea, 45, 110);
 const camera = new THREE.PerspectiveCamera(52, innerWidth / innerHeight, 0.1, 400);
 camera.position.set(0, 20, 40);
 
-const hemi = new THREE.HemisphereLight(0xbfe3ff, 0x5a7a4a, 0.9);
+const hemi = new THREE.HemisphereLight(0xbfe3ff, 0x5a7a4a, 1.1);
 scene.add(hemi);
-const sun = new THREE.DirectionalLight(0xfff2d8, 1.6);
+const sun = new THREE.DirectionalLight(0xfff2d8, 2.0);
 sun.castShadow = true;
 const shadowRes = IS_TOUCH ? 1024 : 2048;
 sun.shadow.mapSize.set(shadowRes, shadowRes);
@@ -44,6 +46,7 @@ const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const easeOut = (t) => 1 - Math.pow(1 - t, 3);
+const easeInOut = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
 
 function hash(x, z) {
   const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453;
@@ -128,6 +131,24 @@ function updateParticles(dt) {
 
 let shakeAmt = 0;
 function addShake(a) { shakeAmt = Math.min(1.4, shakeAmt + a); }
+
+function slashArc(pos, color = 0xfff3c8, size = 1.7) {
+  const arc = new THREE.Mesh(
+    new THREE.TorusGeometry(size, 0.05, 6, 24, Math.PI * 0.9),
+    new THREE.MeshBasicMaterial({
+      color, transparent: true, opacity: 0.95,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    })
+  );
+  arc.position.copy(pos);
+  arc.rotation.y = Math.PI / 2;
+  arc.rotation.z = rand(-0.5, 0.5);
+  scene.add(arc);
+  tween(0.28, (k) => {
+    arc.material.opacity = 0.95 * (1 - k);
+    arc.scale.setScalar(1 + k * 0.8);
+  }).then(() => scene.remove(arc));
+}
 
 const fadeEl = document.getElementById('fade');
 async function fadeOut(dur = 300) {
@@ -252,6 +273,10 @@ function makeHuman({ skin = 0xffdcc0, shirt = 0x3a6fd8, pants = 0x33415c, hair =
   const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.27, 0.28, 6, 12), mShirt);
   body.position.y = 0.72;
   body.scale.set(1, 1, 0.82);
+  const belt = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.1, 0.5), toon(0x4a3524));
+  belt.position.y = 0.6;
+  const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.08, 0.05), toon(0xd8a83a));
+  buckle.position.set(0, 0.6, 0.26);
 
   const armG = new THREE.CapsuleGeometry(0.07, 0.28, 4, 8);
   armG.translate(0, -0.16, 0);
@@ -267,6 +292,10 @@ function makeHuman({ skin = 0xffdcc0, shirt = 0x3a6fd8, pants = 0x33415c, hair =
     sw.position.set(0.02, -0.3, 0.03);
     sw.rotation.set(0.12, 0, -0.32);
     handR.add(sw);
+    const scab = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.95, 0.07), toon(0x4a3a5a));
+    scab.position.set(0.06, 0.75, -0.3);
+    scab.rotation.set(0.12, 0, 0.45);
+    g.add(scab);
   }
 
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.34, 18, 14), mSkin);
@@ -282,6 +311,11 @@ function makeHuman({ skin = 0xffdcc0, shirt = 0x3a6fd8, pants = 0x33415c, hair =
     const h = new THREE.Mesh(hiG, mWhite); h.position.set(0.135 * s, 1.34, 0.33);
     g.add(e, p, h);
   });
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 6), mSkin);
+  nose.position.set(0, 1.27, 0.33);
+  const mouth = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 6), mBlack);
+  mouth.scale.set(1.4, 0.6, 0.5);
+  mouth.position.set(0, 1.17, 0.3);
   const blushM = new THREE.MeshBasicMaterial({ color: 0xff9e9e, transparent: true, opacity: 0.5 });
   const blushG = new THREE.SphereGeometry(0.045, 8, 6);
   [-1, 1].forEach((s) => {
@@ -295,6 +329,12 @@ function makeHuman({ skin = 0xffdcc0, shirt = 0x3a6fd8, pants = 0x33415c, hair =
   hairCap.position.set(0, 1.3, -0.01);
   hairCap.scale.set(1.04, 1.02, 1.04);
   g.add(hairCap);
+  [-0.17, 0, 0.17].forEach((bx, i) => {
+    const bang = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 6), mHair);
+    bang.scale.set(1.5, 0.85, 0.85);
+    bang.position.set(bx, i === 1 ? 1.55 : 1.52, 0.27);
+    g.add(bang);
+  });
   if (longHair) {
     const back = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 10), mHair);
     back.scale.set(1, 1.5, 0.7);
@@ -338,7 +378,7 @@ function makeHuman({ skin = 0xffdcc0, shirt = 0x3a6fd8, pants = 0x33415c, hair =
     g.add(band, knot);
   }
 
-  g.add(legL, legR, shoeL, shoeR, body, armL, armR, head);
+  g.add(legL, legR, shoeL, shoeR, body, belt, buckle, armL, armR, head, nose, mouth);
   g.traverse((o) => { if (o.isMesh && o.material !== mWhite) o.castShadow = true; });
   g.userData.limbs = { armL, armR, legL, legR };
   return g;
@@ -353,6 +393,12 @@ function makeSlime(color = 0x4fc65e) {
   body.castShadow = true;
   const core = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 10), new THREE.MeshBasicMaterial({ color: 0x2e7a3a, transparent: true, opacity: 0.45 }));
   core.position.y = 0.4;
+  const bubbleM = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.25 });
+  [[0.18, 0.52, 0.18, 0.09], [-0.14, 0.44, -0.12, 0.06]].forEach(([x, y, z, r]) => {
+    const bub = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 6), bubbleM);
+    bub.position.set(x, y, z);
+    g.add(bub);
+  });
   const mWhite = new THREE.MeshBasicMaterial({ color: 0xffffff });
   const mBlack = new THREE.MeshBasicMaterial({ color: 0x1a1a24 });
   [-1, 1].forEach((s) => {
@@ -393,6 +439,13 @@ function makeBat(color = 0x6a4f9a) {
   const fangG = new THREE.ConeGeometry(0.035, 0.09, 6);
   const f1 = new THREE.Mesh(fangG, new THREE.MeshBasicMaterial({ color: 0xffffff })); f1.position.set(-0.08, 0.9, 0.36); f1.rotation.x = Math.PI;
   const f2 = new THREE.Mesh(fangG, new THREE.MeshBasicMaterial({ color: 0xffffff })); f2.position.set(0.08, 0.9, 0.36); f2.rotation.x = Math.PI;
+  const innerEarM = new THREE.MeshBasicMaterial({ color: 0xd88aa8 });
+  const ieG = new THREE.ConeGeometry(0.06, 0.18, 5);
+  const ie1 = new THREE.Mesh(ieG, innerEarM); ie1.position.set(-0.19, 1.53, 0.05);
+  const ie2 = new THREE.Mesh(ieG, innerEarM); ie2.position.set(0.19, 1.53, 0.05);
+  const clawG = new THREE.ConeGeometry(0.03, 0.1, 5);
+  const cl1 = new THREE.Mesh(clawG, new THREE.MeshBasicMaterial({ color: 0xe8e0d0 })); cl1.position.set(-0.12, 0.68, 0.08); cl1.rotation.x = Math.PI;
+  const cl2 = new THREE.Mesh(clawG, new THREE.MeshBasicMaterial({ color: 0xe8e0d0 })); cl2.position.set(0.12, 0.68, 0.08); cl2.rotation.x = Math.PI;
 
   const shape = new THREE.Shape();
   shape.moveTo(0, 0.18);
@@ -410,7 +463,7 @@ function makeBat(color = 0x6a4f9a) {
   wR.position.set(0.3, 1.15, -0.05);
   const wL = new THREE.Mesh(wingGL, wingM);
   wL.position.set(-0.3, 1.15, -0.05);
-  g.add(body, belly, earL, earR, ey1, ey2, p1, p2, f1, f2, wR, wL);
+  g.add(body, belly, earL, earR, ey1, ey2, p1, p2, f1, f2, ie1, ie2, cl1, cl2, wR, wL);
   g.userData.wings = [wR, wL];
   return g;
 }
@@ -439,10 +492,26 @@ function makeWolf(color = 0x7d8ba0) {
   const eyeG = new THREE.SphereGeometry(0.045, 8, 8);
   const ey1 = new THREE.Mesh(eyeG, eyeM); ey1.position.set(-0.11, 1.05, 0.97);
   const ey2 = new THREE.Mesh(eyeG, eyeM); ey2.position.set(0.11, 1.05, 0.97);
+  const fangW = new THREE.ConeGeometry(0.03, 0.08, 5);
+  const wf1 = new THREE.Mesh(fangW, new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  wf1.position.set(-0.05, 0.85, 1.14);
+  wf1.rotation.x = Math.PI;
+  const wf2 = new THREE.Mesh(fangW, new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  wf2.position.set(0.05, 0.85, 1.14);
+  wf2.rotation.x = Math.PI;
+  [[0.25, 0.14], [0, 0.16], [-0.28, 0.13]].forEach(([z, r]) => {
+    const sp = new THREE.Mesh(new THREE.ConeGeometry(r, r * 2.4, 5), mFur);
+    sp.position.set(0, 1.12, z);
+    sp.rotation.x = -0.5;
+    g.add(sp);
+  });
   const tail = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.5, 4, 8), mFur);
   tail.geometry.translate(0, -0.32, 0);
   tail.position.set(0, 0.95, -0.75);
   tail.rotation.x = 2.1;
+  const tailTip = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), mCream);
+  tailTip.position.set(0, -0.6, 0);
+  tail.add(tailTip);
   const legG = new THREE.CapsuleGeometry(0.08, 0.28, 4, 8);
   legG.translate(0, -0.2, 0);
   const legs = [];
@@ -456,7 +525,7 @@ function makeWolf(color = 0x7d8ba0) {
     legs.push(l);
     g.add(l);
   });
-  g.add(body, mane, head, snout, nose, e1, e2, ey1, ey2, tail);
+  g.add(body, mane, head, snout, nose, e1, e2, ey1, ey2, wf1, wf2, tail);
   g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   g.userData.legs = legs;
   g.userData.tail = tail;
@@ -490,6 +559,17 @@ function makeGolem() {
   const crackG = new THREE.BoxGeometry(0.09, 0.8, 0.06);
   const c1 = new THREE.Mesh(crackG, mGlow); c1.position.set(0.38, 2.15, 0.82); c1.rotation.z = 0.45;
   const c2 = new THREE.Mesh(crackG, mGlow); c2.position.set(-0.38, 1.8, 0.82); c2.rotation.z = -0.5;
+  const shoulderG = new THREE.DodecahedronGeometry(0.5, 0);
+  const sh1 = new THREE.Mesh(shoulderG, mStone); sh1.position.set(-1.35, 3.25, 0);
+  const sh2 = new THREE.Mesh(shoulderG, mStone); sh2.position.set(1.35, 3.25, 0);
+  const core = new THREE.Mesh(new THREE.IcosahedronGeometry(0.3, 0), mGlow);
+  core.position.set(0, 2.35, 0.78);
+  const spikeG = new THREE.ConeGeometry(0.3, 0.9, 5);
+  const bk1 = new THREE.Mesh(spikeG, mDark); bk1.position.set(0, 3.05, -0.78); bk1.rotation.x = -0.6;
+  const bk2 = new THREE.Mesh(spikeG, mDark); bk2.position.set(0.45, 2.75, -0.72); bk2.rotation.x = -0.7; bk2.rotation.z = -0.3;
+  const bk3 = new THREE.Mesh(spikeG, mDark); bk3.position.set(-0.45, 2.75, -0.72); bk3.rotation.x = -0.7; bk3.rotation.z = 0.3;
+  g.add(sh1, sh2, core, bk1, bk2, bk3);
+  g.userData.core = core;
   const mossG = new THREE.SphereGeometry(0.3, 10, 8);
   [[-0.75, 3.0, 0.25, 0.7], [0.8, 2.95, 0.2, 0.6], [0.1, 3.75, -0.2, 0.5]].forEach(([x, y, z, s]) => {
     const msh = new THREE.Mesh(mossG, mMoss);
@@ -786,6 +866,27 @@ function buildArena() {
 }
 let arenaCrystals = [];
 
+function buildSky() {
+  const geo = new THREE.SphereGeometry(180, 20, 14);
+  const pos = geo.attributes.position;
+  const colors = new Float32Array(pos.count * 3);
+  const top = new THREE.Color(0x4f9fe0);
+  const bottom = new THREE.Color(0xd8ecf5);
+  const tmp = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i) / 180;
+    tmp.copy(bottom).lerp(top, clamp((y + 0.1) / 1.05, 0, 1));
+    colors[i * 3] = tmp.r;
+    colors[i * 3 + 1] = tmp.g;
+    colors[i * 3 + 2] = tmp.b;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  const dome = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+    vertexColors: true, side: THREE.BackSide, fog: false,
+  }));
+  scene.add(dome);
+}
+
 function buildClouds() {
   const cloudG = new THREE.SphereGeometry(1, 10, 8);
   const cloudM = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 });
@@ -833,15 +934,25 @@ function buildFireflies() {
   scene.add(fireflies);
 }
 
+let wellWater = null;
 function buildWell() {
   const g = new THREE.Group();
   const stoneM = mat(0x9a958a);
   const woodM = mat(0x6e4a2c);
-  const wall = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.1, 0.9, 12), stoneM);
+  const wall = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.0, 1.1, 0.9, 12, 1, true),
+    new THREE.MeshLambertMaterial({ color: 0x9a958a, side: THREE.DoubleSide })
+  );
   wall.position.y = 0.45;
-  const waterDisc = new THREE.Mesh(new THREE.CircleGeometry(0.78, 12), mat(0x1c3040));
+  const innerWall = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.86, 0.9, 0.85, 12, 1, true),
+    new THREE.MeshLambertMaterial({ color: 0x5c564c, side: THREE.BackSide })
+  );
+  innerWall.position.y = 0.43;
+  const waterDisc = new THREE.Mesh(new THREE.CircleGeometry(0.84, 16), new THREE.MeshLambertMaterial({ color: 0x2a5a78 }));
   waterDisc.rotation.x = -Math.PI / 2;
-  waterDisc.position.y = 0.9;
+  waterDisc.position.y = 0.5;
+  wellWater = waterDisc;
   const rim = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.12, 8, 16), stoneM);
   rim.rotation.x = Math.PI / 2;
   rim.position.y = 0.92;
@@ -858,7 +969,7 @@ function buildWell() {
   rope.position.set(0, 1.75, 0);
   const bucket = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.13, 0.22, 8), woodM);
   bucket.position.set(0, 1.3, 0);
-  g.add(wall, waterDisc, rim, p1, p2, roof, bar, rope, bucket);
+  g.add(wall, innerWall, waterDisc, rim, p1, p2, roof, bar, rope, bucket);
   g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   g.position.set(4.5, 0, 12);
   scene.add(g);
@@ -1366,6 +1477,7 @@ async function startBattle(monsterRef) {
   state = 'battle';
   document.body.classList.add('battle');
   battle.monsterRef = monsterRef;
+  battle.enemyType = monsterRef.type;
   battle.submenu = null;
   submenuEl.classList.add('hidden');
   battle.enemy = {
@@ -1383,6 +1495,7 @@ async function startBattle(monsterRef) {
   battle.enemyModel.scale.setScalar(type.modelScale || 1);
   battle.enemyModel.position.set(ARENA.x + 4.5, 8, ARENA.z);
   battle.enemyModel.rotation.set(0, -Math.PI / 2, 0);
+  battle.enemyModel.userData.battleSpot = new THREE.Vector3(ARENA.x + 4.5, 0, ARENA.z);
   scene.add(battle.enemyModel);
 
   document.getElementById('enemy-name').textContent = type.name;
@@ -1467,20 +1580,39 @@ function openSubmenu(kind) {
   submenuEl.appendChild(back);
   battle.subItems.push(back);
   submenuEl.classList.remove('hidden');
+  actionsEl.classList.add('hidden');
   sfx.select();
 }
 function closeSubmenu() {
   battle.submenu = null;
   battle.subItems = null;
   submenuEl.classList.add('hidden');
+  actionsEl.classList.remove('hidden');
 }
 
-async function lunge(model, targetPos, dist) {
+async function advance(model, targetPos, dist, hop = 0.5) {
   const start = model.position.clone();
   const dir = targetPos.clone().sub(start).setY(0).normalize();
-  await tween(0.18, (k) => model.position.copy(start).addScaledVector(dir, dist * easeOut(k)));
-  await tween(0.2, (k) => model.position.copy(start).addScaledVector(dir, dist * (1 - k)));
+  await tween(0.2, (k) => {
+    model.position.copy(start).addScaledVector(dir, dist * easeInOut(k));
+    model.position.y = start.y + Math.sin(k * Math.PI) * hop;
+  });
+}
+
+async function retreat(model, start, dist, hop = 0.3) {
+  const cur = model.position.clone();
+  const dir = start.clone().sub(cur).setY(0).normalize();
+  await tween(0.26, (k) => {
+    model.position.copy(cur).addScaledVector(dir, dist * easeInOut(k));
+    model.position.y = start.y + Math.sin(k * Math.PI) * hop;
+  });
   model.position.copy(start);
+}
+
+async function lunge(model, targetPos, dist, hop = 0.5) {
+  const start = model.position.clone();
+  await advance(model, targetPos, dist, hop);
+  await retreat(model, start, dist, hop * 0.6);
 }
 
 function flashModel(model, color = 0xff2222) {
@@ -1513,12 +1645,18 @@ async function useAttack(a) {
   player.en = Math.max(0, player.en - a.en);
   updateHud();
   const armR = playerModel.userData.limbs.armR;
+  const start = playerModel.position.clone();
+  const dir = battle.enemyModel.position.clone().sub(start).setY(0).normalize();
   setBattleMsg(`Você prepara ${a.name}...`);
-  await tween(0.16, (k) => { armR.rotation.x = -2.3 * easeOut(k); });
+  await tween(0.18, (k) => { armR.rotation.x = -2.4 * easeOut(k); });
   setBattleMsg(`Você usa ${a.name}!`);
-  await lunge(playerModel, battle.enemyModel.position, 3.4);
-  await tween(0.11, (k) => { armR.rotation.x = -2.3 + 2.9 * k; });
+  await tween(0.2, (k) => {
+    playerModel.position.copy(start).addScaledVector(dir, 3.6 * easeInOut(k));
+    playerModel.position.y = Math.sin(k * Math.PI) * 0.5;
+  });
+  await tween(0.1, (k) => { armR.rotation.x = -2.4 + 3.0 * k; });
   const hitPos = battle.enemyModel.position.clone().add(new THREE.Vector3(0, 1.4, 0));
+  slashArc(hitPos, a.id === 'pesado' ? 0xffd28a : 0xfff3c8, a.id === 'pesado' ? 2.1 : 1.7);
   if (Math.random() > a.acc) {
     popupAt(hitPos, 'ERROU!', '#dfe6f2');
     setBattleMsg('Você errou o golpe!');
@@ -1530,12 +1668,19 @@ async function useAttack(a) {
     sfx[crit ? 'crit' : 'hit']();
     flashModel(battle.enemyModel);
     shakeModel(battle.enemyModel);
-    spawnBurst(hitPos, { count: 16, color: 0xffe9a8, speed: 4.5, size: 0.26, life: 0.45, gravity: 6 });
+    spawnBurst(hitPos, { count: 18, color: 0xffe9a8, speed: 4.5, size: 0.26, life: 0.45, gravity: 6 });
+    if (a.id === 'pesado') addShake(0.4);
     popupAt(battle.enemyModel.position, (crit ? 'CRIT! ' : '') + '-' + dmg, crit ? '#ffd76a' : '#ff7a6b');
     updateEnemyBar();
   }
-  await tween(0.25, (k) => { armR.rotation.x = 0.6 * (1 - k); });
-  await sleep(420);
+  await sleep(180);
+  await tween(0.26, (k) => {
+    playerModel.position.copy(start).addScaledVector(dir, 3.6 * (1 - easeInOut(k)));
+    playerModel.position.y = Math.sin(k * Math.PI) * 0.35;
+  });
+  playerModel.position.copy(start);
+  await tween(0.3, (k) => { armR.rotation.x = 0.6 * (1 - k); });
+  await sleep(280);
   await afterPlayerAction();
 }
 
@@ -1719,18 +1864,132 @@ async function afterPlayerAction() {
   await enemyTurn();
 }
 
+async function returnToSpot(hop = 0.25) {
+  const model = battle.enemyModel;
+  const spot = model.userData.battleSpot;
+  if (!spot) return;
+  const d = model.position.distanceTo(spot);
+  if (d > 0.05) await retreat(model, spot.clone(), d, hop);
+}
+
+async function golemPunch() {
+  const e = battle.enemy;
+  setBattleMsg('O Guardião ergue o punho de pedra!');
+  const arm = battle.enemyModel.userData.limbs ? battle.enemyModel.userData.limbs.armR : null;
+  if (arm) await tween(0.3, (k) => { arm.rotation.x = -2.2 * easeOut(k); });
+  await advance(battle.enemyModel, playerModel.position, 3.8, 0.25);
+  if (arm) tween(0.1, (k) => { arm.rotation.x = -2.2 + 2.8 * k; });
+  const hit = playerModel.position.clone().add(new THREE.Vector3(0, 1.4, 0));
+  const dmg = Math.round(calcDamage(e.atk, player.def, 1.25));
+  hurtPlayer(dmg);
+  sfx.crit();
+  spawnBurst(hit, { count: 24, color: 0xb0a898, speed: 5.5, size: 0.4, life: 0.5, gravity: 7 });
+  addShake(0.9);
+  popupAt(playerModel.position, '-' + dmg, '#ffb35a');
+  if (arm) await tween(0.35, (k) => { arm.rotation.x = 0.6 * (1 - k); });
+  await returnToSpot();
+  await sleep(450);
+}
+
+async function golemThrow() {
+  const e = battle.enemy;
+  setBattleMsg('O Guardião arranca uma rocha do chão e a arremessa!');
+  const rockM = new THREE.MeshLambertMaterial({ color: 0x8f8578, flatShading: true });
+  const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.45, 0), rockM);
+  const from = battle.enemyModel.position.clone().add(new THREE.Vector3(0.5, 0, 0));
+  rock.position.set(from.x, -0.35, from.z);
+  rock.castShadow = true;
+  scene.add(rock);
+  sfx.hit();
+  await tween(0.3, (k) => { rock.position.y = -0.35 + k * 3.1; });
+  const to = playerModel.position.clone().add(new THREE.Vector3(0, 1.2, 0));
+  const ctrl = from.clone().lerp(to, 0.5).add(new THREE.Vector3(0, 3.2, 0));
+  const arcFrom = rock.position.clone();
+  await tween(0.55, (k) => {
+    const a = arcFrom.clone().lerp(ctrl, k);
+    const b = ctrl.clone().lerp(to, k);
+    rock.position.copy(a.lerp(b, k));
+    rock.rotation.x += 0.35;
+    rock.rotation.z += 0.2;
+  });
+  const ground = playerModel.position.clone().add(new THREE.Vector3(0, 0.3, 0));
+  scene.remove(rock);
+  spawnBurst(ground, { count: 34, color: 0x9a9084, speed: 6.5, size: 0.45, life: 0.65, gravity: 8 });
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.25, 0.5, 28),
+    new THREE.MeshBasicMaterial({
+      color: 0xcabfa8, transparent: true, opacity: 0.8, side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    })
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.set(ground.x, 0.12, ground.z);
+  scene.add(ring);
+  tween(0.45, (k) => {
+    ring.scale.setScalar(1 + k * 8);
+    ring.material.opacity = 0.8 * (1 - k);
+  }).then(() => scene.remove(ring));
+  addShake(1.1);
+  sfx.crit();
+  const dmg = Math.round(calcDamage(e.atk, player.def, 1.2));
+  hurtPlayer(dmg);
+  popupAt(playerModel.position, '-' + dmg, '#ffb35a');
+  await sleep(550);
+}
+
+async function golemSlam() {
+  const e = battle.enemy;
+  setBattleMsg('O Guardião se agacha... e salta para o alto!');
+  const model = battle.enemyModel;
+  const s = model.scale.x;
+  await tween(0.24, (k) => {
+    const q = Math.sin(k * Math.PI);
+    model.scale.set(s * (1 + 0.12 * q), s * (1 - 0.18 * q), s * (1 + 0.12 * q));
+  });
+  const start = model.position.clone();
+  const target = playerModel.position.clone().add(new THREE.Vector3(1.6, 0, 0));
+  await tween(0.5, (k) => {
+    model.position.lerpVectors(start, target, easeInOut(k));
+    model.position.y = Math.sin(k * Math.PI) * 5;
+    const q = Math.sin(k * Math.PI);
+    model.scale.set(s * (1 - 0.1 * q), s * (1 + 0.16 * q), s * (1 - 0.1 * q));
+  });
+  model.position.y = 0;
+  model.scale.set(s, s, s);
+  const landed = model.position.clone().add(new THREE.Vector3(0, 0.4, 0));
+  spawnBurst(landed, {
+    count: 46, color: 0xaab4c8, speed: 7, size: 0.5, life: 0.7, gravity: 8,
+  });
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.3, 0.6, 30),
+    new THREE.MeshBasicMaterial({
+      color: 0xffbb55, transparent: true, opacity: 0.9, side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    })
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.set(target.x, 0.12, target.z);
+  scene.add(ring);
+  tween(0.5, (k) => {
+    ring.scale.setScalar(1 + k * 12);
+    ring.material.opacity = 0.9 * (1 - k);
+  }).then(() => scene.remove(ring));
+  addShake(1.3);
+  returnToSpot(0.35);
+  sfx.crit();
+  const dmg = Math.round(calcDamage(e.atk, player.def, 1.5));
+  hurtPlayer(dmg);
+  popupAt(playerModel.position, '-' + dmg, '#ff5544');
+  await sleep(600);
+}
+
 async function enemyTurn() {
   const e = battle.enemy;
-  const special = e.boss && Math.random() < 0.35;
-  if (special) {
-    setBattleMsg(`${e.name} usa Investida Terrena!`);
-    await tween(0.3, (k) => { battle.enemyModel.position.y = Math.sin(k * Math.PI) * 2.2; });
-    const dmg = Math.round(calcDamage(e.atk, player.def, 1.5));
-    hurtPlayer(dmg);
-    sfx.crit();
-    popupAt(playerModel.position, '-' + dmg, '#ff5544');
-    battle.enemyModel.position.y = 0;
-    await sleep(500);
+  if (e.boss) {
+    const roll = Math.random();
+    if (roll < 0.4) await golemPunch();
+    else if (roll < 0.72) await golemThrow();
+    else await golemSlam();
   } else {
     setBattleMsg(`${e.name} ataca!`);
     await lunge(battle.enemyModel, playerModel.position, 3.2);
@@ -1995,8 +2254,9 @@ function updatePlayer(dt) {
   const limbs = playerModel.userData.limbs;
   walkTime += moving ? dt * (keys['shift'] ? 13 : 9) * (0.5 + 0.5 * mag) : 0;
   const swing = moving ? Math.sin(walkTime) * 0.55 : 0;
-  limbs.armL.rotation.x = swing;
-  limbs.armR.rotation.x = -swing;
+  const idleSway = moving ? 0 : Math.sin(performance.now() * 0.0016) * 0.07;
+  limbs.armL.rotation.x = moving ? swing : idleSway;
+  limbs.armR.rotation.x = moving ? -swing : idleSway;
   limbs.legL.rotation.x = -swing;
   limbs.legR.rotation.x = swing;
   playerModel.position.y = moving ? Math.abs(Math.sin(walkTime)) * 0.08 : 0;
@@ -2071,6 +2331,16 @@ function updateEntities(dt) {
       m.model.position.y = Math.abs(Math.sin(performance.now() * 0.003 + m.id)) * 0.4;
     } else if (m.type === 'wolf') {
       m.model.userData.tail.rotation.x = Math.sin(performance.now() * 0.01) * 0.3;
+    } else if (m.type === 'golem') {
+      const l = m.model.userData.limbs;
+      const tt = performance.now() * 0.001;
+      if (l) {
+        l.armL.rotation.x = Math.sin(tt * 0.8 + m.id) * 0.06;
+        l.armR.rotation.x = Math.sin(tt * 0.8 + m.id + 2) * 0.06;
+      }
+      m.model.position.y = Math.sin(tt * 0.9 + m.id) * 0.05;
+      const core = m.model.userData.core;
+      if (core) core.scale.setScalar(1 + Math.sin(tt * 3 + m.id) * 0.1);
     }
 
     if (state === 'world' && encounterCool <= 0 && dist < 1.5 && m.cool <= 0) {
@@ -2082,8 +2352,9 @@ function updateEntities(dt) {
 function updateCamera(dt) {
   let desired, look;
   if (state === 'battle') {
-    desired = new THREE.Vector3(ARENA.x, 6.8, ARENA.z + 13.5);
-    look = new THREE.Vector3(ARENA.x, 1.4, ARENA.z);
+    const t = performance.now() * 0.001;
+    desired = new THREE.Vector3(ARENA.x + Math.sin(t * 0.25) * 1.4, 6.8, ARENA.z + 13.5);
+    look = new THREE.Vector3(ARENA.x, 1.6, ARENA.z);
   } else {
     desired = new THREE.Vector3(
       playerModel.position.x,
@@ -2109,6 +2380,10 @@ const camLook = new THREE.Vector3(0, 0, 20);
 function updateAmbient() {
   const t = performance.now() * 0.001;
   if (water) water.position.y = 0.3 + Math.sin(t * 1.4) * 0.04;
+  if (wellWater) {
+    wellWater.position.y = 0.5 + Math.sin(t * 2.1) * 0.015;
+    wellWater.scale.setScalar(1 + Math.sin(t * 2.1) * 0.008);
+  }
   if (cloudMesh) cloudMesh.position.x = Math.sin(t * 0.02) * 6;
   if (fireflies) {
     const attr = fireflies.geometry.attributes.position;
@@ -2207,6 +2482,7 @@ dialogEl.addEventListener('click', () => { if (state === 'dialog') advanceDialog
 // ---------- Boot ----------
 buildGround();
 buildWater();
+buildSky();
 buildTrees();
 buildGrassAndRocks();
 buildWell();

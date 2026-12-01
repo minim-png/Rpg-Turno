@@ -146,6 +146,7 @@ html, body {
   pointer-events: none;
   z-index: 20;
 }
+body.battle #topright, body.battle #objective, body.battle #hint { display: none; }
 #enemy-plate {
   position: absolute; top: 40px; left: 50%;
   transform: translateX(-50%);
@@ -161,28 +162,37 @@ html, body {
 .bar.ehp { margin-top: 6px; }
 .bar.ehp div { background: linear-gradient(90deg, #e04545, #ff9a6b); }
 
-#battle-msg {
-  position: absolute; bottom: 170px; left: 50%;
+#battle-bottom {
+  position: absolute;
+  bottom: 18px; left: 50%;
   transform: translateX(-50%);
-  width: min(640px, 90vw);
+  width: min(640px, 94vw);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+#battle-msg {
+  width: 100%;
   background: rgba(12,16,28,0.88);
   border: 2px solid rgba(255,255,255,0.3);
   border-radius: 12px;
   color: #fff;
   text-align: center;
-  font-size: 17px;
-  padding: 12px 16px;
-  min-height: 48px;
+  font-size: 16px;
+  padding: 10px 14px;
+  min-height: 44px;
+  box-sizing: border-box;
 }
 
 #actions {
-  position: absolute; bottom: 24px; left: 50%;
-  transform: translateX(-50%);
   display: grid;
-  grid-template-columns: repeat(3, minmax(110px, 150px));
-  gap: 10px;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
   pointer-events: auto;
 }
+#actions button { padding: 10px 6px; font-size: 14px; white-space: nowrap; }
 #actions button, #submenu button, #menu button {
   font-family: inherit;
   font-size: 15px;
@@ -202,16 +212,16 @@ html, body {
 button:disabled { opacity: 0.45; cursor: default; }
 
 #submenu {
-  position: absolute; bottom: 100px; left: 50%;
-  transform: translateX(-50%);
   display: grid;
-  grid-template-columns: repeat(2, minmax(220px, 280px));
+  grid-template-columns: repeat(2, 1fr);
   gap: 8px;
+  width: 100%;
   pointer-events: auto;
   background: rgba(12,16,28,0.9);
   border: 2px solid rgba(255,255,255,0.25);
   border-radius: 12px;
   padding: 10px;
+  box-sizing: border-box;
 }
 #submenu button small { display: block; font-weight: 400; font-size: 11px; color: #9fb4d8; }
 #submenu .back-btn { grid-column: 1 / -1; background: linear-gradient(180deg, #4a3a2c, #2c2018); }
@@ -331,20 +341,19 @@ button:disabled { opacity: 0.45; cursor: default; }
 @keyframes pulseReady { 50% { transform: scale(1.08); } }
 body.touch #joystick { display: block; }
 body.touch #mobile-buttons { display: flex; }
-body.touch.battle #joystick, body.touch.battle #mb-e { display: none; }
-body.touch.battle #mobile-buttons { top: 112px; right: 14px; bottom: auto; }
+body.touch.battle #joystick, body.touch.battle #mobile-buttons { display: none; }
 
 /* ---------- Mobile layout ---------- */
 @media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
   #status { transform: scale(0.78); transform-origin: top left; }
   #minimap { width: 96px; height: 96px; }
   #gold { font-size: 13px; padding: 4px 9px; }
-  #actions { grid-template-columns: repeat(2, minmax(140px, 180px)); bottom: 14px; gap: 8px; }
-  #submenu { max-height: 46vh; overflow-y: auto; }
-  #actions button { padding: 9px 8px; font-size: 14px; }
-  #battle-msg { bottom: 128px; font-size: 14px; min-height: 42px; }
-  #enemy-plate { width: 220px; top: 14px; }
-  #submenu { grid-template-columns: 1fr; bottom: 120px; width: min(340px, 92vw); }
+  #battle-bottom { bottom: 12px; width: 94vw; gap: 6px; }
+  #actions { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  #actions button { padding: 9px 4px; font-size: 13px; }
+  #battle-msg { font-size: 14px; min-height: 38px; padding: 8px 10px; }
+  #enemy-plate { width: 200px; top: 12px; right: 10px; left: auto; transform: none; }
+  #submenu { grid-template-columns: 1fr; max-height: 38vh; overflow-y: auto; }
   #dialog { bottom: 12px; padding: 12px 14px 16px; }
   #dialog-text { font-size: 14px; }
   #objective { display: none; }
@@ -352,7 +361,29 @@ body.touch.battle #mobile-buttons { top: 112px; right: 14px; bottom: auto; }
   #title-card h1 { letter-spacing: 6px; }
 }
 
+@media (orientation: landscape) and (max-height: 520px) {
+  #status { transform: scale(0.62); transform-origin: top left; }
+  #topright { transform: scale(0.7); transform-origin: top right; }
+  #enemy-plate { top: 8px; width: 230px; }
+  #battle-bottom { bottom: 8px; width: min(680px, 90vw); gap: 5px; }
+  #battle-msg { font-size: 14px; min-height: 34px; padding: 6px 10px; }
+  #actions button { padding: 7px 4px; font-size: 12px; }
+  #submenu { max-height: 34vh; overflow-y: auto; }
+  #dialog { padding: 8px 12px 12px; }
+  #dialog-text { font-size: 13px; min-height: 30px; }
+  #hint { bottom: 90px; font-size: 12px; }
+  #joystick { width: 100px; height: 100px; left: 14px; bottom: 12px; }
+  #mobile-buttons button { width: 54px; height: 54px; font-size: 18px; }
+}
+
 /* ---------- FX ---------- */
+#vignette {
+  position: fixed; inset: 0;
+  pointer-events: none;
+  z-index: 5;
+  background: radial-gradient(ellipse at center, transparent 58%, rgba(4, 6, 16, 0.32) 100%);
+}
+
 #fade {
   position: fixed; inset: 0;
   background: #000;
