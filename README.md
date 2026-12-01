@@ -22,13 +22,14 @@ E acesse a URL indicada.
 
 ## Recursos
 
-- Mapa grande (320×320) com campos, floresta, pântano enevoado, lago, ruínas antigas — biomas espalhados e conectados por trilhas, com vento animando árvores, grama e arbustos
-- **Vila de verdade**: 8 casas, cercas, barracas de feira, fogueira acesa, espantalho, píer com barco — e nenhum monstro dentro dela
+- **Mapa gigante (1080×1080)** com campos, floresta escura, pântano enevoado, montanhas rochosas, lago, ruínas antigas — biomas espalhados e conectados por trilhas, com vento animando árvores, grama e arbustos
+- **Vila de verdade**: 8 casas organizadas em anel ao redor da praça com o poço central (todas viradas para a praça), cercas com colisão de verdade, barracas de feira, fogueira acesa, espantalho, píer com barco — e nenhum monstro dentro dela
 - **8 NPCs**: Ancião Rowan, Curandeira Lyra, Luna, **Mercador Finn** (poções), **Ferreira Mira** (armas e armaduras), Tom, Kael e Pip
 - **Loja com interface própria**: compre poções com o Finn e equipamentos na forja da Mira
 - **Armas e armaduras equipáveis** (Ferro, Aço, Rúnica / Couro, Malha, Placas) que somam no ataque e na defesa
 - **Pontos de atributo**: ao subir de nível você ganha 3 pontos e escolhe onde gastar (Força, Resistência, Vida, Mana, Energia) no menu
-- 6 monstros: Slime, Morcego Sombrio, Lobo da Névoa, **Goblin** e **Espectro** — mais os chefes Guardião de Pedra (golem corcunda de pedra esverdeada com olho azul) e **Kraken do Lago** (roxo-avermelhado, 8 tentáculos com ventosas e um olhão amarelo), deitado na arena com poça d'água
+- 6 monstros: Slime, Morcego Sombrio, Lobo da Névoa, **Goblin** e **Espectro** — mais **6 chefes**: Guardião de Pedra (golem corcunda de pedra esverdeada com olho azul), **Kraken do Lago** (roxo-avermelhado, 8 tentáculos com ventosas), **Rei dos Slimes** (translúcido com coroa dourada, na pradaria ao sul), **Rainha Aranha** (8 pernas articuladas, na floresta escura), **Lich do Pântano** (crânio flutuante com cajado de orb ciano) e **Troll das Pedras** (clava espinhosa, nas montanhas)
+- **Botão de teste no menu Sistema**: coloca o herói no nível 15 com todos os pontos de atributo e +900 gold, pra testar tudo sem grind
 - HUD completo: HP/Mana/Energia/XP, nível, gold, minimapa em tempo real, objetivo e **contador de FPS** no topo
 - **Menu em abas**: Status (atributos), **Inventário** (troque arma e armadura na hora) e Sistema
 - **Armas e armaduras aparecem no herói**: couraça, cota de malha e armadura de placas mudam o visual (e a arma muda a bainha) — sem quebrar a animação
