@@ -24,6 +24,8 @@ E acesse a URL indicada.
 
 - **Mapa gigante (1080×1080)** preenchido de ponta a ponta: campos, floresta densa, pântano enevoado, montanhas rochosas, lago e ruínas antigas, tudo conectado por uma rede de trilhas — com vento animando árvores, grama, arbustos e bandeiras
 - **5 locais construídos no mapa**: Fazenda (celeiro vermelho, silo, plantação, abóboras, fardos), Cemitério abandonado (cripta, lápides, cruzes, árvores mortas), Acampamento Goblin (tendas, fogueira acesa, totum, estande de armas), Mina abandonada (portal de madeira, trilhos, vagoneta, picareta) e Torre de Vigia (ameias e bandeira ao vento) — todos com baús e placas indicando o caminho
+- **Câmera livre**: arraste com 1 dedo (ou mouse) para girar, pinça / scroll para dar zoom de pertinho na espada e na armadura — o movimento acompanha a direção da câmera
+- **Cais do lago**: um píer de madeira com lampião leva até o meio do lago — agora dá para enfrentar o **Kraken** (ele nada até você)
 - **Cavalo para montar**: ele past preso na vila perto das placas; aperte E perto dele para cavalgar (1,9× mais rápido, trote animado, desmonta sozinho em batalha)
 - **Vila de verdade**: 8 casas organizadas em anel ao redor da praça com o poço central (todas viradas para a praça), cercas com colisão de verdade, barracas de feira, fogueira acesa, espantalho, píer com barco — e nenhum monstro dentro dela
 - **8 NPCs**: Ancião Rowan, Curandeira Lyra, Luna, **Mercador Finn** (poções), **Ferreira Mira** (armas e armaduras), Tom, Kael e Pip
@@ -31,7 +33,9 @@ E acesse a URL indicada.
 - **Armas e armaduras equipáveis** (Ferro, Aço, Rúnica / Couro, Malha, Placas) que somam no ataque e na defesa
 - **Pontos de atributo**: ao subir de nível você ganha 3 pontos e escolhe onde gastar (Força, Resistência, Vida, Mana, Energia) no menu
 - 6 monstros espalhados pelos biomas: Slime, Morcego Sombrio, Lobo da Névoa, **Goblin** e **Espectro** — mais **6 chefes** nos cantos do mapa, cada um com idle vivo (respiração, partes se mexendo, lascas caindo) e ataque próprio animado: Guardião de Pedra (ruínas ao norte), **Kraken do Lago**, **Rei dos Slimes** (salto e desabada — olhos, coroa e gosma colados no corpo), **Rainha Aranha** (salto com presas, 8 pernas com joelhos articulados), **Lich do Pântano** (lança arcana, crânio procurando, mandíbula batendo) e **Troll das Pedras** (clavada, respiração e pedras rangendo)
-- **Botão de teste no menu Sistema**: coloca o herói no nível 15 com todos os pontos de atributo e +900 gold, pra testar tudo sem grind
+- **Botão de teste no menu Sistema**: coloca o herói no nível 15 com todos os pontos de atributo e +900 gold e ativa velocidade alta pra atravessar o mapa; aperte de novo para voltar ao normal
+- **Chefes com repertório**: Rainha Aranha (salto, cuspe de veneno ☠ que corrói por 3 turnos, teia pegajosa), Lich (lança arcana, saraivada de 3 projéteis, nova profana com ondas duplas), Troll das Pedras (clavada, arremesso de rocha das costas, terremoto com 3 ondas de choque) e Guardião de Pedra com **animação de despertar**: chega apagado, olhos piscam, núcleo acende e ele se ergue
+- **Botão ✕ no topo do menu** para fechar sem caçar o botão Fechar
 - HUD completo: HP/Mana/Energia/XP, nível, gold, minimapa em tempo real, objetivo e **contador de FPS** no topo
 - **Menu em abas**: Status (atributos), **Inventário** (troque arma e armadura na hora) e Sistema
 - **Armas e armaduras aparecem no herói**: couraça, cota de malha e armadura de placas mudam o visual (e a arma muda a bainha) — sem quebrar a animação

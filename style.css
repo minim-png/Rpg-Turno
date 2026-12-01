@@ -235,7 +235,26 @@ button:disabled { opacity: 0.45; cursor: default; }
   align-items: center;
   justify-content: center;
 }
+#menu-x {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  font-size: 18px;
+  line-height: 1;
+  color: #ff9a8a;
+  background: rgba(255, 90, 70, 0.14);
+  border: 2px solid rgba(255, 120, 100, 0.5);
+  border-radius: 10px;
+  pointer-events: auto;
+}
+#menu-x:hover {
+  background: rgba(255, 90, 70, 0.3);
+}
 #menu-panel {
+  position: relative;
   width: min(460px, 92vw);
   max-height: 86vh;
   overflow-y: auto;
