@@ -23,6 +23,39 @@
 
 **[CORRIGIDOS: 1, 2, 3, 4, 5, 6, 7]**
 
+# BUGS EM ABERTO — modelos GLB invisíveis (dono confirmou 01/12)
+
+FPS ficou estável em 60 (otimização funcionou), MAS dragão e lobo
+continuam INVISÍVEIS no jogo. Dono vai procurar modelos mais simples.
+NÃO mexer por enquanto — só quando ele trouxer os novos.
+
+Diagnóstico feito abrindo os GLBs (modelos Sketchfab convertidos de FBX):
+
+- **Lobo (wolf.glb, 0.38MB):** veio com 4 cópias do lobo (Wolf, Wolf1, Wolf2,
+  Wolf3 — só cópias vazias apareciam como "3 setas brancas"), plano de chão e
+  luz do Blender junto. TODAS as texturas faltam (0 imagens no arquivo) e os
+  materiais da pelagem/olhos/dentes têm alpha 0 (invisível de fábrica).
+  O jogo já esconde as cópias/luz/plano e pinta os materiais — mesmo assim
+  invisível. Hipóteses restantes: (a) bounding box do SkinnedMesh dando
+  errado → escala absurda (gigante, câmera dentro) ou mínima; (b) mesh
+  frustum-culled por boundingSphere errado; (c) load falhando no callback de
+  erro silencioso.
+- **Dragão (dragon.glb, 2.18MB):** 1 mesh (17k vértices), rig completo, 4
+  anims (Fly/Idel/Run/Walk). 1 textura embutida mas NENHUM material
+  referencia ela. Materiais semi-transparentes (alpha 0.5) — já forcei
+  opaco + pintura preta. Mesmo assim invisível → mesmas hipóteses do lobo
+  (provável problema com SkinnedMesh/escala, não material).
+
+**Plano quando retomar:**
+1. Adicionar debug visível no jogo: toast/log quando o GLB carrega ou falha
+   (callback de erro hoje é silencioso) + tamanho da bounding box e escala
+   aplicada — aí descobrimos se é load, escala ou culled.
+2. Se escala: usar Box3 por SkinnedMesh.computeBoundingBox() ou normalizar
+   pela altura dos ossos do rig.
+3. Pedir pro dono, no Sketchfab, baixar o formato **glTF** (não o "source")
+   quando possível — vem GLB pronto com texturas embutidas, sem FBX no meio.
+4. Modelos mais simples (menos rig) tendem a converter sem esses problemas.
+
 # Otimização de FPS (pedido do dono)
 
 - Sombra: mapa 4096/1536 → 2048/1024.
