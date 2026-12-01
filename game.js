@@ -281,6 +281,97 @@ const chests = [];
 // ---------- Model factories ----------
 const mat = (color, opts = {}) => new THREE.MeshLambertMaterial({ color, ...opts });
 
+function pixelTex(n, painter, repeat = 1) {
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = n;
+  const ctx = cv.getContext('2d');
+  painter(ctx, n);
+  const t = new THREE.CanvasTexture(cv);
+  t.magFilter = THREE.NearestFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(repeat, repeat);
+  t.anisotropy = 4;
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+function pxNoise(ctx, n, cols) {
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    ctx.fillStyle = cols[Math.floor(Math.random() * cols.length)];
+    ctx.fillRect(x, y, 1, 1);
+  }
+}
+const TEX = {
+  grass: pixelTex(32, (ctx, n) => {
+    pxNoise(ctx, n, ['#4d8f3f', '#4d8f3f', '#559a46', '#468539', '#5fa24c', '#3f7a34', '#6aae52', '#428237']);
+    for (let i = 0; i < 26; i++) {
+      ctx.fillStyle = Math.random() < 0.5 ? '#79bb5e' : '#386e2e';
+      ctx.fillRect(Math.floor(Math.random() * n), Math.floor(Math.random() * n), 1, 2);
+    }
+  }, 170),
+  bark: pixelTex(16, (ctx, n) => {
+    pxNoise(ctx, n, ['#7a5230', '#6e4a2c', '#6b4426', '#825a36', '#5f3f24', '#7a5230', '#7a5230']);
+    for (let x = 0; x < n; x += 3 + Math.floor(Math.random() * 2)) {
+      ctx.fillStyle = '#4e3319';
+      ctx.fillRect(x, 0, 1, n);
+    }
+    ctx.fillStyle = '#42300f';
+    ctx.fillRect(3, 5, 2, 2);
+    ctx.fillRect(11, 11, 2, 2);
+  }),
+  leaf: pixelTex(16, (ctx, n) => {
+    pxNoise(ctx, n, ['#4e9440', '#4e9440', '#5aa348', '#3f8238', '#63b04f', '#356f2e', '#4e9440', '#6dbd58']);
+    for (let i = 0; i < 8; i++) {
+      ctx.fillStyle = '#2c5a26';
+      ctx.fillRect(Math.floor(Math.random() * n), Math.floor(Math.random() * n), 1, 1);
+    }
+  }, 2),
+  wall: pixelTex(16, (ctx, n) => {
+    pxNoise(ctx, n, ['#e8dcc0', '#e8dcc0', '#e0d2b4', '#efe4cc', '#d8c9ab', '#e8dcc0', '#e3d6ba']);
+    ctx.fillStyle = '#c9b896';
+    ctx.fillRect(0, 0, n, 1);
+    ctx.fillRect(0, 8, n, 1);
+  }, 2),
+  roof: pixelTex(16, (ctx, n) => {
+    pxNoise(ctx, n, ['#a84a3a', '#a84a3a', '#b05444', '#9c4232', '#af5138', '#a84a3a']);
+    for (let y = 0; y < n; y += 4) {
+      ctx.fillStyle = '#7e352a';
+      ctx.fillRect(0, y, n, 1);
+      const off = (y / 4) % 2 ? 4 : 0;
+      for (let x = off; x < n; x += 8) ctx.fillRect(x, y, 1, 4);
+    }
+  }, 3),
+  rock: pixelTex(16, (ctx, n) => {
+    pxNoise(ctx, n, ['#8f8578', '#8f8578', '#847a6c', '#9a9084', '#7a7264', '#8f8578', '#7f766a']);
+    for (let i = 0; i < 5; i++) {
+      ctx.fillStyle = '#645c50';
+      ctx.fillRect(Math.floor(Math.random() * n), Math.floor(Math.random() * n), 2, 1);
+    }
+    for (let i = 0; i < 4; i++) {
+      ctx.fillStyle = '#5f9440';
+      ctx.fillRect(Math.floor(Math.random() * n), Math.floor(Math.random() * n), 2, 2);
+    }
+  }),
+  skin: pixelTex(16, (ctx, n) => {
+    pxNoise(ctx, n, ['#7a8f5a', '#7a8f5a', '#718550', '#84a063', '#6c7f4c', '#7a8f5a']);
+    for (let i = 0; i < 6; i++) {
+      ctx.fillStyle = '#5c7044';
+      ctx.fillRect(Math.floor(Math.random() * n), Math.floor(Math.random() * n), 1, 1);
+    }
+    for (let i = 0; i < 3; i++) {
+      ctx.fillStyle = '#95ac74';
+      ctx.fillRect(Math.floor(Math.random() * n), Math.floor(Math.random() * n), 2, 1);
+    }
+  }),
+  wood: pixelTex(16, (ctx, n) => {
+    pxNoise(ctx, n, ['#8a6a45', '#8a6a45', '#81613e', '#93724c', '#7c5c3a', '#8a6a45']);
+    for (let y = 0; y < n; y += 5) {
+      ctx.fillStyle = '#5f4527';
+      ctx.fillRect(0, y, n, 1);
+    }
+  }, 2),
+};
+
 const toonGradient = (() => {
   const c = new Uint8Array([70, 140, 210, 255]);
   const t = new THREE.DataTexture(c, c.length, 1, THREE.RedFormat);
@@ -790,7 +881,7 @@ function makeWolf(color = 0x7d8ba0) {
 
 function makeGolem() {
   const g = new THREE.Group();
-  const mStone = new THREE.MeshLambertMaterial({ color: 0x7f8a6a, flatShading: true });
+  const mStone = new THREE.MeshLambertMaterial({ color: 0x7f8a6a, flatShading: true, map: TEX.rock });
   const mDark = new THREE.MeshLambertMaterial({ color: 0x5f6a50, flatShading: true });
   const mMoss = toon(0x5f9440);
   const mEye = new THREE.MeshBasicMaterial({ color: 0x54d8ff });
@@ -1169,16 +1260,16 @@ function makeSpiderQueen() {
     abdomen.add(spine);
   }
   for (let i = 0; i < 4; i++) {
-    const egg = new THREE.Mesh(new THREE.SphereGeometry(0.26 - i * 0.03, 10, 8), mEgg);
-    egg.position.set(-0.5 + i * 0.34, -1.05 - (i % 2) * 0.1, -0.3 + (i % 2) * 0.5);
+    const egg = new THREE.Mesh(new THREE.SphereGeometry(0.3 - i * 0.035, 10, 8), mEgg);
+    egg.position.set(-0.55 + i * 0.36, -1.2 - (i % 2) * 0.14, -0.2 + (i % 2) * 0.55);
     abdomen.add(egg);
   }
   const spinneret = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.6, 6), mDark);
   spinneret.rotation.x = Math.PI / 1.7;
-  spinneret.position.set(0, -0.6, -2.05);
+  spinneret.position.set(0, -0.45, -1.78);
   abdomen.add(spinneret);
   const silk = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.01, 1.3, 5), new THREE.MeshBasicMaterial({ color: 0xe8e8f2, transparent: true, opacity: 0.5 }));
-  silk.position.set(0, -1.5, -2.1);
+  silk.position.set(0, -1.1, -2.32);
   abdomen.add(silk);
 
   const thorax = new THREE.Mesh(new THREE.SphereGeometry(0.95, 12, 10), mDark);
@@ -1196,7 +1287,7 @@ function makeSpiderQueen() {
   const fangs = [];
   [-1, 1].forEach((s) => {
     const fang = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.52, 6), mFang);
-    fang.position.set(0.22 * s, -0.62, 0.52);
+    fang.position.set(0.2 * s, -0.5, 0.5);
     fang.rotation.x = 0.55;
     head.add(fang);
     fangs.push(fang);
@@ -1224,8 +1315,8 @@ function makeSpiderQueen() {
   const eggDrips = [];
   for (let i = 0; i < 3; i++) {
     const dp = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), dripM);
-    dp.position.set(-0.4 + i * 0.4, -1.45 - i * 0.12, 0.1);
-    dp.scale.y = 1.7;
+    dp.position.set(-0.45 + i * 0.45, -1.52 - i * 0.06, 0.05);
+    dp.scale.y = 2.1;
     abdomen.add(dp);
     eggDrips.push(dp);
   }
@@ -1255,29 +1346,29 @@ function makeSpiderQueen() {
     const hip = new THREE.Group();
     hip.position.set(0.75 * sx, 1.15, 0.75 - row * 0.75);
     hip.rotation.set(0, sx * (0.75 - row * 0.22), sx * -0.35);
-    const upG = new THREE.CylinderGeometry(0.115, 0.085, 1.35, 7);
-    upG.translate(0, 0.62, 0);
+    const upG = new THREE.CylinderGeometry(0.155, 0.11, 1.6, 7);
+    upG.translate(0, 0.74, 0);
     hip.add(new THREE.Mesh(upG, mDark));
-    for (let sp = 0; sp < 3; sp++) {
-      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.2, 4), mSpine);
-      spike.position.set(0, 0.35 + sp * 0.35, 0.1);
+    for (let sp = 0; sp < 4; sp++) {
+      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.3, 4), mSpine);
+      spike.position.set(0, 0.28 + sp * 0.46, 0.12);
       spike.rotation.x = -0.5;
       hip.add(spike);
     }
     const knee = new THREE.Group();
-    knee.position.y = 1.35;
+    knee.position.y = 1.6;
     knee.rotation.z = sx * 1.45;
-    const loG = new THREE.CylinderGeometry(0.075, 0.05, 1.9, 7);
-    loG.translate(0, -0.95, 0);
+    const loG = new THREE.CylinderGeometry(0.105, 0.068, 2.2, 7);
+    loG.translate(0, -1.06, 0);
     knee.add(new THREE.Mesh(loG, mBody));
     const ankle = new THREE.Group();
-    ankle.position.y = -1.9;
+    ankle.position.y = -2.2;
     ankle.rotation.z = sx * -1.75;
-    const tarG = new THREE.CylinderGeometry(0.045, 0.028, 1.15, 6);
-    tarG.translate(0, -0.55, 0);
+    const tarG = new THREE.CylinderGeometry(0.062, 0.036, 1.3, 6);
+    tarG.translate(0, -0.61, 0);
     ankle.add(new THREE.Mesh(tarG, mDark));
     const foot = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.3, 5), mSpine);
-    foot.position.y = -1.2;
+    foot.position.y = -1.32;
     foot.rotation.x = Math.PI;
     ankle.add(foot);
     knee.add(ankle);
@@ -1398,10 +1489,10 @@ function makeLich() {
 
 function makeTroll() {
   const g = new THREE.Group();
-  const mSkin = new THREE.MeshLambertMaterial({ color: 0x7a8f5a, flatShading: true });
+  const mSkin = new THREE.MeshLambertMaterial({ color: 0x7a8f5a, flatShading: true, map: TEX.skin });
   const mDark = new THREE.MeshLambertMaterial({ color: 0x5c7044, flatShading: true });
   const mRock = new THREE.MeshLambertMaterial({ color: 0x8a8578, flatShading: true });
-  const mWood = new THREE.MeshLambertMaterial({ color: 0x6e4a2c, flatShading: true });
+  const mWood = new THREE.MeshLambertMaterial({ color: 0x6e4a2c, flatShading: true, map: TEX.bark });
 
   const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.95, 0.7, 6, 10), mSkin);
   body.scale.set(1.1, 1, 0.85);
@@ -1617,7 +1708,7 @@ function buildGround() {
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.computeVertexNormals();
-  const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }));
+  const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, map: TEX.grass }));
   mesh.receiveShadow = true;
   scene.add(mesh);
 }
@@ -1664,11 +1755,11 @@ function buildTrees() {
   }
   const trunkG = new THREE.CylinderGeometry(0.24, 0.4, 1.9, 8);
   trunkG.translate(0, 0.95, 0);
-  const trunkM = mat(0x7a5230);
+  const trunkM = mat(0x7a5230, { map: TEX.bark });
   const layerG = new THREE.ConeGeometry(1.15, 1.7, 8);
-  const pineMats = [mat(0x2f6b34), mat(0x3a7d3e), mat(0x2a5f30)];
+  const pineMats = [mat(0x2f6b34, { map: TEX.leaf }), mat(0x3a7d3e, { map: TEX.leaf }), mat(0x2a5f30, { map: TEX.leaf })];
   const clumpG = new THREE.IcosahedronGeometry(1.1, 1);
-  const leafMats = [mat(0x4e9440), mat(0x5aa348), mat(0x3f8238)];
+  const leafMats = [mat(0x4e9440, { map: TEX.leaf }), mat(0x5aa348, { map: TEX.leaf }), mat(0x3f8238, { map: TEX.leaf })];
   const trunks = new THREE.InstancedMesh(trunkG, trunkM, pines.length + leafy.length);
   const pineLayers = pineMats.map((m) => new THREE.InstancedMesh(layerG, m, Math.max(1, pines.length)));
   const leafClumps = leafMats.map((m) => new THREE.InstancedMesh(clumpG, m, Math.max(1, leafy.length)));
@@ -1711,7 +1802,7 @@ function buildGrassAndRocks() {
   addWind(tuftM, 0.09);
   const tufts = new THREE.InstancedMesh(tuftG, tuftM, 3000);
   const rockG = new THREE.DodecahedronGeometry(0.7, 0);
-  const rockM = mat(0x8b8d90);
+  const rockM = mat(0x8b8d90, { map: TEX.rock });
   const rocks = new THREE.InstancedMesh(rockG, rockM, 400);
   const dummy = new THREE.Object3D();
   let ti = 0, guard = 0;
@@ -1792,9 +1883,9 @@ function buildGrassAndRocks() {
 
 function makeHouse(x, z, rotY) {
   const g = new THREE.Group();
-  const walls = new THREE.Mesh(new THREE.BoxGeometry(6, 3, 5), mat(0xe8dcc0));
+  const walls = new THREE.Mesh(new THREE.BoxGeometry(6, 3, 5), mat(0xe8dcc0, { map: TEX.wall }));
   walls.position.y = 1.5;
-  const roofM = mat(0xa84a3a);
+  const roofM = mat(0xa84a3a, { map: TEX.roof });
   const roofL = new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.24, 5.8), roofM);
   roofL.position.set(-1.35, 3.6, 0);
   roofL.rotation.z = 0.62;
@@ -2665,12 +2756,12 @@ function buildVillageProps() {
   const dockX = POND.x + POND.r - 1.2;
   const dock = new THREE.Group();
   const pierStart = POND.x + POND.r - 0.5;
-  const pierEnd = POND.x + 8;
+  const pierEnd = POND.x + 6;
   const pierLen = pierStart - pierEnd;
   const plankN = Math.round(pierLen / 1.0);
   for (let i = 0; i < plankN; i++) {
-    const plank = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.12, 2.0), mat(0x8a6a45));
-    plank.position.set(pierStart - i * 1.02, 0.34, 0);
+    const plank = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.12, 2.0), mat(0x8a6a45, { map: TEX.wood }));
+    plank.position.set(pierStart - i * 1.02, 0.34, POND.z);
     plank.rotation.y = rand(-0.02, 0.02);
     dock.add(plank);
   }
@@ -2679,7 +2770,7 @@ function buildVillageProps() {
     const vx = pierStart - i * 2.3;
     [-0.85, 0.85].forEach((zoff) => {
       const post = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 2.2, 6), postM);
-      post.position.set(vx, -0.7, zoff);
+      post.position.set(vx, -0.7, POND.z + zoff);
       post.rotation.z = rand(-0.04, 0.04);
       dock.add(post);
     });
@@ -2688,30 +2779,30 @@ function buildVillageProps() {
     const vx = pierStart - i * 2.3 - 1.15;
     [0.85, -0.85].forEach((zoff) => {
       const rail = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.09, 0.09), mat(0x7a5a38));
-      rail.position.set(vx, 0.85, zoff);
+      rail.position.set(vx, 0.85, POND.z + zoff);
       dock.add(rail);
       const rp = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.6, 5), mat(0x7a5a38));
-      rp.position.set(vx - 2.3, 0.6, zoff);
+      rp.position.set(vx - 2.3, 0.6, POND.z + zoff);
       dock.add(rp);
     });
   }
   const lampPost = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 1.7, 6), mat(0x4a3a2c));
-  lampPost.position.set(pierEnd + 0.4, 1.2, -0.85);
+  lampPost.position.set(pierEnd + 0.4, 1.2, POND.z - 0.85);
   dock.add(lampPost);
   const lampGlass = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), new THREE.MeshBasicMaterial({ color: 0xffd88a }));
-  lampGlass.position.set(pierEnd + 0.4, 2.1, -0.85);
+  lampGlass.position.set(pierEnd + 0.4, 2.1, POND.z - 0.85);
   dock.add(lampGlass);
   const lampLight = new THREE.PointLight(0xffc978, 1.2, 9);
   lampLight.position.copy(lampGlass.position);
   dock.add(lampLight);
   const pierSign = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.5, 0.06), mat(0x8a6a45));
-  pierSign.position.set(dockX + 1.4, 1.35, 0.95);
+  pierSign.position.set(dockX + 1.4, 1.35, POND.z + 0.95);
   pierSign.rotation.y = -0.4;
   const pierBar = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.07, 0.02), mat(0x3a2c1e));
-  pierBar.position.set(dockX + 1.4, 1.42, 0.98);
+  pierBar.position.set(dockX + 1.4, 1.42, POND.z + 0.98);
   pierBar.rotation.y = -0.4;
   dock.add(pierSign, pierBar);
-  dock.position.set(dockX, 0, POND.z);
+  dock.position.set(0, 0, 0);
   dock.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   scene.add(dock);
 
@@ -4294,8 +4385,8 @@ async function golemThrow() {
     rock.position.y = formPos.y + Math.sin(k * Math.PI) * 0.3;
   });
   const to = playerModel.position.clone().add(new THREE.Vector3(0, 1.2, 0));
-  const ctrl = from.clone().lerp(to, 0.5).add(new THREE.Vector3(0, 3.2, 0));
   const arcFrom = rock.position.clone();
+  const ctrl = arcFrom.clone().lerp(to, 0.5).add(new THREE.Vector3(0, 3.2, 0));
   if (arm) tween(0.16, (k) => { arm.rotation.x = -1.5 + 2.3 * k; });
   await tween(0.55, (k) => {
     const a = arcFrom.clone().lerp(ctrl, k);
@@ -5255,7 +5346,7 @@ function loadGame() {
 let encounterCool = 0;
 let walkTime = 0;
 
-const LAKE_PIER = { x1: POND.x + 8.3, x2: POND.x + POND.r + 2.5, z: POND.z, hw: 1.15 };
+const LAKE_PIER = { x1: POND.x + 6.3, x2: POND.x + POND.r + 2.5, z: POND.z, hw: 1.15 };
 function onLakePier(pos) {
   return pos.x > LAKE_PIER.x1 && pos.x < LAKE_PIER.x2 && Math.abs(pos.z - LAKE_PIER.z) < LAKE_PIER.hw;
 }
