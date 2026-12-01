@@ -32,6 +32,8 @@ jobs:
         with:
           path: '.'
           name: pages
+      - name: Aguardar propagacao do artefato
+        run: sleep 15
       - name: Publicar
         id: deployment
         uses: actions/deploy-pages@v4
