@@ -30,11 +30,17 @@ jobs:
             gdown "$URL" -O /tmp/model_raw
           elif [[ "$URL" == *"dropbox"* ]]; then
             curl -L "${URL%??}dl=1" -o /tmp/model_raw
+          elif [[ "$URL" == *"pixeldrain.com/u/"* ]]; then
+            ID="${URL##*/}"
+            curl -L "https://pixeldrain.com/api/file/${ID}?download" -o /tmp/model_raw
           else
             curl -L "$URL" -o /tmp/model_raw
           fi
           ls -la /tmp/model_raw
           file /tmp/model_raw
+          if head -c 4 /tmp/model_raw | grep -q 'glTF'; then echo 'GLB ok'; else
+            if grep -qa '"asset"' /tmp/model_raw; then echo 'glTF json ok'; else
+              echo 'ERRO: arquivo baixado nao e um modelo glTF/GLB'; exit 1; fi; fi
 
       - name: Extrair se for zip
         run: |
