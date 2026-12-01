@@ -947,13 +947,6 @@ function gltfActive(model) {
   return !!(h && h.visible);
 }
 
-function golemUseGltf(model, on) {
-  const uc = model.userData;
-  if (!uc.gltfHolder) return;
-  uc.gltfHolder.visible = on;
-  (uc.gltfParts || []).forEach((p) => { p.visible = !on; });
-  if (on) setGltfClip(model, /idle/i);
-}
 
 function makeWolf(color = 0x7d8ba0) {
   const g = new THREE.Group();
@@ -1118,92 +1111,16 @@ function makeDragon(color = 0x2c2620) {
 
 function makeGolem() {
   const g = new THREE.Group();
-  const mStone = new THREE.MeshLambertMaterial({ color: 0x7f8a6a, flatShading: true, map: TEX.rock });
-  const mDark = new THREE.MeshLambertMaterial({ color: 0x5f6a50, flatShading: true });
-  const mMoss = toon(0x5f9440);
-  const mEye = new THREE.MeshBasicMaterial({ color: 0x54d8ff });
-
-  const body = new THREE.Mesh(new THREE.DodecahedronGeometry(1.25, 0), mStone);
-  body.scale.set(1.05, 1.15, 0.85);
-  body.position.set(0, 1.9, 0.1);
-  body.rotation.x = 0.22;
-
-  const head = new THREE.Mesh(new THREE.IcosahedronGeometry(0.58, 0), mDark);
-  head.position.set(0, 3.05, 0.55);
-  head.rotation.set(0.35, 0.4, 0.1);
-  const brow = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.16, 0.3), mStone);
-  brow.position.set(0, 0.22, 0.42);
-  head.add(brow);
-  const eye = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), mEye);
-  eye.position.set(0, 0.05, 0.5);
-  head.add(eye);
-
-  const armG = new THREE.BoxGeometry(0.62, 1.55, 0.62);
-  armG.translate(0, -0.7, 0);
-  const armL = new THREE.Mesh(armG, mDark);
-  armL.position.set(-1.5, 2.6, 0.15);
-  armL.rotation.z = 0.18;
-  const armR = new THREE.Mesh(armG, mDark);
-  armR.position.set(1.5, 2.6, 0.15);
-  armR.rotation.z = -0.18;
-  const fistG = new THREE.DodecahedronGeometry(0.52, 0);
-  const fistL = new THREE.Mesh(fistG, mStone); fistL.position.set(0, -1.55, 0); armL.add(fistL);
-  const fistR = new THREE.Mesh(fistG, mStone); fistR.position.set(0, -1.55, 0); armR.add(fistR);
-  const fingerG = new THREE.BoxGeometry(0.16, 0.34, 0.2);
-  [armL, armR].forEach((arm) => {
-    for (let fi = 0; fi < 3; fi++) {
-      const f = new THREE.Mesh(fingerG, mDark);
-      f.position.set(-0.16 + fi * 0.16, -1.86, 0.08);
-      arm.add(f);
+  new GLTFLoader().load('models/golem.glb', (gltf) => {
+    bindGltfModel(g, gltf, 2.75, { raw: true });
+    if (!gltfCache['golem_ok']) {
+      gltfCache['golem_ok'] = true;
+      console.log('[modelos] golem.glb OK');
     }
+  }, undefined, (err) => {
+    console.error('[modelos] falha no golem.glb:', err);
+    modelStatus = '\u2716 golem.glb FALHOU: ' + ((err && err.message) || 'erro');
   });
-
-  const legL = new THREE.Mesh(new THREE.BoxGeometry(0.66, 1.0, 0.72), mDark);
-  legL.position.set(-0.5, 0.5, 0);
-  const legR = new THREE.Mesh(new THREE.BoxGeometry(0.66, 1.0, 0.72), mDark);
-  legR.position.set(0.5, 0.5, 0);
-  const footG = new THREE.BoxGeometry(0.8, 0.34, 1.05);
-  const footL = new THREE.Mesh(footG, mStone); footL.position.set(0, -0.42, 0.12); legL.add(footL);
-  const footR = new THREE.Mesh(footG, mStone); footR.position.set(0, -0.42, 0.12); legR.add(footR);
-
-  const shoulderG = new THREE.DodecahedronGeometry(0.62, 0);
-  const sh1 = new THREE.Mesh(shoulderG, mStone); sh1.position.set(-1.5, 3.2, 0.05); sh1.rotation.set(0.3, 0.5, 0.2);
-  const sh2 = new THREE.Mesh(shoulderG, mStone); sh2.position.set(1.5, 3.2, 0.05); sh2.rotation.set(0.3, -0.5, -0.2);
-
-  const core = new THREE.Mesh(new THREE.IcosahedronGeometry(0.3, 0), new THREE.MeshBasicMaterial({ color: 0xffaa33 }));
-  core.position.set(0, 2.25, 0.85);
-
-  const spikeG = new THREE.ConeGeometry(0.3, 0.9, 5);
-  const bk1 = new THREE.Mesh(spikeG, mDark); bk1.position.set(0, 2.9, -0.85); bk1.rotation.x = -0.6;
-  const bk2 = new THREE.Mesh(spikeG, mDark); bk2.position.set(0.5, 2.55, -0.8); bk2.rotation.x = -0.7; bk2.rotation.z = -0.3;
-  const bk3 = new THREE.Mesh(spikeG, mDark); bk3.position.set(-0.5, 2.55, -0.8); bk3.rotation.x = -0.7; bk3.rotation.z = 0.3;
-
-  const mossG = new THREE.SphereGeometry(0.3, 10, 8);
-  const mossParts = [];
-  [[-0.8, 3.1, 0.2, 0.75], [0.85, 3.0, 0.15, 0.65], [0.1, 3.5, -0.35, 0.5], [-0.5, 1.4, 0.7, 0.55]].forEach(([x, y, z, s]) => {
-    const msh = new THREE.Mesh(mossG, mMoss);
-    msh.scale.set(s, s * 0.45, s);
-    msh.position.set(x, y, z);
-    g.add(msh);
-    mossParts.push(msh);
-  });
-
-  g.add(sh1, sh2, core, bk1, bk2, bk3, body, head, armL, armR, legL, legR);
-  g.traverse((o) => { if (o.isMesh && o.material !== mMoss) o.castShadow = true; });
-  g.userData.limbs = { armL, armR, legL, legR };
-  g.userData.core = core;
-  g.userData.eye = eye;
-  eye.scale.setScalar(0.05);
-  core.visible = false;
-  g.userData.head = head;
-  g.userData.body = body;
-  try {
-    new GLTFLoader().load('models/golem.glb', (gltf) => {
-      bindGltfModel(g, gltf, 2.75, { raw: true });
-      g.userData.gltfParts = [body, head, armL, armR, legL, legR, sh1, sh2, core, bk1, bk2, bk3, ...mossParts];
-      g.userData.gltfParts.forEach((p) => { p.visible = false; });
-    }, undefined, () => {});
-  } catch (err) { /* fallback: modelo procedural */ }
   return g;
 }
 
@@ -1757,188 +1674,16 @@ function makeLich() {
 
 function makeTroll() {
   const g = new THREE.Group();
-  const mSkin = new THREE.MeshLambertMaterial({ color: 0x7a8f5a, flatShading: true, map: TEX.skin });
-  const mDark = new THREE.MeshLambertMaterial({ color: 0x5c7044, flatShading: true });
-  const mRock = new THREE.MeshLambertMaterial({ color: 0x8a8578, flatShading: true });
-  const mWood = new THREE.MeshLambertMaterial({ color: 0x6e4a2c, flatShading: true, map: TEX.bark });
-
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.95, 0.7, 6, 10), mSkin);
-  body.scale.set(1.1, 1, 0.85);
-  body.position.y = 1.85;
-  body.rotation.x = 0.25;
-  const belly = new THREE.Mesh(new THREE.SphereGeometry(0.72, 10, 8), mSkin);
-  belly.scale.set(1, 0.9, 0.8);
-  belly.position.set(0, 1.55, 0.5);
-  g.add(body, belly);
-
-  const pecM = mSkin;
-  [-1, 1].forEach((s) => {
-    const pec = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8), pecM);
-    pec.scale.set(1, 0.8, 0.6);
-    pec.position.set(0.4 * s, 2.25, 0.62);
-    pec.rotation.x = 0.25;
-    g.add(pec);
+  new GLTFLoader().load('models/cyclop.glb', (gltf) => {
+    bindGltfModel(g, gltf, 2.8, { raw: true });
+    if (!gltfCache['cyclop_ok']) {
+      gltfCache['cyclop_ok'] = true;
+      console.log('[modelos] cyclop.glb OK');
+    }
+  }, undefined, (err) => {
+    console.error('[modelos] falha no cyclop.glb:', err);
+    modelStatus = '\u2716 cyclop.glb FALHOU: ' + ((err && err.message) || 'erro');
   });
-  for (let i = 0; i < 3; i++) {
-    const ab = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.16, 0.2), mDark);
-    ab.position.set(0, 1.92 - i * 0.24, 0.78 - i * 0.05);
-    ab.rotation.x = 0.25;
-    g.add(ab);
-  }
-  [-1, 1].forEach((s) => {
-    const delt = new THREE.Mesh(new THREE.DodecahedronGeometry(0.44, 0), mSkin);
-    delt.position.set(1.08 * s, 2.5, 0.2);
-    g.add(delt);
-    const wart = new THREE.Mesh(new THREE.SphereGeometry(0.1, 6, 5), mDark);
-    wart.position.set(0.75 * s, 2.75, 0.4);
-    g.add(wart);
-  });
-
-  const shortM = new THREE.MeshLambertMaterial({ color: 0x4a3524, flatShading: true, side: THREE.DoubleSide });
-  const shorts = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.75, 1.15), shortM);
-  shorts.position.set(0, 1.12, 0);
-  g.add(shorts);
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2 + 0.3;
-    const strip = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.55, 4), shortM);
-    strip.position.set(Math.cos(a) * 0.62, 0.72, Math.sin(a) * 0.5);
-    strip.rotation.set(Math.sin(a) * 0.4, 0, -Math.cos(a) * 0.4);
-    strip.rotation.x = Math.PI;
-    g.add(strip);
-  }
-
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.52, 10, 8), mSkin);
-  head.position.set(0, 2.85, 0.55);
-  head.scale.set(1.05, 0.95, 0.95);
-  const mTusk = new THREE.MeshBasicMaterial({ color: 0xf2ead8 });
-  const mEye = new THREE.MeshBasicMaterial({ color: 0xffaa33 });
-  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6), mSkin);
-  nose.scale.set(1, 0.8, 1.3);
-  nose.position.set(0, -0.05, 0.5);
-  head.add(nose);
-  const jawLow = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 0.3), mDark);
-  jawLow.position.set(0, -0.32, 0.32);
-  head.add(jawLow);
-  for (let i = 0; i < 3; i++) {
-    const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.12, 0.05), mTusk);
-    tooth.position.set(-0.12 + i * 0.12, -0.24, 0.45);
-    head.add(tooth);
-  }
-  [[-0.3, 0.35, 0.3, 0.07], [0.34, 0.3, 0.2, 0.06], [0.1, 0.5, -0.25, 0.08]].forEach(([wx, wy, wz, ws]) => {
-    const wart = new THREE.Mesh(new THREE.SphereGeometry(ws, 6, 5), mDark);
-    wart.position.set(wx, wy, wz);
-    head.add(wart);
-  });
-  [-1, 1].forEach((s) => {
-    const tusk = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.3, 5), mTusk);
-    tusk.position.set(0.2 * s, -0.15, 0.42);
-    tusk.rotation.x = -0.5;
-    head.add(tusk);
-    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.4, 5), mDark);
-    ear.position.set(0.42 * s, 0.25, -0.1);
-    ear.rotation.z = 1.35 * s;
-    head.add(ear);
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), mEye);
-    eye.position.set(0.22 * s, 0.08, 0.44);
-    head.add(eye);
-  });
-  g.add(head);
-
-  const mkArm = (sx) => {
-    const sh = new THREE.Group();
-    sh.position.set(1.08 * sx, 2.5, 0.2);
-    const upG = new THREE.CapsuleGeometry(0.37, 0.8, 4, 8);
-    upG.translate(0, -0.45, 0);
-    sh.add(new THREE.Mesh(upG, mSkin));
-    const fore = new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 0.5, 4, 8), mSkin);
-    fore.position.y = -1.0;
-    sh.add(fore);
-    const fist = new THREE.Mesh(new THREE.DodecahedronGeometry(0.48, 0), mDark);
-    fist.position.y = -1.45;
-    sh.add(fist);
-    return sh;
-  };
-  const armL = mkArm(-1), armR = mkArm(1);
-  armL.rotation.z = 0.35;
-  armR.rotation.z = -0.25;
-  g.add(armL, armR);
-
-  const club = new THREE.Group();
-  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 1.5, 6), mWood);
-  club.add(handle);
-  const wrap = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.135, 0.5, 6), mDark);
-  wrap.position.y = -0.15;
-  club.add(wrap);
-  const headRock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.46, 0), mRock);
-  headRock.position.y = 0.95;
-  club.add(headRock);
-  for (let i = 0; i < 4; i++) {
-    const a = (i / 4) * Math.PI * 2 + 0.4;
-    const spike = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.28, 4), mRock);
-    spike.position.set(Math.cos(a) * 0.36, 0.95, Math.sin(a) * 0.36);
-    spike.rotation.set(Math.sin(a) * 1.2, 0, -Math.cos(a) * 1.2);
-    club.add(spike);
-  }
-  const mBlood = new THREE.MeshLambertMaterial({ color: 0x7a1e1e, flatShading: true });
-  [[0.2, 1.1, 0.25, 0.24], [-0.25, 0.85, 0.1, 0.3], [0.05, 1.3, -0.3, 0.2]].forEach(([bx, by, bz, bs]) => {
-    const blood = new THREE.Mesh(new THREE.SphereGeometry(bs, 8, 6), mBlood);
-    blood.scale.set(1, 0.55, 1);
-    blood.position.set(bx, by, bz);
-    club.add(blood);
-  });
-  const bloodDrip = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 5), mBlood);
-  bloodDrip.scale.y = 2.2;
-  bloodDrip.position.set(0.28, 0.55, 0.32);
-  club.add(bloodDrip);
-  const mBone = new THREE.MeshLambertMaterial({ color: 0xe8e2d0, flatShading: true });
-  const bone = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.5, 5), mBone);
-  bone.rotation.z = 1.1;
-  bone.position.set(0.42, 1.05, 0.1);
-  club.add(bone);
-  [-1, 1].forEach((s) => {
-    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 5), mBone);
-    knob.position.set(0.42 + s * 0.24, 1.05, 0.1);
-    club.add(knob);
-  });
-  club.position.set(0, -1.45, 0.28);
-  club.rotation.x = 2.7;
-  club.userData.baseX = 2.7;
-  armR.add(club);
-
-  const mkLeg = (sx) => {
-    const hip = new THREE.Group();
-    hip.position.set(0.5 * sx, 1.05, 0);
-    const legG = new THREE.CapsuleGeometry(0.34, 0.45, 4, 8);
-    legG.translate(0, -0.3, 0);
-    hip.add(new THREE.Mesh(legG, mSkin));
-    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.28, 0.8), mDark);
-    foot.position.set(0, -0.85, 0.15);
-    hip.add(foot);
-    return hip;
-  };
-  const legL = mkLeg(-1), legR = mkLeg(1);
-  g.add(legL, legR);
-
-  const rocks = [];
-  for (let i = 0; i < 5; i++) {
-    const r = new THREE.Mesh(new THREE.DodecahedronGeometry(0.18 + Math.random() * 0.12, 0), mRock);
-    r.position.set(rand(-0.6, 0.6), 2.1 + Math.random() * 0.7, -0.75 - Math.random() * 0.2);
-    g.add(r);
-    rocks.push(r);
-  }
-
-  g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-  g.userData.limbs = { armL, armR, legL, legR };
-  g.userData.body = body;
-  g.userData.head = head;
-  g.userData.club = club;
-  g.userData.rocks = rocks;
-  try {
-    new GLTFLoader().load('models/cyclop.glb', (gltf) => {
-      const holder = bindGltfModel(g, gltf, 2.8, { raw: true });
-      g.children.slice().forEach((o) => { if (o !== holder) o.visible = false; });
-    }, undefined, () => {});
-  } catch (err) { /* fallback: modelo procedural */ }
   return g;
 }
 
@@ -3484,16 +3229,7 @@ loadGltfCached('models/player.glb').then((gltf) => {
 }).catch((err) => {
   modelStatus = '✖ Player novo FALHOU: ' + ((err && err.message) || 'erro') + ' — usando o antigo';
   console.error('[modelos] falha no player/knight:', err);
-  if (playerModel.userData.gltfHolder) {
-    modelStatus = '\u26a0 Player novo carregou, mas a armadura falhou: ' + ((err && err.message) || 'erro');
-    return;
-  }
-  modelStatus = '\u2716 Player novo FALHOU: ' + ((err && err.message) || 'erro') + ' \u2014 usando o antigo';
-  const h = makeHuman({ shirt: 0x2f9e5f, pants: 0x35507a, hair: 0x3a2c1a, hat: 'bandana', sword: true, scarf: 0xc93a3a, iris: 0x2e8f5a, body: 'normal' });
-  playerModel.add(h);
-  playerModel.userData.limbs = h.userData.limbs;
-  applyWeaponVisual(playerModel, player.equip.weapon);
-  applyArmorVisual(playerModel, player.equip.armor);
+  modelStatus = '\u2716 Player novo FALHOU: ' + ((err && err.message) || 'erro');
 });
 
 function xpNeeded(lv) { return 40 + lv * 35; }
@@ -4144,43 +3880,7 @@ function golemIdleAnim(model, t, awake = true) {
   }
 }
 
-async function golemAwaken() {
-  const m = battle.enemyModel;
-  setBattleMsg('O colosso esta dormente... seus cristais comecam a brilhar!');
-  const eye = m.userData.eye, core = m.userData.core, l = m.userData.limbs;
-  m.userData.awake = false;
-  if (eye) eye.scale.setScalar(0.05);
-  if (core) core.visible = false;
-  if (l) { l.armL.rotation.x = 0.55; l.armR.rotation.x = 0.55; }
-  const hd = m.userData.head;
-  if (hd) hd.rotation.x = 0.55;
-  await sleep(420);
-  for (let i = 0; i < 3; i++) {
-    if (eye) eye.scale.setScalar(1.2);
-    sfx.select();
-    await sleep(90);
-    if (eye) eye.scale.setScalar(0.05);
-    await sleep(70);
-  }
-  if (eye) eye.scale.setScalar(1.3);
-  if (core) core.visible = true;
-  if (hd) hd.rotation.x = 0.35;
-  sfx.crit();
-  spawnBurst(m.position.clone().add(new THREE.Vector3(0, 2.6, 0.8)), {
-    count: 26, color: 0x54d8ff, speed: 4.5, size: 0.3, life: 0.6, gravity: 2,
-  });
-  addShake(0.8);
-  setBattleMsg('O Guardiao de Pedra ACORDA!');
-  await tween(0.55, (k) => {
-    if (l) { l.armL.rotation.x = 0.55 * (1 - k); l.armR.rotation.x = 0.55 * (1 - k); }
-    m.position.y = Math.sin(k * Math.PI) * 0.4;
-  });
-  m.position.y = 0;
-  m.userData.awake = true;
-  golemUseGltf(m, true);
-  await sleep(300);
-}
-
+async 
 function slimekingIdleAnim(model, t) {
   const b = model.userData.body;
   if (b) {

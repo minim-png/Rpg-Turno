@@ -232,3 +232,12 @@ bindGltfModel inteiro falha -> fallback antigo. UM bug, tres sintomas: player an
 antigo (golem.glb nunca trocava), ciclope flutuando/sem animacao. FIX: helper gltfComp()
 le getComponent se existir, senao data.array[i*stride+offset+k] (interleaved), senao
 array[i*itemSize+k]. Versao v3.3.
+
+
+## RECONSTRUCAO DO ZERO (pedido do dono, v3.4)
+Dono mandou apagar player/golem/ciclope antigos e adicionar do zero. Feito:
+- makeGolem: so GLB (golem.glb, 2.75). Procedural apagado (4.2k chars). Erro visivel no toast.
+- makeTroll (ciclope): so GLB (cyclop.glb, 2.8). Procedural apagado (7.4k chars). Erro visivel no toast.
+- Player: fallback procedural (makeHuman) REMOVIDO do catch. Se player.glb falhar, toast mostra o erro.
+- Funcoes orfas do modo dual removidas: golemAwaken, golemUseGltf. Nenhum gltfParts sobrou.
+- Anims de batalha (golemIdleAnim, trollIdleAnim, golemThrow, trollBoulder etc.) tem guards e continuam funcionando com GLB.
