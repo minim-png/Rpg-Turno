@@ -1,20 +1,21 @@
-COMO TROCAR A ARANHA POR UM MODELO 3D DA INTERNET
-==================================================
+MODELOS 3D EXTERNOS DO JOGO
+===========================
+O jogo carrega automaticamente qualquer um destes arquivos se existirem:
+- models/spider.glb  -> Rainha Aranha
+- models/wolf.glb    -> Lobo da Nevoa
+- models/dragon.glb  -> Dragao (boss)
 
-1. Baixe um modelo de aranha (.glb ou .gltf) gratuito em um destes sites:
-   - Sketchfab (filtro: "Downloadable" + "Free")  https://sketchfab.com
-   - Poly Pizza (CC0 / gratis)                    https://poly.pizza
-   - Quaternius (pacotes CC0)                     https://quaternius.com
-   - Kenney (CC0)                                 https://kenney.nl
+COMO COLOCAR UM MODELO (arquivo grande, ate ~70mb):
+1. Hospede o arquivo num site de link direto (ex: pixeldrain.com, catbox.moe,
+   Google Drive com "qualquer pessoa com o link").
+2. No GitHub: aba Actions -> "Importar modelo 3D" -> Run workflow
+3. Cole o link no campo "url" e o nome no campo "name" (ex: dragon)
+4. O robo baixa, COMPRIME (texturas 1024px + webp) e salva em models/
+5. O jogo passa a usar o modelo automaticamente.
 
-2. Renomeie o arquivo para:  spider.glb
+COMO COLOCAR UM MODELO PEQUENO (menos de 25mb):
+1. Add file -> Upload files nesta pasta
+2. Renomeie para um dos nomes acima (ex: spider.glb)
+3. Commit changes
 
-3. Coloque o arquivo NESTA pasta (models/), junto deste README, e faca commit/push
-   (ou suba pelo proprio GitHub: botao "Add file" -> "Upload files").
-
-4. Pronto! O jogo detecta models/spider.glb automaticamente e usa ele no lugar
-   da Rainha Aranha procedural. A escala e ajustada sozinha (normalizada para
-   caber na arena), e o modelo ganha as animacoes de idle (flutuacao + balanco).
-
-Dica: prefira modelos "low poly" (ate ~50k triangulos) para manter os 60 FPS
-no celular. Sem o arquivo, o jogo usa o modelo procedural (nenhum erro ocorre).
+Dica: prefira modelos low poly para manter 60fps no celular.

@@ -871,6 +871,23 @@ function makeWolf(color = 0x7d8ba0) {
   g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   g.userData.legs = legs;
   g.userData.tail = tail;
+  try {
+    new GLTFLoader().load('models/wolf.glb', (gltf) => {
+      const m = gltf.scene;
+      const box = new THREE.Box3().setFromObject(m);
+      const size = new THREE.Vector3();
+      box.getSize(size);
+      const sc = 1.9 / Math.max(size.x, size.z, 0.001);
+      m.scale.setScalar(sc);
+      m.position.y = -box.min.y * sc;
+      m.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+      const holder = new THREE.Group();
+      holder.add(m);
+      g.add(holder);
+      [body, mane, ruff, head, snout, nose, e1, e2, ey1, ey2, wf1, wf2, tail, ...legs].forEach((o) => { o.visible = false; });
+      g.userData.gltfHolder = holder;
+    }, undefined, () => {});
+  } catch (err) { /* fallback: modelo procedural */ }
   return g;
 }
 
@@ -3823,6 +3840,11 @@ function updateBattleIdle() {
       }
       model.position.y = Math.abs(Math.sin(t * 2.2)) * 0.5;
     } else if (type === 'wolf') {
+      if (model.userData.gltfHolder) {
+        model.userData.gltfHolder.position.y = Math.sin(t * 2.2) * 0.06;
+        model.userData.gltfHolder.rotation.z = Math.sin(t * 1.1) * 0.03;
+        return;
+      }
       if (model.userData.tail) model.userData.tail.rotation.x = Math.sin(t * 2.5) * 0.3 - 0.15;
       const legs = model.userData.legs;
       if (legs) legs.forEach((leg, i) => { leg.rotation.x = Math.sin(t * 3 + i * 1.6) * 0.05; });
@@ -5518,13 +5540,18 @@ function updateEntities(dt) {
       m.model.position.y = Math.abs(Math.sin(performance.now() * 0.003 + m.id)) * 0.4;
     } else if (m.type === 'wolf') {
       const tt = performance.now() * 0.001;
-      m.model.userData.tail.rotation.x = Math.sin(tt * 2.5) * 0.3 - 0.15;
+      if (m.model.userData.gltfHolder) {
+        m.model.userData.gltfHolder.position.y = m.walking ? Math.abs(Math.sin(tt * 9)) * 0.08 : Math.sin(tt * 2.2) * 0.04;
+        m.model.userData.gltfHolder.rotation.z = Math.sin(tt * 1.3) * 0.03;
+      } else {
+        m.model.userData.tail.rotation.x = Math.sin(tt * 2.5) * 0.3 - 0.15;
       const legs = m.model.userData.legs;
       if (legs) {
         const amp = m.walking ? 0.45 : 0.03;
         legs.forEach((leg, i) => { leg.rotation.x = Math.sin(tt * 9 + i * Math.PI * 0.5) * amp; });
       }
       m.model.position.y = m.walking ? Math.abs(Math.sin(tt * 9)) * 0.06 : 0;
+      }
     } else if (m.type === 'golem') {
       const tt = performance.now() * 0.001 + m.id;
       golemIdleAnim(m.model, tt, false);
