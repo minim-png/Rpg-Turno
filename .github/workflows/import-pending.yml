@@ -1,0 +1,78 @@
+name: Importar modelos pendentes
+
+on:
+  push:
+    paths:
+      - 'models/PENDENTE.txt'
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Baixar, otimizar e salvar modelos
+        run: |
+          set -e
+          mkdir -p models
+          OK=0
+          while IFS='|' read -r NAME URL; do
+            NAME="$(echo "$NAME" | xargs)"
+            URL="$(echo "$URL" | xargs)"
+            [ -z "$NAME" ] || [ -z "$URL" ] && continue
+            [[ "$NAME" =~ ^[a-zA-Z0-9_-]+$ ]] || { echo "Nome invalido: $NAME"; continue; }
+            echo "== Importando $NAME de $URL =="
+            if [[ "$URL" == *"drive.google"* ]]; then
+              pip install -q gdown
+              gdown "$URL" -O /tmp/model_raw
+            elif [[ "$URL" == *"dropbox"* ]]; then
+              curl -L "${URL%??}dl=1" -o /tmp/model_raw
+            elif [[ "$URL" == *"pixeldrain.com/u/"* ]]; then
+              ID="${URL##*/}"
+              curl -L "https://pixeldrain.com/api/file/${ID}?download" -o /tmp/model_raw
+            else
+              curl -L "$URL" -o /tmp/model_raw
+            fi
+            ls -la /tmp/model_raw
+            file /tmp/model_raw
+            if head -c 4 /tmp/model_raw | grep -q 'glTF'; then
+              echo 'GLB ok'
+            elif grep -qa '"asset"' /tmp/model_raw; then
+              echo 'glTF json ok'
+            else
+              echo "ERRO: $NAME nao e um modelo glTF/GLB, pulando"
+              continue
+            fi
+            if file /tmp/model_raw | grep -qi zip; then
+              rm -rf /tmp/ext && mkdir -p /tmp/ext && cd /tmp/ext && unzip -o ../model_raw
+              GLB=$(find . -iname '*.glb' | head -1)
+              [ -z "$GLB" ] && GLB=$(find . -iname '*.gltf' | head -1)
+              [ -z "$GLB" ] && { echo "ERRO: zip sem glb/gltf"; cd /tmp; continue; }
+              cp "$GLB" /tmp/model_in.glb
+              cd /tmp
+            else
+              cp /tmp/model_raw /tmp/model_in.glb
+            fi
+            npx --yes @gltf-transform/cli optimize /tmp/model_in.glb "/tmp/${NAME}_out.glb" \
+              --texture-compress webp --texture-size 1024 \
+              || cp /tmp/model_in.glb "/tmp/${NAME}_out.glb"
+            cp "/tmp/${NAME}_out.glb" "models/${NAME}.glb"
+            ls -la "models/${NAME}.glb"
+            OK=1
+          done < models/PENDENTE.txt
+          if [ "$OK" = "1" ]; then
+            git config user.name "vibe-bot"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            : > models/PENDENTE.txt
+            git add models/
+            git commit -m "Importa modelos pendentes (baixados + otimizados)"
+            git push
+          else
+            echo "Nenhum modelo importado."
+          fi
