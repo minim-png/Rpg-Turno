@@ -241,3 +241,10 @@ Dono mandou apagar player/golem/ciclope antigos e adicionar do zero. Feito:
 - Player: fallback procedural (makeHuman) REMOVIDO do catch. Se player.glb falhar, toast mostra o erro.
 - Funcoes orfas do modo dual removidas: golemAwaken, golemUseGltf. Nenhum gltfParts sobrou.
 - Anims de batalha (golemIdleAnim, trollIdleAnim, golemThrow, trollBoulder etc.) tem guards e continuam funcionando com GLB.
+
+
+## CAUSA DO MISTERIO FINAL (v3.5): cache duplo
+Dono via "v3.4" no titulo (vem do index.html) mas rodava o game.js VELHO (cache separado
+do navegador; o script era chamado sem versao na URL). FIX: cache-busting —
+`game.js?v=35` e `style.css?v=35` no index.html. REGRA: cada nova versao precisa bumpar
+esse ?v= junto com o titulo. APK (Capacitor) nao sofre desse problema (arquivos locais).
