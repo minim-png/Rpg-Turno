@@ -16,21 +16,24 @@ E acesse a URL indicada.
 ## Combate
 
 - **Golpe / Corte / Ataque Pesado** gastam **Energia** (barra laranja), que recupera aos poucos a cada turno e fora de batalha.
-- **Habilidades** (Bola de Fogo, Cura, Relâmpago) gastam **Mana**.
+- **Habilidades** gastam **Mana**: Bola de Fogo, Cura, Relâmpago, **Lança de Gelo** (nível 7) e **Tempestade** (nível 9).
 - Mana recupera **meditando** (botão 🧘 na batalha ou no menu) ou tomando **Éter**; HP volta com **Poções** ou com a Lyra.
 - Todos os submenus têm botão **◀ Voltar** — nunca mais fica preso sem Mana.
 
 ## Recursos
 
-- Mundo 3D low-poly: campos, floresta, lago, vilarejo, ruínas antigas — com vento animando árvores e grama
-- Batalhas por turnos: Atacar, Habilidades, Itens, Fugir (com críticos e animações)
-- 5 monstros: Slime, Morcego Sombrio, Lobo da Névoa, o chefe Guardião de Pedra e o **Kraken do Lago** — o chefe final, escondido nas águas ao sul
-- 4 NPCs vivos que vagam pelo mapa: Ancião Rowan, Curandeira Lyra (cura grátis), Mercador Finn (vende poções) e Luna (dicas)
-- Level up, XP, gold, 3 habilidades (Bola de Fogo, Cura, Relâmpago)
-- HUD completo: HP/MP/XP, nível, gold, minimapa em tempo real, objetivo
-- Menu (Esc/M): status, usar itens, salvar, som
-- Save/Load via localStorage (botão Continuar na tela título)
-- Baús espalhados pelo mapa
+- Mapa grande (240×240) com campos, floresta, pântano enevoado, lago, ruínas antigas — com vento animando árvores e grama
+- **Vila de verdade**: 8 casas, cercas, barracas de feira, fogueira acesa, espantalho, píer com barco — e nenhum monstro dentro dela
+- **8 NPCs**: Ancião Rowan, Curandeira Lyra, Luna, **Mercador Finn** (poções), **Ferreira Mira** (armas e armaduras), Tom, Kael e Pip
+- **Loja com interface própria**: compre poções com o Finn e equipamentos na forja da Mira
+- **Armas e armaduras equipáveis** (Ferro, Aço, Rúnica / Couro, Malha, Placas) que somam no ataque e na defesa
+- **Pontos de atributo**: ao subir de nível você ganha 3 pontos e escolhe onde gastar (Força, Resistência, Vida, Mana, Energia) no menu
+- 6 monstros: Slime, Morcego Sombrio, Lobo da Névoa, **Goblin** e **Espectro** — mais os chefes Guardião de Pedra (golem corcunda de pedra esverdeada com olho azul) e **Kraken do Lago** (roxo-avermelhado, 8 tentáculos com ventosas e um olhão amarelo), deitado na arena com poça d'água
+- HUD completo: HP/Mana/Energia/XP, nível, gold, minimapa em tempo real, objetivo
+- Menu (Esc/M): status, atributos, equipamento, itens, meditar, salvar e som
+- Save/Load via localStorage (botão Continuar na tela título; saves antigos continuam funcionando)
+- Baús espalhados pelo mapa, cogumelos, tocos e decoração
+- Sombras de alta resolução (4096 no PC), idle respirando em personagens e monstros
 - Efeitos sonoros gerados por síntese (sem arquivos de áudio), tecla M no menu alterna
 
 ## Controles
