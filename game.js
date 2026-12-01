@@ -31,7 +31,8 @@ sun.shadow.camera.top = 45;
 sun.shadow.camera.bottom = -45;
 sun.shadow.camera.near = 1;
 sun.shadow.camera.far = 160;
-sun.shadow.bias = -0.0005;
+sun.shadow.bias = -0.0002;
+sun.shadow.normalBias = 0.03;
 scene.add(sun);
 scene.add(sun.target);
 
@@ -131,6 +132,26 @@ function updateParticles(dt) {
 
 let shakeAmt = 0;
 function addShake(a) { shakeAmt = Math.min(1.4, shakeAmt + a); }
+
+const windUniform = { value: 0 };
+function addWind(material, strength = 0.05) {
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uTime = windUniform;
+    shader.vertexShader = 'uniform float uTime;\n' + shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
+      #ifdef USE_INSTANCING
+        vec3 wip = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);
+      #else
+        vec3 wip = vec3(0.0);
+      #endif
+      float windPhase = uTime * 1.5 + wip.x * 0.35 + wip.z * 0.45;
+      float windAmt = max(transformed.y, 0.0) * ${strength.toFixed(3)};
+      transformed.x += sin(windPhase) * windAmt;
+      transformed.z += cos(windPhase * 0.9 + 1.3) * windAmt * 0.6;`
+    );
+  };
+}
 
 function slashArc(pos, color = 0xfff3c8, size = 1.7) {
   const arc = new THREE.Mesh(
@@ -235,19 +256,21 @@ const toon = (color) => new THREE.MeshToonMaterial({ color, gradientMap: toonGra
 
 function makeSword() {
   const g = new THREE.Group();
-  const mBlade = toon(0xcfd8e8);
+  const mBlade = new THREE.MeshStandardMaterial({ color: 0xe8eef8, metalness: 0.75, roughness: 0.25 });
   const mGold = toon(0xd8a83a);
-  const blade = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.78, 0.018), mBlade);
+  const blade = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.8, 0.045), mBlade);
   blade.position.y = 0.52;
-  const tip = new THREE.Mesh(new THREE.ConeGeometry(0.033, 0.13, 4), mBlade);
-  tip.position.y = 0.97;
+  const ridge = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.76, 0.056), mBlade);
+  ridge.position.y = 0.52;
+  const tip = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.15, 4), mBlade);
+  tip.position.y = 1.0;
   tip.rotation.y = Math.PI / 4;
-  const guard = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.045, 0.05), mGold);
+  const guard = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.05, 0.07), mGold);
   guard.position.y = 0.1;
-  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.032, 0.17, 8), toon(0x5a3a22));
-  const pommel = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), mGold);
-  pommel.position.y = -0.1;
-  g.add(blade, tip, guard, grip, pommel);
+  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.034, 0.18, 8), toon(0x5a3a22));
+  const pommel = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 6), mGold);
+  pommel.position.y = -0.11;
+  g.add(blade, ridge, tip, guard, grip, pommel);
   g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   return g;
 }
@@ -284,6 +307,9 @@ function makeHuman({ skin = 0xffdcc0, shirt = 0x3a6fd8, pants = 0x33415c, hair =
   armL.position.set(-0.32, 0.9, 0);
   armL.rotation.z = 0.15;
   const armR = armL.clone(); armR.position.x = 0.32; armR.rotation.z = -0.15;
+  const shoulderG = new THREE.SphereGeometry(0.1, 8, 6);
+  const shL = new THREE.Mesh(shoulderG, mShirt); shL.position.set(-0.32, 0.98, 0);
+  const shR = new THREE.Mesh(shoulderG, mShirt); shR.position.set(0.32, 0.98, 0);
   const handG = new THREE.SphereGeometry(0.075, 8, 8);
   const handL = new THREE.Mesh(handG, mSkin); handL.position.set(0, -0.3, 0); armL.add(handL);
   const handR = new THREE.Mesh(handG, mSkin); handR.position.set(0, -0.3, 0); armR.add(handR);
@@ -378,7 +404,7 @@ function makeHuman({ skin = 0xffdcc0, shirt = 0x3a6fd8, pants = 0x33415c, hair =
     g.add(band, knot);
   }
 
-  g.add(legL, legR, shoeL, shoeR, body, belt, buckle, armL, armR, head, nose, mouth);
+  g.add(legL, legR, shoeL, shoeR, body, belt, buckle, armL, armR, shL, shR, head, nose, mouth);
   g.traverse((o) => { if (o.isMesh && o.material !== mWhite) o.castShadow = true; });
   g.userData.limbs = { armL, armR, legL, legR };
   return g;
@@ -583,7 +609,70 @@ function makeGolem() {
   return g;
 }
 
-const MONSTER_FACTORIES = { slime: makeSlime, bat: makeBat, wolf: makeWolf, golem: makeGolem };
+function makeKraken() {
+  const g = new THREE.Group();
+  const mBody = new THREE.MeshStandardMaterial({ color: 0x5a3a8a, roughness: 0.45, metalness: 0.1 });
+  const mTent = toon(0x6a4a9a);
+  const mSucker = toon(0xb89ad8);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(1.15, 18, 14), mBody);
+  head.position.y = 3.2;
+  head.scale.set(1, 1.3, 1);
+  const finM = toon(0x43285e);
+  const finG = new THREE.ConeGeometry(0.45, 1.3, 4);
+  const fin1 = new THREE.Mesh(finG, finM);
+  fin1.position.set(0, 4.9, 0.1);
+  fin1.rotation.z = 0.55;
+  const fin2 = new THREE.Mesh(finG, finM);
+  fin2.position.set(0, 4.9, -0.1);
+  fin2.rotation.z = -0.55;
+  const eyeM = new THREE.MeshBasicMaterial({ color: 0xffd23a });
+  const pupM = new THREE.MeshBasicMaterial({ color: 0x1a1a24 });
+  [-1, 1].forEach((s) => {
+    const e = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), eyeM);
+    e.position.set(0.48 * s, 3.1, 0.88);
+    const p = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), pupM);
+    p.scale.set(0.5, 1.7, 0.5);
+    p.position.set(0.5 * s, 3.1, 1.05);
+    g.add(e, p);
+  });
+  const beak = new THREE.Mesh(new THREE.SphereGeometry(0.36, 10, 8), toon(0x2a1a3a));
+  beak.scale.set(1.2, 0.7, 0.8);
+  beak.position.set(0, 2.4, 0.7);
+  const tentacles = [];
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const root = new THREE.Group();
+    root.position.set(Math.cos(a) * 0.85, 2.1, Math.sin(a) * 0.85);
+    root.rotation.x = 0.15;
+    root.rotation.z = Math.cos(a) * 0.2;
+    let parent = root;
+    const segs = [];
+    for (let sgi = 0; sgi < 5; sgi++) {
+      const len = 0.85 - sgi * 0.12;
+      const seg = new THREE.Mesh(new THREE.CapsuleGeometry(0.3 - sgi * 0.045, len, 4, 8), mTent);
+      seg.position.y = -(len / 2 + 0.08);
+      seg.rotation.x = 0.16;
+      parent.add(seg);
+      segs.push(seg);
+      const sucker = new THREE.Mesh(new THREE.SphereGeometry(0.065, 6, 6), mSucker);
+      sucker.position.set(0, 0, 0.26 - sgi * 0.04);
+      seg.add(sucker);
+      const next = new THREE.Group();
+      next.position.y = -(len + 0.16);
+      seg.add(next);
+      parent = next;
+    }
+    g.add(root);
+    tentacles.push({ root, segs });
+  }
+  g.add(head, fin1, fin2, beak);
+  g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  g.userData.tentacles = tentacles;
+  g.userData.head = head;
+  return g;
+}
+
+const MONSTER_FACTORIES = { slime: makeSlime, bat: makeBat, wolf: makeWolf, golem: makeGolem, kraken: makeKraken };
 
 // ---------- Terrain ----------
 let water = null;
@@ -651,19 +740,21 @@ function buildTrees() {
     const x = rand(-66, 66), z = rand(-66, 66);
     if (!treeSpotOk(x, z)) continue;
     const inForest = x < -12 && z > -6;
-    if (inForest || Math.random() < 0.45) pines.push([x, z, rand(0.85, 1.4)]);
-    else leafy.push([x, z, rand(0.85, 1.3)]);
+    if (inForest || Math.random() < 0.45) pines.push([x, z, rand(1.05, 1.75)]);
+    else leafy.push([x, z, rand(1.05, 1.6)]);
   }
-  const trunkG = new THREE.CylinderGeometry(0.18, 0.3, 1.6, 7);
-  trunkG.translate(0, 0.8, 0);
+  const trunkG = new THREE.CylinderGeometry(0.24, 0.4, 1.9, 8);
+  trunkG.translate(0, 0.95, 0);
   const trunkM = mat(0x7a5230);
-  const layerG = new THREE.ConeGeometry(1, 1.5, 8);
+  const layerG = new THREE.ConeGeometry(1.15, 1.7, 8);
   const pineMats = [mat(0x2f6b34), mat(0x3a7d3e), mat(0x2a5f30)];
-  const clumpG = new THREE.IcosahedronGeometry(1, 1);
+  const clumpG = new THREE.IcosahedronGeometry(1.1, 1);
   const leafMats = [mat(0x4e9440), mat(0x5aa348), mat(0x3f8238)];
   const trunks = new THREE.InstancedMesh(trunkG, trunkM, pines.length + leafy.length);
   const pineLayers = pineMats.map((m) => new THREE.InstancedMesh(layerG, m, Math.max(1, pines.length)));
   const leafClumps = leafMats.map((m) => new THREE.InstancedMesh(clumpG, m, Math.max(1, leafy.length)));
+  pineMats.forEach((m) => addWind(m, 0.045));
+  leafMats.forEach((m) => addWind(m, 0.06));
   const dummy = new THREE.Object3D();
   let ti = 0;
   pines.forEach(([x, z, s], i) => {
@@ -696,10 +787,11 @@ function buildTrees() {
 }
 
 function buildGrassAndRocks() {
-  const tuftG = new THREE.ConeGeometry(0.16, 0.55, 4);
+  const tuftG = new THREE.ConeGeometry(0.19, 0.7, 4);
   const tuftM = mat(0x5da44a);
+  addWind(tuftM, 0.09);
   const tufts = new THREE.InstancedMesh(tuftG, tuftM, 380);
-  const rockG = new THREE.DodecahedronGeometry(0.55, 0);
+  const rockG = new THREE.DodecahedronGeometry(0.7, 0);
   const rockM = mat(0x8b8d90);
   const rocks = new THREE.InstancedMesh(rockG, rockM, 40);
   const dummy = new THREE.Object3D();
@@ -709,8 +801,8 @@ function buildGrassAndRocks() {
     const x = rand(-66, 66), z = rand(-66, 66);
     if (pathFactor(x, z) > 0.25) continue;
     if (Math.hypot(x - POND.x, z - POND.z) < POND.r + 1) continue;
-    dummy.position.set(x, 0.22, z);
-    dummy.scale.setScalar(rand(0.6, 1.5));
+    dummy.position.set(x, 0.26, z);
+    dummy.scale.setScalar(rand(0.7, 1.7));
     dummy.rotation.y = hash(x, z) * 6.28;
     dummy.updateMatrix();
     tufts.setMatrixAt(ti++, dummy.matrix);
@@ -723,8 +815,8 @@ function buildGrassAndRocks() {
       x = rand(-64, 64); z = rand(-64, 64);
       ok = pathFactor(x, z) < 0.15 && Math.hypot(x - POND.x, z - POND.z) > POND.r + 2;
     }
-    dummy.position.set(x, 0.25, z);
-    dummy.scale.set(rand(0.5, 1.3), rand(0.4, 0.9), rand(0.5, 1.3));
+    dummy.position.set(x, 0.3, z);
+    dummy.scale.set(rand(0.7, 1.7), rand(0.55, 1.2), rand(0.7, 1.7));
     dummy.rotation.set(hash(x, z) * 3, hash(z, x) * 6.28, 0);
     dummy.updateMatrix();
     rocks.setMatrixAt(i, dummy.matrix);
@@ -769,6 +861,8 @@ function makeHouse(x, z, rotY) {
   roofR.rotation.z = -0.62;
   const door = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.6, 0.12), mat(0x6e4a2c));
   door.position.set(0, 0.8, 2.53);
+  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 6), mat(0xd8a83a));
+  knob.position.set(0.3, 0.8, 2.62);
   const winM = mat(0x9fd4ea);
   const w1 = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.8, 0.1), winM);
   w1.position.set(-1.8, 1.7, 2.53);
@@ -776,9 +870,19 @@ function makeHouse(x, z, rotY) {
   const frameM = mat(0x6e4a2c);
   const f1 = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.0, 0.06), frameM); f1.position.set(-1.8, 1.7, 2.56);
   const f2 = f1.clone(); f2.position.x = 1.8;
+  const cross1 = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.05, 0.07), frameM); cross1.position.set(-1.8, 1.7, 2.57);
+  const cross2 = cross1.clone(); cross2.position.x = 1.8;
+  const sill1 = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.08, 0.14), frameM); sill1.position.set(-1.8, 1.26, 2.56);
+  const sill2 = sill1.clone(); sill2.position.x = 1.8;
   const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.7, 0.7), mat(0x9a8f7f));
   chimney.position.set(1.7, 4.4, -1.2);
-  g.add(walls, roofL, roofR, door, w1, w2, f1, f2, chimney);
+  const chimneyCap = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.15, 0.9), mat(0x6e6558));
+  chimneyCap.position.set(1.7, 5.3, -1.2);
+  const foundation = new THREE.Mesh(new THREE.BoxGeometry(6.3, 0.5, 5.3), mat(0x8b8d90));
+  foundation.position.y = 0.22;
+  const ridge = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.22, 5.9), mat(0x8a3a2c));
+  ridge.position.y = 4.42;
+  g.add(walls, foundation, roofL, roofR, ridge, door, knob, w1, w2, f1, f2, cross1, cross2, sill1, sill2, chimney, chimneyCap);
   g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   g.position.set(x, 0, z);
   g.rotation.y = rotY;
@@ -1023,8 +1127,35 @@ function buildLanterns() {
   scene.add(g);
 }
 
+function buildProps() {
+  const woodM = mat(0x7a5230);
+  const darkM = mat(0x4a3524);
+  const spots = [[11.2, 5.6], [17.2, 5.2], [-12.6, 7.2], [-19.4, 1.2]];
+  spots.forEach(([x, z], i) => {
+    if (i < 2) {
+      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.38, 0.95, 10), woodM);
+      barrel.position.set(x, 0.48, z);
+      barrel.castShadow = true;
+      const ringT = new THREE.TorusGeometry(0.42, 0.035, 6, 14);
+      const r1 = new THREE.Mesh(ringT, darkM); r1.rotation.x = Math.PI / 2; r1.position.set(x, 0.25, z);
+      const r2 = new THREE.Mesh(ringT, darkM); r2.rotation.x = Math.PI / 2; r2.position.set(x, 0.72, z);
+      scene.add(barrel, r1, r2);
+    } else {
+      const crate = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.85, 0.85), woodM);
+      crate.position.set(x, 0.43, z);
+      crate.rotation.y = hash(x, z) * 1.2;
+      crate.castShadow = true;
+      const edge = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.1, 0.9), darkM);
+      edge.position.set(x, 0.82, z);
+      edge.rotation.y = crate.rotation.y;
+      scene.add(crate, edge);
+    }
+    colliders.push({ x, z, r: 0.6 });
+  });
+}
+
 // ---------- NPC dialogs ----------
-let flags = { elderGift: false, bossDown: false };
+let flags = { elderGift: false, bossDown: false, krakenDown: false };
 
 function addNpc(name, x, z, colors, dialogFn) {
   const model = makeHuman(colors);
@@ -1055,16 +1186,23 @@ function buildNpcs() {
       ]);
     } else {
       openDialog('Ancião Rowan', [
-        flags.bossDown
+        flags.krakenDown
           ? 'Você o fez! Aetheria voltou a respirar em paz. Obrigado, herói.'
-          : 'O Guardião é forte. Suba de nível e sempre tenha poções no bolso!',
+          : flags.bossDown
+            ? 'O Guardião caiu, mas o Kraken tomou o lago! Enfrente-o, herói.'
+            : 'O Guardião é forte. Suba de nível e sempre tenha poções no bolso!',
       ]);
     }
   });
 
   addNpc('Curandeira Lyra', -12, 12, { shirt: 0xe8e4ee, pants: 0xc9b8d8, hair: 0xe0b050, hat: 'hood', longHair: true }, () => {
     if (player.hp >= player.maxHp && player.mp >= player.maxMp) {
-      openDialog('Lyra', ['Você está em plena forma! Vá com cuidado.', 'A floresta a oeste é cheia de morcegos... e do lago, dizem, emana um canto.']);
+      openDialog('Lyra', [
+        'Você está em plena forma! Vá com cuidado.',
+        flags.bossDown && !flags.krakenDown
+          ? 'O lago está fervendo... algo enorme acordou lá dentro. Leve poções!'
+          : 'A floresta a oeste é cheia de morcegos... e do lago, dizem, emana um canto.',
+      ]);
     } else {
       player.hp = player.maxHp;
       player.mp = player.maxMp;
@@ -1092,7 +1230,9 @@ function buildNpcs() {
     openDialog('Luna', [
       'Dizem que o Guardião de Pedra guarda um tesouro antigo...',
       'Mas ninguém que entrou nas ruínas voltou igual.',
-      'Se você tem level 4 ou mais, talvez tenha uma chance!',
+      flags.bossDown && !flags.krakenDown
+        ? 'O Guardião caiu?! Então ouvi direito: o KRAKEN despertou no lago. Nem o resto da vila se atreve a pescar ali!'
+        : 'Se você tem level 4 ou mais, talvez tenha uma chance!',
     ]);
   });
 }
@@ -1130,6 +1270,7 @@ const MONSTER_TYPES = {
   bat: { name: 'Morcego Sombrio', hp: 26, atk: 11, def: 1, xp: 22, gold: 11, color: 0x6a4f9a },
   wolf: { name: 'Lobo da Névoa', hp: 48, atk: 14, def: 4, xp: 38, gold: 18, color: 0x8d99a6 },
   golem: { name: 'Guardião de Pedra', hp: 170, atk: 20, def: 8, xp: 200, gold: 150, color: 0x8f8578, boss: true, modelScale: 1.15 },
+  kraken: { name: 'Kraken do Lago', hp: 280, atk: 25, def: 9, xp: 340, gold: 280, color: 0x5a3a8a, boss: true, modelScale: 1.35 },
 };
 
 let monsterSeq = 0;
@@ -1154,6 +1295,7 @@ function buildMonsters() {
   for (let i = 0; i < 3; i++) spawnMonster('bat', rand(-40, -22), rand(-2, 16), 7);
   for (let i = 0; i < 3; i++) spawnMonster('wolf', rand(20, 38), rand(0, 18), 8);
   spawnMonster('golem', RUINS.x, RUINS.z - 3, 2.5);
+  spawnMonster('kraken', POND.x, POND.z, 0);
 }
 
 // ---------- Player ----------
@@ -1461,7 +1603,7 @@ const submenuEl = document.getElementById('submenu');
 const battle = {
   active: false, enemy: null, enemyModel: null,
   awaitingInput: false, submenu: null, subItems: null,
-  worldReturn: null, monsterRef: null,
+  worldReturn: null, monsterRef: null, enemyType: null, busy: false,
 };
 
 function setBattleMsg(t) { battleMsg.textContent = t; }
@@ -1473,6 +1615,7 @@ function setActionsEnabled(on) {
 async function startBattle(monsterRef) {
   if (battle.active || state !== 'world') return;
   battle.active = true;
+  battle.busy = true;
   const type = MONSTER_TYPES[monsterRef.type];
   state = 'battle';
   document.body.classList.add('battle');
@@ -1508,7 +1651,9 @@ async function startBattle(monsterRef) {
   fadeIn(450);
 
   setBattleMsg(type.boss
-    ? 'O Guardião de Pedra desperta com um rugido ensurdecedor!'
+    ? (battle.enemyType === 'kraken'
+        ? 'As águas fervem... o Kraken do Lago emerge!'
+        : 'O Guardião de Pedra desperta com um rugido ensurdecedor!')
     : `Um ${type.name} selvagem apareceu!`);
   sfx.hit();
   await sleep(450);
@@ -1530,8 +1675,69 @@ function updateEnemyBar() {
 
 function playerTurn() {
   battle.awaitingInput = true;
+  battle.busy = false;
   setActionsEnabled(true);
   setBattleMsg('O que você vai fazer?');
+}
+
+let battleChipAt = 0;
+function updateBattleIdle() {
+  if (!battle.enemyModel || !battle.enemy || battle.enemy.hp <= 0) return;
+  const t = performance.now() * 0.001;
+  const model = battle.enemyModel;
+  const type = battle.enemyType;
+  if (!battle.busy && (type === 'golem' || type === 'kraken') && t > battleChipAt) {
+    battleChipAt = t + rand(1.0, 2.4);
+    spawnBurst(
+      type === 'golem'
+        ? model.position.clone().add(new THREE.Vector3(rand(-1.2, 1.2), rand(1.5, 3), rand(-0.8, 0.8)))
+        : model.position.clone().add(new THREE.Vector3(rand(-2.5, 2.5), 0.4, rand(-2.5, 2.5))),
+      type === 'golem'
+        ? { count: 3, color: 0x8f8578, speed: 1.4, size: 0.24, life: 0.8, gravity: 5 }
+        : { count: 4, color: 0x6fb8e8, speed: 2, size: 0.3, life: 0.6, gravity: 6 }
+    );
+  }
+  if (!battle.busy) {
+    if (type === 'slime') {
+      const body = model.userData.body;
+      if (body) {
+        const sq = 1 + Math.sin(t * 3.2) * 0.1;
+        body.scale.set(1.05 * sq, 0.72 * (2 - sq), 1.05 * sq);
+      }
+    } else if (type === 'bat') {
+      const f = Math.sin(t * 14) * 0.6;
+      if (model.userData.wings) {
+        model.userData.wings[0].rotation.z = f;
+        model.userData.wings[1].rotation.z = -f;
+      }
+      model.position.y = Math.abs(Math.sin(t * 2.2)) * 0.5;
+    } else if (type === 'wolf') {
+      if (model.userData.tail) model.userData.tail.rotation.x = Math.sin(t * 2.5) * 0.3 - 0.15;
+      const legs = model.userData.legs;
+      if (legs) legs.forEach((leg, i) => { leg.rotation.x = Math.sin(t * 3 + i * 1.6) * 0.05; });
+    } else if (type === 'golem') {
+      const l = model.userData.limbs;
+      if (l) {
+        l.armL.rotation.x = Math.sin(t * 0.9) * 0.07;
+        l.armR.rotation.x = Math.sin(t * 0.9 + 2) * 0.07;
+      }
+      const core = model.userData.core;
+      if (core) core.scale.setScalar(1 + Math.sin(t * 3) * 0.1);
+    } else if (type === 'kraken') {
+      const tents = model.userData.tentacles;
+      if (tents) tents.forEach((tn, i) => {
+        tn.root.rotation.x = Math.sin(t * 1.3 + i * 1.1) * 0.16;
+        tn.root.rotation.z = Math.cos(t * 1.1 + i * 1.4) * 0.16;
+      });
+      model.position.y = Math.sin(t * 1.6) * 0.15;
+    }
+  }
+  if (battle.awaitingInput) {
+    const pl = playerModel.userData.limbs;
+    const sway = Math.sin(t * 1.6) * 0.05;
+    pl.armL.rotation.x = sway;
+    pl.armR.rotation.x = sway;
+  }
 }
 
 function openSubmenu(kind) {
@@ -1616,15 +1822,15 @@ async function lunge(model, targetPos, dist, hop = 0.5) {
 }
 
 function flashModel(model, color = 0xff2222) {
-  const meshes = [];
+  const mats = new Map();
   model.traverse((o) => {
-    if (o.isMesh && o.material && o.material.emissive) {
-      meshes.push([o.material, o.material.emissive.getHex(), o.material.emissiveIntensity]);
+    if (o.isMesh && o.material && o.material.emissive && !mats.has(o.material)) {
+      mats.set(o.material, [o.material.emissive.getHex(), o.material.emissiveIntensity]);
       o.material.emissive.setHex(color);
       o.material.emissiveIntensity = 0.9;
     }
   });
-  setTimeout(() => meshes.forEach(([m, c, i]) => { m.emissive.setHex(c); m.emissiveIntensity = i; }), 180);
+  setTimeout(() => mats.forEach(([c, i], m) => { m.emissive.setHex(c); m.emissiveIntensity = i; }), 180);
 }
 
 function shakeModel(model) {
@@ -1983,13 +2189,96 @@ async function golemSlam() {
   await sleep(600);
 }
 
+async function krakenWhip() {
+  const e = battle.enemy;
+  setBattleMsg('O Kraken chicoteia seus tentáculos!');
+  const tents = battle.enemyModel.userData.tentacles || [];
+  await tween(0.32, (k) => tents.forEach((tn, i) => {
+    tn.root.rotation.x = -1.3 * easeOut(k) * (i % 2 ? 1 : 0.55);
+  }));
+  await tween(0.14, (k) => tents.forEach((tn) => { tn.root.rotation.x = -1.3 + 2.2 * k; }));
+  const hit = playerModel.position.clone().add(new THREE.Vector3(0, 1.3, 0));
+  const dmg = Math.round(calcDamage(e.atk, player.def, 1.3));
+  hurtPlayer(dmg);
+  sfx.crit();
+  spawnBurst(hit, { count: 26, color: 0x6fb8e8, speed: 5.5, size: 0.4, life: 0.5, gravity: 6 });
+  addShake(0.9);
+  popupAt(playerModel.position, '-' + dmg, '#7db4ff');
+  await tween(0.45, (k) => tents.forEach((tn) => { tn.root.rotation.x = 0.9 * (1 - k); }));
+  await sleep(420);
+}
+
+async function krakenInk() {
+  const e = battle.enemy;
+  setBattleMsg('O Kraken cospe um jato de tinta corrosiva!');
+  const from = battle.enemyModel.position.clone().add(new THREE.Vector3(0, 3.2, 0));
+  const to = playerModel.position.clone().add(new THREE.Vector3(0, 1.2, 0));
+  const orb = new THREE.Mesh(
+    new THREE.SphereGeometry(0.35, 12, 10),
+    new THREE.MeshBasicMaterial({
+      color: 0x3a1a5a, transparent: true, opacity: 0.92,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    })
+  );
+  orb.position.copy(from);
+  scene.add(orb);
+  sfx.fire();
+  const ctrl = from.clone().lerp(to, 0.5).add(new THREE.Vector3(0, 2, 0));
+  await tween(0.5, (k) => {
+    const a = from.clone().lerp(ctrl, k);
+    const b = ctrl.clone().lerp(to, k);
+    orb.position.copy(a.lerp(b, k));
+    spawnBurst(orb.position, { count: 3, color: 0x7a3adf, speed: 1.2, size: 0.4, life: 0.5, gravity: -0.5 });
+  });
+  scene.remove(orb);
+  spawnBurst(to, { count: 40, color: 0x7a3adf, speed: 6, size: 0.5, life: 0.7, gravity: 4 });
+  spawnBurst(to, { count: 18, color: 0x2a1040, speed: 3.5, size: 0.55, life: 0.9, gravity: 2 });
+  addShake(0.8);
+  sfx.crit();
+  const dmg = Math.round(calcDamage(e.atk, player.def, 1.2));
+  hurtPlayer(dmg);
+  popupAt(playerModel.position, '-' + dmg, '#b08aff');
+  await sleep(550);
+}
+
+async function krakenCrush() {
+  const e = battle.enemy;
+  setBattleMsg('Os tentáculos do Kraken envolvem você!');
+  const tents = battle.enemyModel.userData.tentacles || [];
+  await tween(0.4, (k) => tents.forEach((tn, i) => {
+    tn.root.rotation.x = 1.5 * easeOut(k);
+    tn.segs.forEach((sg, j) => { sg.rotation.x = 0.16 + 0.1 * Math.sin(k * Math.PI + j); });
+  }));
+  const hit = playerModel.position.clone().add(new THREE.Vector3(0, 1.2, 0));
+  tween(0.5, (k) => {
+    playerModel.position.x = hit.x + Math.sin(k * 50) * 0.15 * (1 - k);
+  });
+  const dmg = Math.round(calcDamage(e.atk, player.def, 1.45));
+  hurtPlayer(dmg);
+  sfx.crit();
+  spawnBurst(hit, { count: 24, color: 0x9a6ad8, speed: 4.5, size: 0.35, life: 0.6, gravity: 3 });
+  addShake(1.0);
+  popupAt(playerModel.position, '-' + dmg, '#b08aff');
+  await sleep(500);
+  await tween(0.5, (k) => tents.forEach((tn) => { tn.root.rotation.x = 1.5 * (1 - k); }));
+  await sleep(350);
+}
+
 async function enemyTurn() {
   const e = battle.enemy;
+  battle.busy = true;
   if (e.boss) {
-    const roll = Math.random();
-    if (roll < 0.4) await golemPunch();
-    else if (roll < 0.72) await golemThrow();
-    else await golemSlam();
+    if (battle.enemyType === 'kraken') {
+      const roll = Math.random();
+      if (roll < 0.38) await krakenWhip();
+      else if (roll < 0.7) await krakenInk();
+      else await krakenCrush();
+    } else {
+      const roll = Math.random();
+      if (roll < 0.4) await golemPunch();
+      else if (roll < 0.72) await golemThrow();
+      else await golemSlam();
+    }
   } else {
     setBattleMsg(`${e.name} ataca!`);
     await lunge(battle.enemyModel, playerModel.position, 3.2);
@@ -2002,6 +2291,7 @@ async function enemyTurn() {
     popupAt(playerModel.position, '-' + dmg, '#ff7a6b');
     await sleep(600);
   }
+  battle.busy = false;
   if (player.hp <= 0) { await defeat(); return; }
   const regen = Math.min(player.maxEn, player.en + 9);
   if (regen !== player.en) { player.en = regen; updateHud(); }
@@ -2068,9 +2358,15 @@ async function victory() {
     ref.dead = true;
     scene.remove(ref.model);
     if (e.boss) {
-      flags.bossDown = true;
-      document.getElementById('objective').textContent = 'Aetheria está em paz. Explore e faça o que quiser, herói!';
-      setTimeout(() => toast('O Guardião de Pedra caiu! Você completou a missão de Aetheria!', 6000), 1000);
+      if (battle.enemyType === 'kraken') {
+        flags.krakenDown = true;
+        document.getElementById('objective').textContent = 'Aetheria está em paz. Explore e faça o que quiser, herói!';
+        setTimeout(() => toast('O Kraken afundou de volta ao lago! Você é a lenda de Aetheria!', 6000), 1000);
+      } else {
+        flags.bossDown = true;
+        document.getElementById('objective').textContent = 'O Kraken emergiu no lago! Derrote-o, herói.';
+        setTimeout(() => toast('O Guardião de Pedra caiu... mas o lago começa a ferver!', 6000), 1000);
+      }
     }
   }
   await sleep(600);
@@ -2278,6 +2574,10 @@ function updateEntities(dt) {
         npc.dir = Math.atan2(npc.home.x - p.x, npc.home.z - p.z);
       }
       collide(p, 0.5);
+      let rd = npc.dir - npc.model.rotation.y;
+      while (rd > Math.PI) rd -= Math.PI * 2;
+      while (rd < -Math.PI) rd += Math.PI * 2;
+      npc.model.rotation.y += rd * Math.min(1, dt * 8);
       const l = npc.model.userData.limbs;
       const s = Math.sin(performance.now() * 0.008) * 0.4;
       l.armL.rotation.x = s; l.armR.rotation.x = -s;
@@ -2290,14 +2590,14 @@ function updateEntities(dt) {
     m.cool = Math.max(0, m.cool - dt);
     const t = MONSTER_TYPES[m.type];
     const dist = Math.hypot(playerModel.position.x - m.model.position.x, playerModel.position.z - m.model.position.z);
-    const aggro = t.boss ? 3.2 : 5.5;
+    const aggro = m.type === 'kraken' ? 10.5 : (t.boss ? 3.2 : 5.5);
 
     if (state === 'world' && dist < aggro && m.cool <= 0) {
       const dir = Math.atan2(
         playerModel.position.x - m.model.position.x,
         playerModel.position.z - m.model.position.z
       );
-      const speed = t.boss ? 2.2 : 3.4;
+      const speed = m.type === 'kraken' ? 3.6 : (t.boss ? 2.2 : 3.4);
       m.model.position.x += Math.sin(dir) * speed * dt;
       m.model.position.z += Math.cos(dir) * speed * dt;
       m.model.rotation.y = dir;
@@ -2318,7 +2618,17 @@ function updateEntities(dt) {
         m.model.rotation.y = m.dir;
       }
     }
-    collide(m.model.position, 0.5);
+    if (m.type === 'kraken') {
+      const dx = m.model.position.x - POND.x, dz = m.model.position.z - POND.z;
+      const dd = Math.hypot(dx, dz) || 1;
+      const maxR = POND.r + 3.2;
+      if (dd > maxR) {
+        m.model.position.x = POND.x + (dx / dd) * maxR;
+        m.model.position.z = POND.z + (dz / dd) * maxR;
+      }
+    } else {
+      collide(m.model.position, 0.5);
+    }
 
     if (m.type === 'slime') {
       const body = m.model.userData.body;
@@ -2330,7 +2640,14 @@ function updateEntities(dt) {
       m.model.userData.wings[1].rotation.z = -f;
       m.model.position.y = Math.abs(Math.sin(performance.now() * 0.003 + m.id)) * 0.4;
     } else if (m.type === 'wolf') {
-      m.model.userData.tail.rotation.x = Math.sin(performance.now() * 0.01) * 0.3;
+      const tt = performance.now() * 0.001;
+      m.model.userData.tail.rotation.x = Math.sin(tt * 2.5) * 0.3 - 0.15;
+      const legs = m.model.userData.legs;
+      if (legs) {
+        const amp = m.walking ? 0.45 : 0.03;
+        legs.forEach((leg, i) => { leg.rotation.x = Math.sin(tt * 9 + i * Math.PI * 0.5) * amp; });
+      }
+      m.model.position.y = m.walking ? Math.abs(Math.sin(tt * 9)) * 0.06 : 0;
     } else if (m.type === 'golem') {
       const l = m.model.userData.limbs;
       const tt = performance.now() * 0.001;
@@ -2341,9 +2658,31 @@ function updateEntities(dt) {
       m.model.position.y = Math.sin(tt * 0.9 + m.id) * 0.05;
       const core = m.model.userData.core;
       if (core) core.scale.setScalar(1 + Math.sin(tt * 3 + m.id) * 0.1);
+      m.chipT = (m.chipT || rand(1, 3)) - dt;
+      if (m.chipT <= 0) {
+        m.chipT = rand(1.2, 2.8);
+        spawnBurst(m.model.position.clone().add(new THREE.Vector3(rand(-1.2, 1.2), rand(1.5, 3), rand(-0.8, 0.8))), {
+          count: 3, color: 0x8f8578, speed: 1.4, size: 0.24, life: 0.8, gravity: 5,
+        });
+      }
+    } else if (m.type === 'kraken') {
+      const tt = performance.now() * 0.001;
+      const tents = m.model.userData.tentacles;
+      if (tents) tents.forEach((tn, i) => {
+        tn.root.rotation.x = Math.sin(tt * 1.3 + i * 1.1) * 0.18;
+        tn.root.rotation.z = Math.cos(tt * 1.1 + i * 1.4) * 0.18;
+      });
+      m.model.position.y = Math.sin(tt * 1.5) * 0.2 + 0.1;
+      m.chipT = (m.chipT || rand(1, 3)) - dt;
+      if (m.chipT <= 0) {
+        m.chipT = rand(0.8, 2);
+        spawnBurst(m.model.position.clone().add(new THREE.Vector3(rand(-2.2, 2.2), 0.4, rand(-2.2, 2.2))), {
+          count: 4, color: 0x6fb8e8, speed: 2, size: 0.3, life: 0.6, gravity: 6,
+        });
+      }
     }
 
-    if (state === 'world' && encounterCool <= 0 && dist < 1.5 && m.cool <= 0) {
+    if (state === 'world' && encounterCool <= 0 && dist < (m.type === 'kraken' ? 3.4 : 1.5) && m.cool <= 0) {
       startBattle(m);
     }
   }
@@ -2384,6 +2723,7 @@ function updateAmbient() {
     wellWater.position.y = 0.5 + Math.sin(t * 2.1) * 0.015;
     wellWater.scale.setScalar(1 + Math.sin(t * 2.1) * 0.008);
   }
+  windUniform.value = t;
   if (cloudMesh) cloudMesh.position.x = Math.sin(t * 0.02) * 6;
   if (fireflies) {
     const attr = fireflies.geometry.attributes.position;
@@ -2421,6 +2761,7 @@ function animate() {
     drawMinimap();
   } else if (state === 'battle') {
     updateEntities(dt);
+    updateBattleIdle();
   } else if (state === 'dialog') {
     updateEntities(dt);
     drawMinimap();
@@ -2488,6 +2829,7 @@ buildGrassAndRocks();
 buildWell();
 buildSignposts();
 buildLanterns();
+buildProps();
 buildFireflies();
 makeHouse(14, 2, -0.5);
 makeHouse(-16, 4, 0.6);

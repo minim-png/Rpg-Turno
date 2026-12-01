@@ -22,9 +22,9 @@ E acesse a URL indicada.
 
 ## Recursos
 
-- Mundo 3D low-poly: campos, floresta, lago, vilarejo, ruínas antigas
+- Mundo 3D low-poly: campos, floresta, lago, vilarejo, ruínas antigas — com vento animando árvores e grama
 - Batalhas por turnos: Atacar, Habilidades, Itens, Fugir (com críticos e animações)
-- 4 monstros: Slime, Morcego Sombrio, Lobo da Névoa e o chefe Guardião de Pedra
+- 5 monstros: Slime, Morcego Sombrio, Lobo da Névoa, o chefe Guardião de Pedra e o **Kraken do Lago** — o chefe final, escondido nas águas ao sul
 - 4 NPCs vivos que vagam pelo mapa: Ancião Rowan, Curandeira Lyra (cura grátis), Mercador Finn (vende poções) e Luna (dicas)
 - Level up, XP, gold, 3 habilidades (Bola de Fogo, Cura, Relâmpago)
 - HUD completo: HP/MP/XP, nível, gold, minimapa em tempo real, objetivo
