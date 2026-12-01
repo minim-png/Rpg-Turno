@@ -1332,7 +1332,17 @@ function makeGoblin(color = 0x6aa84f) {
     holder.position.y = -box.min.y * sc;
     g.add(holder);
     g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-  }).catch(() => {});
+    if (!gltfCache['goblins_ok']) {
+      gltfCache['goblins_ok'] = true;
+      console.log('[modelos] goblins.glb OK');
+    }
+  }).catch((err) => {
+    if (!gltfCache['goblins_err']) {
+      gltfCache['goblins_err'] = true;
+      console.error('[modelos] falha no goblins.glb:', err);
+      modelStatus = '✖ Goblins novos FALHARAM: ' + ((err && err.message) || 'erro');
+    }
+  });
   const mSkin = toon(color);
   const mCloth = toon(0x8a5a30);
   const mDark = toon(0x3f5a2f);
@@ -3385,6 +3395,7 @@ function effAtk() { return player.atk + ((WEAPONS[player.equip.weapon] || {}).at
 function effDef() { return player.def + ((ARMORS[player.equip.armor] || {}).def || 0); }
 
 const playerModel = new THREE.Group();
+let modelStatus = '';
 const gltfCache = {};
 function loadGltfCached(url) {
   if (!gltfCache[url]) gltfCache[url] = new Promise((res, rej) => new GLTFLoader().load(url, res, undefined, rej));
@@ -3459,8 +3470,12 @@ loadGltfCached('models/player.glb').then((gltf) => {
     const platePart = armorParts.find((a) => /^plate$/i.test((a.material && a.material.name) || ''));
     playerModel.userData.armorPlateMat = platePart ? platePart.material : null;
     applyArmorVisual(playerModel, player.equip.armor);
+    modelStatus = '✔ Player novo + armadura carregados!';
+    console.log('[modelos] player.glb + knight.glb OK');
   });
-}).catch(() => {
+}).catch((err) => {
+  modelStatus = '✖ Player novo FALHOU: ' + ((err && err.message) || 'erro') + ' — usando o antigo';
+  console.error('[modelos] falha no player/knight:', err);
   const h = makeHuman({ shirt: 0x2f9e5f, pants: 0x35507a, hair: 0x3a2c1a, hat: 'bandana', sword: true, scarf: 0xc93a3a, iris: 0x2e8f5a, body: 'normal' });
   playerModel.add(h);
   playerModel.userData.limbs = h.userData.limbs;
@@ -4028,6 +4043,7 @@ async function startBattle(monsterRef) {
 
   playerModel.position.set(ARENA.x - 4.5, 0, ARENA.z);
   playerModel.rotation.set(0, Math.PI / 2, 0);
+  setGltfClip(playerModel, /idle/i);
   if (battle.enemyModel) scene.remove(battle.enemyModel);
   battle.enemyModel = MONSTER_FACTORIES[monsterRef.type](type.color);
   battle.enemyModel.scale.setScalar(type.modelScale || 1);
@@ -6469,6 +6485,7 @@ document.getElementById('btn-new').onclick = () => {
   document.getElementById('title-screen').classList.add('hidden');
   document.getElementById('hud').classList.remove('hidden');
   state = 'world';
+  if (modelStatus) setTimeout(() => toast(modelStatus, 4500), 1200);
   setTimeout(() => openDialog('Aetheria', [
     'Bem-vindo a Aetheria, jovem aventureiro!',
     'Monstros vagam pelos campos, florestas e ruínas.',
