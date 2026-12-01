@@ -2,8 +2,9 @@ import * as THREE from 'three';
 
 // ---------- Core ----------
 const canvas = document.getElementById('game');
+const IS_TOUCH = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio, IS_TOUCH ? 1.5 : 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -20,7 +21,8 @@ const hemi = new THREE.HemisphereLight(0xbfe3ff, 0x5a7a4a, 0.9);
 scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff2d8, 1.6);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
+const shadowRes = IS_TOUCH ? 1024 : 2048;
+sun.shadow.mapSize.set(shadowRes, shadowRes);
 sun.shadow.camera.left = -45;
 sun.shadow.camera.right = 45;
 sun.shadow.camera.top = 45;
@@ -132,98 +134,235 @@ const chests = [];
 // ---------- Model factories ----------
 const mat = (color, opts = {}) => new THREE.MeshLambertMaterial({ color, ...opts });
 
-function makeHuman({ skin = 0xf0c8a0, shirt = 0x3a6fd8, pants = 0x33415c, hair = 0x4a3020 } = {}) {
+const toonGradient = (() => {
+  const c = new Uint8Array([70, 140, 210, 255]);
+  const t = new THREE.DataTexture(c, c.length, 1, THREE.RedFormat);
+  t.minFilter = t.magFilter = THREE.NearestFilter;
+  t.needsUpdate = true;
+  return t;
+})();
+const toon = (color) => new THREE.MeshToonMaterial({ color, gradientMap: toonGradient });
+
+function makeHuman({ skin = 0xffdcc0, shirt = 0x3a6fd8, pants = 0x33415c, hair = 0x4a3020, hat = null, longHair = false, beard = false } = {}) {
   const g = new THREE.Group();
-  const mSkin = mat(skin), mShirt = mat(shirt), mPants = mat(pants), mHair = mat(hair);
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.72, 0.36), mShirt);
-  body.position.y = 0.98;
-  const head = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.48, 0.48), mSkin);
-  head.position.y = 1.6;
-  const hairMesh = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.2, 0.54), mHair);
-  hairMesh.position.y = 1.86;
-  const armL = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.66, 0.22), mShirt);
-  armL.geometry.translate(0, -0.26, 0);
-  armL.position.set(-0.44, 1.28, 0);
-  const armR = armL.clone();
-  armR.position.x = 0.44;
-  const legL = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.64, 0.26), mPants);
-  legL.geometry.translate(0, -0.32, 0);
-  legL.position.set(-0.16, 0.64, 0);
-  const legR = legL.clone();
-  legR.position.x = 0.16;
-  g.add(body, head, hairMesh, armL, armR, legL, legR);
-  g.traverse((o) => { if (o.isMesh) { o.castShadow = true; } });
+  const mSkin = toon(skin), mShirt = toon(shirt), mPants = toon(pants), mHair = toon(hair);
+  const mWhite = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const mBlack = new THREE.MeshBasicMaterial({ color: 0x1a1a24 });
+  const mShoe = toon(0x453a32);
+
+  const legG = new THREE.CapsuleGeometry(0.105, 0.24, 4, 8);
+  legG.translate(0, -0.17, 0);
+  const legL = new THREE.Mesh(legG, mPants);
+  legL.position.set(-0.13, 0.4, 0);
+  const legR = legL.clone(); legR.position.x = 0.13;
+  const shoeG = new THREE.SphereGeometry(0.115, 10, 8);
+  const shoeL = new THREE.Mesh(shoeG, mShoe);
+  shoeL.scale.set(1, 0.7, 1.4);
+  shoeL.position.set(-0.13, 0.09, 0.05);
+  const shoeR = shoeL.clone(); shoeR.position.x = 0.13;
+
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.27, 0.28, 6, 12), mShirt);
+  body.position.y = 0.72;
+  body.scale.set(1, 1, 0.82);
+
+  const armG = new THREE.CapsuleGeometry(0.07, 0.28, 4, 8);
+  armG.translate(0, -0.16, 0);
+  const armL = new THREE.Mesh(armG, mShirt);
+  armL.position.set(-0.32, 0.9, 0);
+  armL.rotation.z = 0.15;
+  const armR = armL.clone(); armR.position.x = 0.32; armR.rotation.z = -0.15;
+  const handG = new THREE.SphereGeometry(0.075, 8, 8);
+  const handL = new THREE.Mesh(handG, mSkin); handL.position.set(0, -0.3, 0); armL.add(handL);
+  const handR = new THREE.Mesh(handG, mSkin); handR.position.set(0, -0.3, 0); armR.add(handR);
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.34, 18, 14), mSkin);
+  head.position.y = 1.3;
+  head.scale.set(1, 0.94, 0.94);
+
+  const eyeG = new THREE.SphereGeometry(0.055, 8, 8);
+  const pupG = new THREE.SphereGeometry(0.028, 8, 8);
+  const hiG = new THREE.SphereGeometry(0.011, 6, 6);
+  [-1, 1].forEach((s) => {
+    const e = new THREE.Mesh(eyeG, mWhite); e.position.set(0.115 * s, 1.33, 0.285);
+    const p = new THREE.Mesh(pupG, mBlack); p.position.set(0.125 * s, 1.325, 0.315);
+    const h = new THREE.Mesh(hiG, mWhite); h.position.set(0.135 * s, 1.34, 0.33);
+    g.add(e, p, h);
+  });
+  const blushM = new THREE.MeshBasicMaterial({ color: 0xff9e9e, transparent: true, opacity: 0.5 });
+  const blushG = new THREE.SphereGeometry(0.045, 8, 6);
+  [-1, 1].forEach((s) => {
+    const b = new THREE.Mesh(blushG, blushM);
+    b.scale.set(1, 0.55, 0.4);
+    b.position.set(0.21 * s, 1.24, 0.24);
+    g.add(b);
+  });
+
+  const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.37, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.56), mHair);
+  hairCap.position.set(0, 1.3, -0.01);
+  hairCap.scale.set(1.04, 1.02, 1.04);
+  g.add(hairCap);
+  if (longHair) {
+    const back = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 10), mHair);
+    back.scale.set(1, 1.5, 0.7);
+    back.position.set(0, 1.0, -0.2);
+    g.add(back);
+  }
+  if (beard) {
+    const bd = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), mHair);
+    bd.scale.set(1.15, 0.9, 0.6);
+    bd.position.set(0, 1.12, 0.2);
+    g.add(bd);
+  }
+
+  if (hat === 'cap') {
+    const hm = toon(0xb03a3a);
+    const crown = new THREE.Mesh(new THREE.SphereGeometry(0.3, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), hm);
+    crown.position.set(0, 1.5, 0);
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.23, 0.05, 12), hm);
+    brim.position.set(0, 1.53, 0.26);
+    brim.rotation.x = 0.15;
+    g.add(crown, brim);
+  } else if (hat === 'wizard') {
+    const hm = toon(0x4a3a8a);
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.46, 0.05, 14), hm);
+    brim.position.set(0, 1.56, 0);
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.23, 0.55, 12), hm);
+    cone.position.set(0.03, 1.82, 0);
+    cone.rotation.z = -0.08;
+    g.add(brim, cone);
+  } else if (hat === 'hood') {
+    const hm = toon(0xe8e4ee);
+    const hood = new THREE.Mesh(new THREE.SphereGeometry(0.38, 14, 12, 0, Math.PI * 2, 0, Math.PI * 0.6), hm);
+    hood.position.set(0, 1.33, -0.05);
+    g.add(hood);
+  } else if (hat === 'bandana') {
+    const hm = toon(0xd84545);
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.355, 0.37, 0.11, 16, 1, true), hm);
+    band.position.set(0, 1.46, 0);
+    const knot = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), hm);
+    knot.position.set(-0.24, 1.44, -0.24);
+    g.add(band, knot);
+  }
+
+  g.add(legL, legR, shoeL, shoeR, body, armL, armR, head);
+  g.traverse((o) => { if (o.isMesh && o.material !== mWhite) o.castShadow = true; });
   g.userData.limbs = { armL, armR, legL, legR };
   return g;
 }
 
-function makeSlime(color = 0x57c15a) {
+function makeSlime(color = 0x4fc65e) {
   const g = new THREE.Group();
-  const m = new THREE.MeshStandardMaterial({ color, roughness: 0.35, metalness: 0.05 });
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.75, 20, 16), m);
-  body.scale.set(1, 0.75, 1);
-  body.position.y = 0.58;
+  const m = new THREE.MeshStandardMaterial({ color, roughness: 0.15, metalness: 0, transparent: true, opacity: 0.92 });
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.72, 22, 18), m);
+  body.scale.set(1.05, 0.72, 1.05);
+  body.position.y = 0.52;
   body.castShadow = true;
-  const eyeG = new THREE.SphereGeometry(0.09, 8, 8);
-  const eyeM = new THREE.MeshBasicMaterial({ color: 0x101418 });
-  const e1 = new THREE.Mesh(eyeG, eyeM); e1.position.set(-0.24, 0.72, 0.6);
-  const e2 = new THREE.Mesh(eyeG, eyeM); e2.position.set(0.24, 0.72, 0.6);
-  g.add(body, e1, e2);
+  const core = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 10), new THREE.MeshBasicMaterial({ color: 0x2e7a3a, transparent: true, opacity: 0.45 }));
+  core.position.y = 0.4;
+  const mWhite = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const mBlack = new THREE.MeshBasicMaterial({ color: 0x1a1a24 });
+  [-1, 1].forEach((s) => {
+    const e = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), mWhite); e.position.set(0.2 * s, 0.62, 0.56);
+    const p = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), mBlack); p.position.set(0.21 * s, 0.615, 0.62);
+    const h = new THREE.Mesh(new THREE.SphereGeometry(0.016, 6, 6), mWhite); h.position.set(0.228 * s, 0.64, 0.645);
+    g.add(e, p, h);
+  });
+  const mouth = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 6), mBlack);
+  mouth.scale.set(1.6, 0.7, 0.5);
+  mouth.position.set(0, 0.49, 0.66);
+  g.add(body, core, mouth);
   g.userData.body = body;
   return g;
 }
 
 function makeBat(color = 0x6a4f9a) {
   const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.4, 14, 12), mat(color));
-  body.position.y = 1.1;
+  const mBody = toon(color);
+  const mBelly = toon(0x9a82c8);
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 12), mBody);
+  body.position.y = 1.05;
   body.castShadow = true;
-  const wingG = new THREE.BoxGeometry(0.9, 0.06, 0.5);
-  const wingM = mat(0x4a3570, { side: THREE.DoubleSide });
-  const wL = new THREE.Mesh(wingG, wingM);
-  wL.geometry.translate(-0.45, 0, 0);
-  wL.position.set(-0.35, 1.15, 0);
-  const wR = new THREE.Mesh(wingG, wingM);
-  wR.geometry.translate(0.45, 0, 0);
-  wR.position.set(0.35, 1.15, 0);
-  const eyeM = new THREE.MeshBasicMaterial({ color: 0xffdd44 });
-  const eyeG = new THREE.SphereGeometry(0.07, 8, 8);
-  const e1 = new THREE.Mesh(eyeG, eyeM); e1.position.set(-0.14, 1.2, 0.34);
-  const e2 = new THREE.Mesh(eyeG, eyeM); e2.position.set(0.14, 1.2, 0.34);
-  g.add(body, wL, wR, e1, e2);
-  g.userData.wings = [wL, wR];
+  const belly = new THREE.Mesh(new THREE.SphereGeometry(0.3, 12, 10), mBelly);
+  belly.scale.set(1, 0.85, 0.55);
+  belly.position.set(0, 0.98, 0.26);
+  const earG = new THREE.ConeGeometry(0.13, 0.32, 6);
+  const earL = new THREE.Mesh(earG, mBody); earL.position.set(-0.19, 1.5, 0); earL.rotation.z = 0.3;
+  const earR = new THREE.Mesh(earG, mBody); earR.position.set(0.19, 1.5, 0); earR.rotation.z = -0.3;
+  const eyeM = new THREE.MeshBasicMaterial({ color: 0xff5555 });
+  const eyeG = new THREE.SphereGeometry(0.06, 8, 8);
+  const ey1 = new THREE.Mesh(eyeG, eyeM); ey1.position.set(-0.14, 1.14, 0.33);
+  const ey2 = new THREE.Mesh(eyeG, eyeM); ey2.position.set(0.14, 1.14, 0.33);
+  const pupM = new THREE.MeshBasicMaterial({ color: 0x1a1a24 });
+  const pupG = new THREE.SphereGeometry(0.028, 6, 6);
+  const p1 = new THREE.Mesh(pupG, pupM); p1.position.set(-0.145, 1.135, 0.375);
+  const p2 = new THREE.Mesh(pupG, pupM); p2.position.set(0.135, 1.135, 0.375);
+  const fangG = new THREE.ConeGeometry(0.035, 0.09, 6);
+  const f1 = new THREE.Mesh(fangG, new THREE.MeshBasicMaterial({ color: 0xffffff })); f1.position.set(-0.08, 0.9, 0.36); f1.rotation.x = Math.PI;
+  const f2 = new THREE.Mesh(fangG, new THREE.MeshBasicMaterial({ color: 0xffffff })); f2.position.set(0.08, 0.9, 0.36); f2.rotation.x = Math.PI;
+
+  const shape = new THREE.Shape();
+  shape.moveTo(0, 0.18);
+  shape.quadraticCurveTo(0.45, 0.5, 0.95, 0.12);
+  shape.quadraticCurveTo(0.75, -0.1, 0.6, 0.02);
+  shape.quadraticCurveTo(0.45, -0.28, 0.28, -0.06);
+  shape.quadraticCurveTo(0.16, -0.18, 0, 0.18);
+  const wingGR = new THREE.ShapeGeometry(shape, 6);
+  wingGR.rotateX(Math.PI / 2);
+  const wingGL = wingGR.clone();
+  wingGL.scale(-1, 1, 1);
+  const wingM = toon(0x4a3570);
+  wingM.side = THREE.DoubleSide;
+  const wR = new THREE.Mesh(wingGR, wingM);
+  wR.position.set(0.3, 1.15, -0.05);
+  const wL = new THREE.Mesh(wingGL, wingM);
+  wL.position.set(-0.3, 1.15, -0.05);
+  g.add(body, belly, earL, earR, ey1, ey2, p1, p2, f1, f2, wR, wL);
+  g.userData.wings = [wR, wL];
   return g;
 }
 
-function makeWolf(color = 0x8d99a6) {
+function makeWolf(color = 0x7d8ba0) {
   const g = new THREE.Group();
-  const m = mat(color);
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.55, 1.3), m);
-  body.position.y = 0.75;
-  const head = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.42, 0.5), m);
-  head.position.set(0, 0.95, 0.82);
-  const snout = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.2, 0.3), mat(0x6a7480));
-  snout.position.set(0, 0.86, 1.14);
-  const earG = new THREE.BoxGeometry(0.1, 0.2, 0.06);
-  const e1 = new THREE.Mesh(earG, m); e1.position.set(-0.14, 1.24, 0.75);
-  const e2 = new THREE.Mesh(earG, m); e2.position.set(0.14, 1.24, 0.75);
-  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.55), m);
-  tail.geometry.translate(0, 0, -0.25);
-  tail.position.set(0, 0.9, -0.6);
-  const legG = new THREE.BoxGeometry(0.15, 0.5, 0.15);
-  legG.translate(0, -0.25, 0);
+  const mFur = toon(color);
+  const mCream = toon(0xded8c8);
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 0.7, 6, 12), mFur);
+  body.rotation.x = Math.PI / 2;
+  body.position.set(0, 0.78, -0.05);
+  const mane = new THREE.Mesh(new THREE.SphereGeometry(0.36, 12, 10), mFur);
+  mane.scale.set(1.1, 0.95, 0.85);
+  mane.position.set(0, 0.92, 0.42);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.27, 14, 12), mFur);
+  head.position.set(0, 1.0, 0.78);
+  const snout = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.18, 4, 8), mCream);
+  snout.rotation.x = Math.PI / 2;
+  snout.position.set(0, 0.93, 1.06);
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8), new THREE.MeshBasicMaterial({ color: 0x23232e }));
+  nose.position.set(0, 0.94, 1.2);
+  const earG = new THREE.ConeGeometry(0.09, 0.24, 6);
+  const e1 = new THREE.Mesh(earG, mFur); e1.position.set(-0.13, 1.28, 0.72);
+  const e2 = new THREE.Mesh(earG, mFur); e2.position.set(0.13, 1.28, 0.72);
+  const eyeM = new THREE.MeshBasicMaterial({ color: 0x1a1a24 });
+  const eyeG = new THREE.SphereGeometry(0.045, 8, 8);
+  const ey1 = new THREE.Mesh(eyeG, eyeM); ey1.position.set(-0.11, 1.05, 0.97);
+  const ey2 = new THREE.Mesh(eyeG, eyeM); ey2.position.set(0.11, 1.05, 0.97);
+  const tail = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.5, 4, 8), mFur);
+  tail.geometry.translate(0, -0.32, 0);
+  tail.position.set(0, 0.95, -0.75);
+  tail.rotation.x = 2.1;
+  const legG = new THREE.CapsuleGeometry(0.08, 0.28, 4, 8);
+  legG.translate(0, -0.2, 0);
   const legs = [];
-  [[-0.22, 0.5], [0.22, 0.5], [-0.22, -0.5], [0.22, -0.5]].forEach(([x, z]) => {
-    const l = new THREE.Mesh(legG, m);
-    l.position.set(x, 0.5, z);
+  [[-0.18, 0.42], [0.18, 0.42], [-0.18, -0.42], [0.18, -0.42]].forEach(([x, z]) => {
+    const l = new THREE.Mesh(legG, mFur);
+    l.position.set(x, 0.52, z);
+    const paw = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), mCream);
+    paw.scale.set(1, 0.7, 1.3);
+    paw.position.set(0, -0.3, 0.04);
+    l.add(paw);
     legs.push(l);
     g.add(l);
   });
-  const eyeM = new THREE.MeshBasicMaterial({ color: 0xffcc33 });
-  const eyeG = new THREE.SphereGeometry(0.05, 8, 8);
-  const ey1 = new THREE.Mesh(eyeG, eyeM); ey1.position.set(-0.13, 1.0, 1.05);
-  const ey2 = new THREE.Mesh(eyeG, eyeM); ey2.position.set(0.13, 1.0, 1.05);
-  g.add(body, head, snout, e1, e2, tail, ey1, ey2);
+  g.add(body, mane, head, snout, nose, e1, e2, ey1, ey2, tail);
   g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   g.userData.legs = legs;
   g.userData.tail = tail;
@@ -232,28 +371,40 @@ function makeWolf(color = 0x8d99a6) {
 
 function makeGolem() {
   const g = new THREE.Group();
-  const m = mat(0x8f8578);
-  const mDark = mat(0x6e6558);
-  const body = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.9, 1.2), m);
-  body.position.y = 1.85;
-  const head = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.8, 0.85), mDark);
-  head.position.y = 3.2;
-  const armG = new THREE.BoxGeometry(0.55, 1.6, 0.55);
-  armG.translate(0, -0.7, 0);
-  const armL = new THREE.Mesh(armG, m); armL.position.set(-1.25, 2.6, 0);
-  const armR = new THREE.Mesh(armG, m); armR.position.set(1.25, 2.6, 0);
-  const legL = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.95, 0.7), mDark);
-  legL.position.set(-0.45, 0.48, 0);
+  const mStone = new THREE.MeshLambertMaterial({ color: 0x8f8578, flatShading: true });
+  const mDark = new THREE.MeshLambertMaterial({ color: 0x6e6558, flatShading: true });
+  const mMoss = toon(0x5f9440);
+  const mGlow = new THREE.MeshBasicMaterial({ color: 0xff6622 });
+  const body = new THREE.Mesh(new THREE.DodecahedronGeometry(1.2, 0), mStone);
+  body.scale.set(1.0, 1.1, 0.8);
+  body.position.y = 1.95;
+  const head = new THREE.Mesh(new THREE.DodecahedronGeometry(0.55, 0), mDark);
+  head.position.y = 3.3;
+  const armG = new THREE.BoxGeometry(0.5, 1.5, 0.5);
+  armG.translate(0, -0.65, 0);
+  const armL = new THREE.Mesh(armG, mDark); armL.position.set(-1.3, 2.65, 0); armL.rotation.z = 0.12;
+  const armR = new THREE.Mesh(armG, mDark); armR.position.set(1.3, 2.65, 0); armR.rotation.z = -0.12;
+  const fistG = new THREE.DodecahedronGeometry(0.45, 0);
+  const fistL = new THREE.Mesh(fistG, mStone); fistL.position.set(0, -1.45, 0); armL.add(fistL);
+  const fistR = new THREE.Mesh(fistG, mStone); fistR.position.set(0, -1.45, 0); armR.add(fistR);
+  const legL = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.0, 0.7), mDark);
+  legL.position.set(-0.45, 0.5, 0);
   const legR = legL.clone(); legR.position.x = 0.45;
-  const eyeM = new THREE.MeshBasicMaterial({ color: 0xff5522 });
-  const eyeG = new THREE.SphereGeometry(0.09, 8, 8);
-  const e1 = new THREE.Mesh(eyeG, eyeM); e1.position.set(-0.2, 3.25, 0.44);
-  const e2 = new THREE.Mesh(eyeG, eyeM); e2.position.set(0.2, 3.25, 0.44);
-  const shoulderL = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.4, 0.7), mDark);
-  shoulderL.position.set(-1.25, 2.85, 0);
-  const shoulderR = shoulderL.clone(); shoulderR.position.x = 1.25;
-  g.add(body, head, armL, armR, legL, legR, e1, e2, shoulderL, shoulderR);
-  g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  const eyeG = new THREE.SphereGeometry(0.1, 8, 8);
+  const e1 = new THREE.Mesh(eyeG, mGlow); e1.position.set(-0.2, 3.35, 0.42);
+  const e2 = new THREE.Mesh(eyeG, mGlow); e2.position.set(0.2, 3.35, 0.42);
+  const crackG = new THREE.BoxGeometry(0.09, 0.8, 0.06);
+  const c1 = new THREE.Mesh(crackG, mGlow); c1.position.set(0.38, 2.15, 0.82); c1.rotation.z = 0.45;
+  const c2 = new THREE.Mesh(crackG, mGlow); c2.position.set(-0.38, 1.8, 0.82); c2.rotation.z = -0.5;
+  const mossG = new THREE.SphereGeometry(0.3, 10, 8);
+  [[-0.75, 3.0, 0.25, 0.7], [0.8, 2.95, 0.2, 0.6], [0.1, 3.75, -0.2, 0.5]].forEach(([x, y, z, s]) => {
+    const msh = new THREE.Mesh(mossG, mMoss);
+    msh.scale.set(s, s * 0.45, s);
+    msh.position.set(x, y, z);
+    g.add(msh);
+  });
+  g.add(body, head, armL, armR, legL, legR, e1, e2, c1, c2);
+  g.traverse((o) => { if (o.isMesh && o.material !== mMoss && o.material !== mGlow) o.castShadow = true; });
   g.userData.limbs = { armL, armR, legL, legR };
   return g;
 }
@@ -329,32 +480,45 @@ function buildTrees() {
     if (inForest || Math.random() < 0.45) pines.push([x, z, rand(0.85, 1.4)]);
     else leafy.push([x, z, rand(0.85, 1.3)]);
   }
-  const trunkG = new THREE.CylinderGeometry(0.22, 0.32, 1.6, 6);
-  const trunkM = mat(0x6e4a2c);
-  const pineG = new THREE.ConeGeometry(1.15, 2.9, 7);
-  const pineM = mat(0x2f6b34);
-  const leafG = new THREE.IcosahedronGeometry(1.15, 0);
-  const leafM = mat(0x4e9440);
+  const trunkG = new THREE.CylinderGeometry(0.18, 0.3, 1.6, 7);
+  trunkG.translate(0, 0.8, 0);
+  const trunkM = mat(0x7a5230);
+  const layerG = new THREE.ConeGeometry(1, 1.5, 8);
+  const pineMats = [mat(0x2f6b34), mat(0x3a7d3e), mat(0x2a5f30)];
+  const clumpG = new THREE.IcosahedronGeometry(1, 1);
+  const leafMats = [mat(0x4e9440), mat(0x5aa348), mat(0x3f8238)];
   const trunks = new THREE.InstancedMesh(trunkG, trunkM, pines.length + leafy.length);
-  const pinesM = new THREE.InstancedMesh(pineG, pineM, Math.max(1, pines.length));
-  const leafsM = new THREE.InstancedMesh(leafG, leafM, Math.max(1, leafy.length));
+  const pineLayers = pineMats.map((m) => new THREE.InstancedMesh(layerG, m, Math.max(1, pines.length)));
+  const leafClumps = leafMats.map((m) => new THREE.InstancedMesh(clumpG, m, Math.max(1, leafy.length)));
   const dummy = new THREE.Object3D();
   let ti = 0;
   pines.forEach(([x, z, s], i) => {
-    dummy.position.set(x, 0.8, z); dummy.scale.setScalar(s); dummy.rotation.y = hash(x, z) * 6.28;
+    dummy.rotation.set(0, hash(x, z) * 6.28, 0);
+    dummy.position.set(x, 0, z); dummy.scale.setScalar(s);
     dummy.updateMatrix(); trunks.setMatrixAt(ti++, dummy.matrix);
-    dummy.position.set(x, 3.0 * s, z); dummy.updateMatrix(); pinesM.setMatrixAt(i, dummy.matrix);
+    [[1.35, 2.0, 1.0], [1.05, 2.9, 0.8], [0.75, 3.7, 0.6]].forEach(([r, y, sc], li) => {
+      dummy.position.set(x, y * s, z);
+      dummy.scale.set(r * s, sc * 1.5 * s, r * s);
+      dummy.updateMatrix();
+      pineLayers[li].setMatrixAt(i, dummy.matrix);
+    });
     colliders.push({ x, z, r: 0.55 * s });
   });
   leafy.forEach(([x, z, s], i) => {
-    dummy.position.set(x, 0.8, z); dummy.scale.setScalar(s); dummy.rotation.y = hash(z, x) * 6.28;
+    dummy.rotation.set(0, hash(z, x) * 6.28, 0);
+    dummy.position.set(x, 0, z); dummy.scale.setScalar(s);
     dummy.updateMatrix(); trunks.setMatrixAt(ti++, dummy.matrix);
-    dummy.position.set(x, 2.4 * s, z); dummy.updateMatrix(); leafsM.setMatrixAt(i, dummy.matrix);
+    [[0, 2.7, 0, 1.15], [0.55, 2.25, 0.3, 0.7], [-0.5, 2.35, -0.25, 0.65]].forEach(([ox, oy, oz, sc], ci) => {
+      dummy.position.set(x + ox * s, oy * s, z + oz * s);
+      dummy.scale.setScalar(sc * s);
+      dummy.updateMatrix();
+      leafClumps[ci].setMatrixAt(i, dummy.matrix);
+    });
     colliders.push({ x, z, r: 0.55 * s });
   });
-  pinesM.count = pines.length;
-  leafsM.count = leafy.length;
-  [trunks, pinesM, leafsM].forEach((m) => { m.castShadow = true; m.receiveShadow = true; scene.add(m); });
+  pineLayers.forEach((m) => (m.count = pines.length));
+  leafClumps.forEach((m) => (m.count = leafy.length));
+  [trunks, ...pineLayers, ...leafClumps].forEach((m) => { m.castShadow = true; m.receiveShadow = true; scene.add(m); });
 }
 
 function buildGrassAndRocks() {
@@ -395,6 +559,27 @@ function buildGrassAndRocks() {
   tufts.receiveShadow = true;
   rocks.castShadow = true; rocks.receiveShadow = true;
   scene.add(tufts, rocks);
+
+  const flowerG = new THREE.SphereGeometry(0.09, 6, 5);
+  const flowers = new THREE.InstancedMesh(flowerG, new THREE.MeshLambertMaterial({ color: 0xffffff }), 160);
+  const palette = [0xffffff, 0xffd76a, 0xff8ab0, 0xff5a5a, 0xb08aff].map((c) => new THREE.Color(c));
+  let fi = 0, fg = 0;
+  while (fi < 160 && fg < 2500) {
+    fg++;
+    const x = rand(-64, 64), z = rand(-64, 64);
+    if (pathFactor(x, z) > 0.15) continue;
+    if (Math.hypot(x - POND.x, z - POND.z) < POND.r + 1.5) continue;
+    dummy.position.set(x, 0.26, z);
+    dummy.scale.setScalar(rand(0.7, 1.3));
+    dummy.rotation.set(0, 0, 0);
+    dummy.updateMatrix();
+    flowers.setMatrixAt(fi, dummy.matrix);
+    flowers.setColorAt(fi, palette[Math.floor(hash(x, z) * palette.length) % palette.length]);
+    fi++;
+  }
+  flowers.count = fi;
+  if (flowers.instanceColor) flowers.instanceColor.needsUpdate = true;
+  scene.add(flowers);
 }
 
 function makeHouse(x, z, rotY) {
@@ -414,7 +599,12 @@ function makeHouse(x, z, rotY) {
   const w1 = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.8, 0.1), winM);
   w1.position.set(-1.8, 1.7, 2.53);
   const w2 = w1.clone(); w2.position.x = 1.8;
-  g.add(walls, roofL, roofR, door, w1, w2);
+  const frameM = mat(0x6e4a2c);
+  const f1 = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.0, 0.06), frameM); f1.position.set(-1.8, 1.7, 2.56);
+  const f2 = f1.clone(); f2.position.x = 1.8;
+  const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.7, 0.7), mat(0x9a8f7f));
+  chimney.position.set(1.7, 4.4, -1.2);
+  g.add(walls, roofL, roofR, door, w1, w2, f1, f2, chimney);
   g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   g.position.set(x, 0, z);
   g.rotation.y = rotY;
@@ -526,7 +716,7 @@ function addNpc(name, x, z, colors, dialogFn) {
 }
 
 function buildNpcs() {
-  addNpc('Ancião Rowan', 2.5, 22, { shirt: 0x7a5c9e, pants: 0x4a4055, hair: 0xd8d8d8 }, (npc) => {
+  addNpc('Ancião Rowan', 2.5, 22, { shirt: 0x7a5c9e, pants: 0x4a4055, hair: 0xd8d8d8, beard: true, longHair: true }, (npc) => {
     if (!flags.elderGift) {
       flags.elderGift = true;
       inv.potion += 2;
@@ -546,7 +736,7 @@ function buildNpcs() {
     }
   });
 
-  addNpc('Curandeira Lyra', -12, 12, { shirt: 0xe8e4ee, pants: 0xc9b8d8, hair: 0xe0b050 }, () => {
+  addNpc('Curandeira Lyra', -12, 12, { shirt: 0xe8e4ee, pants: 0xc9b8d8, hair: 0xe0b050, hat: 'hood', longHair: true }, () => {
     if (player.hp >= player.maxHp && player.mp >= player.maxMp) {
       openDialog('Lyra', ['Você está em plena forma! Vá com cuidado.', 'A floresta a oeste é cheia de morcegos... e do lago, dizem, emana um canto.']);
     } else {
@@ -558,7 +748,7 @@ function buildNpcs() {
     }
   });
 
-  addNpc('Mercador Finn', 12, 6, { shirt: 0xd8a012, pants: 0x5c4a2c, hair: 0x2c1e10 }, (npc) => {
+  addNpc('Mercador Finn', 12, 6, { shirt: 0xd8a012, pants: 0x5c4a2c, hair: 0x2c1e10, hat: 'cap' }, (npc) => {
     if (npc._cool && performance.now() - npc._cool < 800) return;
     npc._cool = performance.now();
     if (player.gold >= 20) {
@@ -572,7 +762,7 @@ function buildNpcs() {
     }
   });
 
-  addNpc('Luna', -4, 16, { shirt: 0xd85c8a, pants: 0x8a4a6a, hair: 0x3a2c50 }, () => {
+  addNpc('Luna', -4, 16, { shirt: 0xd85c8a, pants: 0x8a4a6a, hair: 0x3a2c50, longHair: true }, () => {
     openDialog('Luna', [
       'Dizem que o Guardião de Pedra guarda um tesouro antigo...',
       'Mas ninguém que entrou nas ruínas voltou igual.',
@@ -650,7 +840,7 @@ const player = {
 };
 const inv = { potion: 1, ether: 0 };
 
-const playerModel = makeHuman({ shirt: 0x2f9e5f, pants: 0x35507a, hair: 0x3a2c1a });
+const playerModel = makeHuman({ shirt: 0x2f9e5f, pants: 0x35507a, hair: 0x3a2c1a, hat: 'bandana' });
 playerModel.position.set(SPAWN.x, 0, SPAWN.z);
 scene.add(playerModel);
 
@@ -682,6 +872,7 @@ let state = 'title';
 addEventListener('keydown', (e) => {
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) e.preventDefault();
   keys[e.key.toLowerCase()] = true;
+  unlockAudio();
   onKeyPress(e.key.toLowerCase());
 });
 addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
@@ -937,6 +1128,7 @@ function setActionsEnabled(on) {
 function startBattle(monsterRef) {
   const type = MONSTER_TYPES[monsterRef.type];
   state = 'battle';
+  document.body.classList.add('battle');
   battle.monsterRef = monsterRef;
   battle.submenu = null;
   submenuEl.classList.add('hidden');
@@ -1245,6 +1437,7 @@ function endBattle(won = true) {
   battleUi.classList.add('hidden');
   closeSubmenu();
   state = 'world';
+  document.body.classList.remove('battle');
   encounterCool = 1.2;
   updateHud();
 }
@@ -1265,12 +1458,15 @@ function updateInteractHint() {
     const d = Math.hypot(playerModel.position.x - ix, playerModel.position.z - iz);
     if (d < it.r && d < best) { best = d; nearestInteract = it; }
   }
-  if (nearestInteract && state === 'world') {
+  const ready = !!(nearestInteract && state === 'world');
+  if (ready) {
     hintEl.innerHTML = `<b>[E]</b> ${nearestInteract.label}`;
     hintEl.classList.remove('hidden');
   } else {
     hintEl.classList.add('hidden');
   }
+  const mbE = document.getElementById('mb-e');
+  if (mbE) mbE.classList.toggle('ready', ready);
 }
 
 function tryInteract() {
@@ -1352,16 +1548,19 @@ function collide(pos, radius) {
   pos.z = clamp(pos.z, -72, 72);
 }
 
+let touchVec = null;
 function updatePlayer(dt) {
   const mv = new THREE.Vector3();
   if (keys['w'] || keys['arrowup']) mv.z -= 1;
   if (keys['s'] || keys['arrowdown']) mv.z += 1;
   if (keys['a'] || keys['arrowleft']) mv.x -= 1;
   if (keys['d'] || keys['arrowright']) mv.x += 1;
-  const moving = mv.lengthSq() > 0;
+  if (touchVec) { mv.x += touchVec.x; mv.z += touchVec.y; }
+  const mag = Math.min(1, mv.length());
+  const moving = mag > 0.05;
   if (moving) {
     mv.normalize();
-    const speed = keys['shift'] ? 9 : 5.6;
+    const speed = (keys['shift'] ? 9 : 5.6) * mag;
     playerModel.position.addScaledVector(mv, speed * dt);
     collide(playerModel.position, 0.5);
     const target = Math.atan2(mv.x, mv.z);
@@ -1372,7 +1571,7 @@ function updatePlayer(dt) {
     playerModel.rotation.y = cur + diff * Math.min(1, dt * 12);
   }
   const limbs = playerModel.userData.limbs;
-  walkTime += moving ? dt * (keys['shift'] ? 13 : 9) : 0;
+  walkTime += moving ? dt * (keys['shift'] ? 13 : 9) * (0.5 + 0.5 * mag) : 0;
   const swing = moving ? Math.sin(walkTime) * 0.55 : 0;
   limbs.armL.rotation.x = swing;
   limbs.armR.rotation.x = -swing;
@@ -1442,7 +1641,7 @@ function updateEntities(dt) {
     if (m.type === 'slime') {
       const body = m.model.userData.body;
       const sq = 1 + Math.sin(performance.now() * 0.006 + m.id) * 0.12;
-      body.scale.set(sq, 1.5 - sq * 0.5, sq);
+      body.scale.set(1.05 * sq, 0.72 * (2 - sq), 1.05 * sq);
     } else if (m.type === 'bat') {
       const f = Math.sin(performance.now() * 0.02) * 0.6;
       m.model.userData.wings[0].rotation.z = f;
@@ -1511,6 +1710,55 @@ function animate() {
   updateCamera(dt);
   renderer.render(scene, camera);
 }
+
+// ---------- Touch controls ----------
+function unlockAudio() {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+  } catch (e) { /* audio unavailable */ }
+}
+
+if (IS_TOUCH) document.body.classList.add('touch');
+
+const joyZone = document.getElementById('joystick');
+const joyStick = document.getElementById('stick');
+if (joyZone) {
+  let joyId = null;
+  const setJoy = (e) => {
+    const r = joyZone.getBoundingClientRect();
+    let dx = e.clientX - (r.left + r.width / 2);
+    let dy = e.clientY - (r.top + r.height / 2);
+    const max = r.width / 2 - 16;
+    const len = Math.hypot(dx, dy);
+    if (len > max) { dx = (dx / len) * max; dy = (dy / len) * max; }
+    joyStick.style.transform = `translate(${dx}px, ${dy}px)`;
+    touchVec = Math.hypot(dx, dy) < 7 ? null : { x: dx / max, y: dy / max };
+  };
+  joyZone.addEventListener('pointerdown', (e) => {
+    joyId = e.pointerId;
+    joyZone.setPointerCapture(e.pointerId);
+    unlockAudio();
+    setJoy(e);
+    e.preventDefault();
+  });
+  joyZone.addEventListener('pointermove', (e) => { if (e.pointerId === joyId) setJoy(e); });
+  const endJoy = (e) => {
+    if (e.pointerId !== joyId) return;
+    joyId = null;
+    touchVec = null;
+    joyStick.style.transform = 'translate(0px, 0px)';
+  };
+  joyZone.addEventListener('pointerup', endJoy);
+  joyZone.addEventListener('pointercancel', endJoy);
+}
+
+const mbE = document.getElementById('mb-e');
+const mbMenu = document.getElementById('mb-menu');
+if (mbE) mbE.addEventListener('pointerdown', (e) => { e.preventDefault(); unlockAudio(); onKeyPress('e'); });
+if (mbMenu) mbMenu.addEventListener('pointerdown', (e) => { e.preventDefault(); unlockAudio(); onKeyPress('escape'); });
+
+dialogEl.addEventListener('click', () => { if (state === 'dialog') advanceDialog(); });
 
 // ---------- Boot ----------
 buildGround();

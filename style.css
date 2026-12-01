@@ -5,6 +5,11 @@ html, body {
   overflow: hidden;
   background: #0b0e14;
   font-family: 'Segoe UI', 'Trebuchet MS', sans-serif;
+  touch-action: none;
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 
 #game { display: block; width: 100vw; height: 100vh; }
@@ -278,6 +283,70 @@ button:disabled { opacity: 0.45; cursor: default; }
 #title-card button:hover:not(:disabled) { border-color: #ffd76a; transform: translateY(-2px); }
 #title-card button:disabled { opacity: 0.35; cursor: default; }
 #title-card .controls { margin-top: 30px; color: #7d8db0; font-size: 13px; line-height: 1.7; }
+
+/* ---------- Touch controls ---------- */
+#joystick {
+  position: fixed; left: 22px; bottom: 26px;
+  width: 124px; height: 124px;
+  border-radius: 50%;
+  background: rgba(12, 16, 28, 0.35);
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  z-index: 25;
+  touch-action: none;
+  display: none;
+}
+#stick {
+  position: absolute; left: 50%; top: 50%;
+  width: 54px; height: 54px;
+  margin: -27px 0 0 -27px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.55);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
+  pointer-events: none;
+}
+#mobile-buttons {
+  position: fixed; right: 22px; bottom: 34px;
+  display: none;
+  flex-direction: column;
+  gap: 14px;
+  z-index: 25;
+}
+#mobile-buttons button {
+  width: 68px; height: 68px;
+  border-radius: 50%;
+  font-size: 22px;
+  font-weight: 800;
+  color: #fff;
+  background: rgba(26, 34, 54, 0.72);
+  border: 2px solid rgba(255, 255, 255, 0.4);
+  touch-action: manipulation;
+}
+#mobile-buttons button.ready {
+  border-color: #ffd76a;
+  box-shadow: 0 0 16px rgba(255, 215, 106, 0.65);
+  animation: pulseReady 1s infinite;
+}
+@keyframes pulseReady { 50% { transform: scale(1.08); } }
+body.touch #joystick { display: block; }
+body.touch #mobile-buttons { display: flex; }
+body.touch.battle #joystick, body.touch.battle #mobile-buttons { display: none; }
+
+/* ---------- Mobile layout ---------- */
+@media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
+  #status { transform: scale(0.78); transform-origin: top left; }
+  #minimap { width: 96px; height: 96px; }
+  #gold { font-size: 13px; padding: 4px 9px; }
+  #actions { grid-template-columns: repeat(2, minmax(150px, 190px)); bottom: 14px; gap: 8px; }
+  #actions button { padding: 9px 8px; font-size: 14px; }
+  #battle-msg { bottom: 128px; font-size: 14px; min-height: 42px; }
+  #enemy-plate { width: 220px; top: 14px; }
+  #submenu { grid-template-columns: 1fr; bottom: 120px; width: min(340px, 92vw); }
+  #dialog { bottom: 12px; padding: 12px 14px 16px; }
+  #dialog-text { font-size: 14px; }
+  #objective { display: none; }
+  #hint { bottom: 210px; font-size: 13px; }
+  #title-card h1 { letter-spacing: 6px; }
+}
 
 /* ---------- FX ---------- */
 #flash {

@@ -36,6 +36,17 @@ E acesse a URL indicada.
 | 1-4 | Ações de batalha |
 | Esc / M | Menu |
 
+**No celular:** joystick virtual no canto esquerdo, botões **E** e **☰** no canto direito.
+Toque na caixa de diálogo para avançar.
+
+## Visual
+
+Personagens chibi estilo Pokémon com sombreamento toon (cel-shading),
+olhos com brilho, bochechas, chapéus e cabelos únicos por NPC;
+monstros redesenhados (slime translúcido, morcego com asas articuladas,
+lobo com juba e patas, golema de pedra com musgo e rachaduras brilhantes);
+ávores em camadas e flores coloridas pelo mapa.
+
 ## Performance
 
 Geometria low-poly com `InstancedMesh` para vegetação, sombras suaves e névoa.
