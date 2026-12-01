@@ -70,6 +70,63 @@ Diagnóstico feito abrindo os GLBs (modelos Sketchfab convertidos de FBX):
   e pintados de preto (olhos amarelos mantidos). Covil marcado com espinhos
   de pedra, ossos e placa de aviso em (445, -140), encosta da montanha.
 
+# BUGS REPORTADOS (01/12, 2ª rodada GLB) — ANOTADOS, NÃO CORRIGIR AINDA
+
+Dono testou e reportou 6 problemas + 1 pedido. Diagnóstico feito lendo o código.
+**CAUSA RAIZ ENCONTRADA (explica 3 dos bugs):** em `makeGolem` e `makeTroll`
+o retorno de `bindGltfModel(...)` é salvo numa variável LOCAL (`const holder =`)
+e NUNCA em `g.userData.gltfHolder`. Como `setGltfClip`, `gltfActive` e
+`golemUseGltf` leem `userData.gltfHolder`, tudo vira no-op para esses dois:
+
+1. **Cíclope sem animação de andar/correr** (fora da arena): `setGltfClip`
+   faz `if (!uc.gltfClips || !uc.gltfHolder ...) return;` → nunca troca de
+   clipe. Só toca o clipe inicial (Idle) que o bindGltfModel dá play.
+2. **Cíclope sem animação na arena (parado/bater):** `updateBattleIdle` testa
+   `gltfActive(model)` → false (sem gltfHolder) → chama `trollIdleAnim`, que
+   mexe nas peças PROCEDURAIS — que estão invisíveis. Nada se move. E
+   `trollSmash` chama `setGltfClip(m, /attack|roar/i)` → no-op → sem animação
+   de bater.
+3. **Guardião de Pedra não troca pro golem GLB:** `golemUseGltf` começa com
+   `if (!uc.gltfHolder) return;` → swap procedural→GLB NUNCA acontece (o
+   proceduraal permanece e o holder fica invisível pra sempre).
+   **FIX (1 linha em cada):** `g.userData.gltfHolder = holder;` após o bind
+   (igual o makeLich faz em game.js:1562). Mais: no makeGolem, se o GLB ainda
+   não carregou quando o dono aperta E, o swap falha silencioso — tratar
+   (aplicar swap pendente no callback do loader).
+
+4. **Cíclope FLUTUANDO:** o offset `m.position.y = -box.min.y * sc` no
+   bindGltfModel usa `Box3.setFromObject`, que NÃO aplica skinning — para
+   SkinnedMesh o bbox é da bind pose, mas o pose renderizado (Idle já
+   tocando) pode ter os pés em outro Y. Erro aparece flutuando (ou
+   afundando), amplificado pelo modelScale 1.25 do tipo troll.
+   **Plano:** medir o bbox DEPOIS do primeiro `mixer.update()` com
+   `scene.updateMatrixWorld` (pose real animada) ou computar min-Y pelos
+   ossos do esqueleto; aplicar correção de offset por modelo (opção
+   `yOffset` no bindGltfModel). Adicionar debug temporário (toast/log com
+   bbox e offset) pra conferir no jogo.
+5. **Dragão não está no jogo:** os 2 dragões (em cubos) spawnam na encosta
+   (445,-140) e o código do spawn está OK — não achei motivo pra ausência
+   total. Hipóteses: (a) cor muito escura (0x2c2620) + fog 60–175 → difícil
+   de ver; (b) NÃO tem branch do dragão no chain de animação do mapa (só em
+   batalha, game.js:4036/4105) → ficam parados como estátua, parecendo
+   pedra do cenário; (c) dono procurou no covil antigo. **Plano:** adicionar
+   branch do dragão no updateEntities (bater de asas + cauda no mapa),
+   clarear a cor/reativar aggro visível, e conferir se spawn realmente
+   acontece (debug toast). Se confirmado ausência real, investigar mais.
+6. **PEDIDO do dono: tirar o "aperta E" do Guardião.** Golem vira monstro
+   comum agressivo igual o cíclope: GLB SEMPRE visível andando nas ruínas,
+   persegue ao avistar (aggro 9.5), batalha ao encostar. Remover o
+   interactable kind 'golem' e a lógica dormindo/acordando (golemAwaken
+   vira só a intro da batalha, sem swap). Mudar rotina do golem: procedural
+   dormindo deixa de existir.
+7. **Lembrar pendente:** animação da pedra do golem (formar na frente e
+   arremessar, não "da bunda").
+
+**ORDEM DO FIX (quando autorizado):** (a) 2 linhas do gltfHolder (bugs 1-3);
+(b) teste de flutuação + correção de offset (bug 4); (c) branch do dragão no
+mapa + verificar presença (bug 5); (d) remover E e ativar golem agressivo
+(pedido 6); (e) animação da pedra (item 7).
+
 # Em andamento
 
 ## Modelos GLB do dono instalados (01/12, 2ª rodada)
