@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Aetheria — RPG de Turnos</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="popups"></div>
+
+<div id="hud" class="hidden">
+  <div id="status">
+    <div class="pname">Herói <span id="lvl">Nv 1</span></div>
+    <div class="bar hp"><div id="hp-fill"></div><span id="hp-text"></span></div>
+    <div class="bar mp"><div id="mp-fill"></div><span id="mp-text"></span></div>
+    <div class="bar xp"><div id="xp-fill"></div></div>
+  </div>
+  <div id="topright">
+    <div id="gold">Gold 0</div>
+    <canvas id="minimap" width="150" height="150"></canvas>
+  </div>
+  <div id="hint" class="hidden"></div>
+  <div id="toast" class="hidden"></div>
+  <div id="objective">Derrote o Guardião de Pedra nas ruínas ao norte</div>
+</div>
+
+<div id="dialog" class="hidden">
+  <div id="dialog-name"></div>
+  <div id="dialog-text"></div>
+  <div id="dialog-next">▼</div>
+</div>
+
+<div id="battle-ui" class="hidden">
+  <div id="enemy-plate">
+    <span id="enemy-name">Monstro</span>
+    <div class="bar ehp"><div id="ehp-fill"></div><span id="ehp-text"></span></div>
+  </div>
+  <div id="battle-msg">...</div>
+  <div id="actions">
+    <button data-act="attack">⚔ Atacar</button>
+    <button data-act="skill">✦ Habilidades</button>
+    <button data-act="item">🎒 Itens</button>
+    <button data-act="flee">💨 Fugir</button>
+  </div>
+  <div id="submenu" class="hidden"></div>
+</div>
+
+<div id="menu" class="hidden">
+  <div id="menu-panel">
+    <h2>.Menu</h2>
+    <div id="menu-stats"></div>
+    <h3>Itens</h3>
+    <div id="menu-items"></div>
+    <h3>Sistema</h3>
+    <div id="menu-system">
+      <button id="btn-save">Salvar</button>
+      <button id="btn-mute">Som: ON</button>
+      <button id="btn-close">Fechar (Esc)</button>
+    </div>
+    <div id="menu-controls">
+      WASD / Setas — mover · Shift — correr · E — interagir · Esc / M — menu
+    </div>
+  </div>
+</div>
+
+<div id="title-screen">
+  <div id="title-card">
+    <h1>AETHERIA</h1>
+    <p class="sub">— Um pequeno RPG de turnos —</p>
+    <button id="btn-new">Novo Jogo</button>
+    <button id="btn-continue">Continuar</button>
+    <div class="controls">
+      WASD ou Setas para mover · Shift para correr<br>
+      E para interagir · Esc ou M abre o menu
+    </div>
+  </div>
+</div>
+
+<div id="flash"></div>
+
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+</script>
+<script type="module" src="game.js"></script>
+</body>
+</html>

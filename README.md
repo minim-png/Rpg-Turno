@@ -1,0 +1,50 @@
+# Aetheria — RPG de Turnos 3D
+
+RPG completo em 3D (visão de cima, estilo Pokémon), feito com **Three.js** puro — sem build, sem dependências locais. Abra e jogue.
+
+## Como jogar
+
+Opção 1 — local: abra o arquivo `index.html` em um navegador (Chrome/Edge/Firefox).
+É necessário internet apenas para carregar a biblioteca Three.js via CDN.
+
+Opção 2 — servidor local:
+```bash
+npx serve .          # ou: python3 -m http.server 8080
+```
+E acesse a URL indicada.
+
+## Recursos
+
+- Mundo 3D low-poly: campos, floresta, lago, vilarejo, ruínas antigas
+- Batalhas por turnos: Atacar, Habilidades, Itens, Fugir (com críticos e animações)
+- 4 monstros: Slime, Morcego Sombrio, Lobo da Névoa e o chefe Guardião de Pedra
+- 4 NPCs vivos que vagam pelo mapa: Ancião Rowan, Curandeira Lyra (cura grátis), Mercador Finn (vende poções) e Luna (dicas)
+- Level up, XP, gold, 3 habilidades (Bola de Fogo, Cura, Relâmpago)
+- HUD completo: HP/MP/XP, nível, gold, minimapa em tempo real, objetivo
+- Menu (Esc/M): status, usar itens, salvar, som
+- Save/Load via localStorage (botão Continuar na tela título)
+- Baús espalhados pelo mapa
+- Efeitos sonoros gerados por síntese (sem arquivos de áudio), tecla M no menu alterna
+
+## Controles
+
+| Tecla | Ação |
+|---|---|
+| WASD / Setas | Mover |
+| Shift | Correr |
+| E | Interagir / avançar diálogo |
+| 1-4 | Ações de batalha |
+| Esc / M | Menu |
+
+## Performance
+
+Geometria low-poly com `InstancedMesh` para vegetação, sombras suaves e névoa.
+Roda a 60fps em qualquer computador moderno.
+
+## Estrutura
+
+```
+index.html   — página e camadas de UI (HUD, diálogo, batalha, menu, título)
+style.css    — estilização da UI
+game.js      — toda a lógica do jogo (mundo, entidades, batalha, save)
+```

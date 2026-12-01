@@ -1,0 +1,307 @@
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html, body {
+  width: 100%; height: 100%;
+  overflow: hidden;
+  background: #0b0e14;
+  font-family: 'Segoe UI', 'Trebuchet MS', sans-serif;
+}
+
+#game { display: block; width: 100vw; height: 100vh; }
+
+.hidden { display: none !important; }
+
+/* ---------- HUD ---------- */
+#hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
+
+#status {
+  position: absolute; top: 14px; left: 14px;
+  width: 240px;
+  background: rgba(12, 16, 28, 0.78);
+  border: 2px solid rgba(255, 255, 255, 0.22);
+  border-radius: 12px;
+  padding: 10px 12px;
+  color: #fff;
+  box-shadow: 0 4px 18px rgba(0,0,0,0.4);
+}
+.pname { font-weight: 700; letter-spacing: 0.5px; margin-bottom: 6px; }
+.pname span { color: #ffd76a; font-size: 0.85em; float: right; }
+
+.bar {
+  position: relative;
+  height: 14px;
+  background: rgba(255,255,255,0.12);
+  border-radius: 7px;
+  overflow: hidden;
+  margin-bottom: 5px;
+}
+.bar div {
+  height: 100%;
+  border-radius: 7px;
+  transition: width 0.25s ease;
+}
+.bar span {
+  position: absolute; inset: 0;
+  font-size: 10px; line-height: 14px;
+  text-align: center;
+  color: #fff; text-shadow: 0 1px 2px #000;
+}
+.hp div { background: linear-gradient(90deg, #e04545, #ff7a6b); }
+.mp div { background: linear-gradient(90deg, #3f6fe0, #63a4ff); }
+.xp { height: 8px; }
+.xp div { background: linear-gradient(90deg, #d8a012, #ffd76a); }
+
+#topright {
+  position: absolute; top: 14px; right: 14px;
+  text-align: right;
+}
+#gold {
+  display: inline-block;
+  background: rgba(12,16,28,0.78);
+  border: 2px solid rgba(255, 216, 106, 0.5);
+  color: #ffd76a;
+  font-weight: 700;
+  border-radius: 10px;
+  padding: 5px 12px;
+  margin-bottom: 8px;
+}
+#minimap {
+  border: 2px solid rgba(255,255,255,0.25);
+  border-radius: 10px;
+  background: rgba(10,14,22,0.7);
+}
+
+#hint {
+  position: absolute; bottom: 130px; left: 50%;
+  transform: translateX(-50%);
+  background: rgba(12,16,28,0.85);
+  border: 2px solid rgba(255,255,255,0.3);
+  color: #fff;
+  padding: 7px 16px;
+  border-radius: 10px;
+  font-size: 15px;
+}
+#hint b { color: #ffd76a; }
+
+#objective {
+  position: absolute; bottom: 12px; left: 14px;
+  color: rgba(255,255,255,0.75);
+  font-size: 12px;
+  background: rgba(12,16,28,0.6);
+  padding: 5px 10px;
+  border-radius: 8px;
+}
+
+#toast {
+  position: absolute; top: 110px; left: 50%;
+  transform: translateX(-50%);
+  background: rgba(20, 26, 44, 0.92);
+  border: 2px solid #ffd76a;
+  color: #ffd76a;
+  font-weight: 700;
+  padding: 10px 22px;
+  border-radius: 12px;
+  animation: toastIn 0.3s ease;
+  text-align: center;
+}
+@keyframes toastIn { from { opacity: 0; transform: translate(-50%, -12px); } }
+
+/* ---------- Dialog ---------- */
+#dialog {
+  position: fixed;
+  bottom: 24px; left: 50%;
+  transform: translateX(-50%);
+  width: min(720px, 92vw);
+  background: rgba(12, 16, 28, 0.92);
+  border: 3px solid rgba(255,255,255,0.35);
+  border-radius: 14px;
+  padding: 14px 20px 18px;
+  z-index: 30;
+  box-shadow: 0 8px 30px rgba(0,0,0,0.55);
+}
+#dialog-name {
+  color: #ffd76a;
+  font-weight: 800;
+  margin-bottom: 6px;
+  letter-spacing: 0.5px;
+}
+#dialog-text { color: #fff; font-size: 16px; line-height: 1.45; min-height: 44px; }
+#dialog-next {
+  position: absolute; right: 16px; bottom: 8px;
+  color: #ffd76a;
+  animation: blink 0.9s infinite;
+  font-size: 14px;
+}
+@keyframes blink { 50% { opacity: 0.15; } }
+
+/* ---------- Battle ---------- */
+#battle-ui {
+  position: fixed; inset: 0;
+  pointer-events: none;
+  z-index: 20;
+}
+#enemy-plate {
+  position: absolute; top: 40px; left: 50%;
+  transform: translateX(-50%);
+  width: 300px;
+  background: rgba(12,16,28,0.82);
+  border: 2px solid rgba(255,120,100,0.55);
+  border-radius: 12px;
+  padding: 8px 12px;
+  color: #fff;
+  text-align: center;
+}
+#enemy-name { font-weight: 800; letter-spacing: 0.5px; }
+.bar.ehp { margin-top: 6px; }
+.bar.ehp div { background: linear-gradient(90deg, #e04545, #ff9a6b); }
+
+#battle-msg {
+  position: absolute; bottom: 170px; left: 50%;
+  transform: translateX(-50%);
+  width: min(640px, 90vw);
+  background: rgba(12,16,28,0.88);
+  border: 2px solid rgba(255,255,255,0.3);
+  border-radius: 12px;
+  color: #fff;
+  text-align: center;
+  font-size: 17px;
+  padding: 12px 16px;
+  min-height: 48px;
+}
+
+#actions {
+  position: absolute; bottom: 24px; left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  grid-template-columns: repeat(4, minmax(130px, 160px));
+  gap: 10px;
+  pointer-events: auto;
+}
+#actions button, #submenu button, #menu button {
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  color: #fff;
+  background: linear-gradient(180deg, #2a3550, #1a2236);
+  border: 2px solid rgba(255,255,255,0.35);
+  border-radius: 10px;
+  padding: 11px 10px;
+  cursor: pointer;
+  transition: transform 0.08s ease, border-color 0.12s;
+}
+#actions button:hover:not(:disabled), #submenu button:hover:not(:disabled), #menu button:hover {
+  border-color: #ffd76a;
+  transform: translateY(-2px);
+}
+button:disabled { opacity: 0.45; cursor: default; }
+
+#submenu {
+  position: absolute; bottom: 100px; left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(220px, 280px));
+  gap: 8px;
+  pointer-events: auto;
+  background: rgba(12,16,28,0.9);
+  border: 2px solid rgba(255,255,255,0.25);
+  border-radius: 12px;
+  padding: 10px;
+}
+#submenu button small { display: block; font-weight: 400; font-size: 11px; color: #9fb4d8; }
+
+/* ---------- Menu ---------- */
+#menu {
+  position: fixed; inset: 0;
+  background: rgba(4, 6, 12, 0.55);
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#menu-panel {
+  width: min(460px, 92vw);
+  max-height: 86vh;
+  overflow-y: auto;
+  background: rgba(14, 19, 34, 0.96);
+  border: 3px solid rgba(255,255,255,0.3);
+  border-radius: 16px;
+  padding: 20px 24px;
+  color: #fff;
+}
+#menu-panel h2 { color: #ffd76a; letter-spacing: 2px; margin-bottom: 10px; }
+#menu-panel h3 { color: #9fb4d8; margin: 14px 0 6px; font-size: 14px; text-transform: uppercase; letter-spacing: 1px; }
+#menu-stats div { display: flex; justify-content: space-between; padding: 3px 0; font-size: 15px; }
+#menu-stats div span:last-child { color: #ffd76a; font-weight: 700; }
+#menu-items .item-row {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 6px 0; font-size: 15px;
+}
+#menu-items button { padding: 5px 14px; font-size: 13px; }
+#menu-system { display: flex; gap: 8px; flex-wrap: wrap; }
+#menu-controls {
+  margin-top: 16px;
+  color: #7d8db0;
+  font-size: 12px;
+  text-align: center;
+}
+
+/* ---------- Title ---------- */
+#title-screen {
+  position: fixed; inset: 0;
+  z-index: 50;
+  display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(ellipse at 50% 30%, #1d2b4f 0%, #0b0e14 70%);
+}
+#title-card { text-align: center; color: #fff; }
+#title-card h1 {
+  font-size: clamp(48px, 9vw, 96px);
+  letter-spacing: 12px;
+  color: #ffd76a;
+  text-shadow: 0 4px 0 #8a6a10, 0 10px 30px rgba(0,0,0,0.6);
+}
+#title-card .sub { color: #9fb4d8; margin: 6px 0 34px; letter-spacing: 3px; }
+#title-card button {
+  display: block;
+  margin: 12px auto;
+  width: 240px;
+  font-family: inherit;
+  font-size: 18px;
+  font-weight: 700;
+  padding: 13px;
+  color: #fff;
+  background: linear-gradient(180deg, #2a3550, #1a2236);
+  border: 2px solid rgba(255,255,255,0.35);
+  border-radius: 12px;
+  cursor: pointer;
+  transition: border-color 0.15s, transform 0.1s;
+}
+#title-card button:hover:not(:disabled) { border-color: #ffd76a; transform: translateY(-2px); }
+#title-card button:disabled { opacity: 0.35; cursor: default; }
+#title-card .controls { margin-top: 30px; color: #7d8db0; font-size: 13px; line-height: 1.7; }
+
+/* ---------- FX ---------- */
+#flash {
+  position: fixed; inset: 0;
+  background: #ff2222;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 60;
+  transition: opacity 0.35s ease;
+}
+
+.dmg-pop {
+  position: fixed;
+  font-weight: 900;
+  font-size: 22px;
+  text-shadow: 0 2px 4px rgba(0,0,0,0.8);
+  pointer-events: none;
+  z-index: 55;
+  animation: popRise 1s ease-out forwards;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+}
+@keyframes popRise {
+  0% { opacity: 0; margin-top: 0; }
+  15% { opacity: 1; }
+  100% { opacity: 0; margin-top: -70px; }
+}
