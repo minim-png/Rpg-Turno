@@ -1315,6 +1315,7 @@ function makeKraken() {
 function makeGoblin(color = 0x6aa84f) {
   const g = new THREE.Group();
   const variant = Math.floor(Math.random() * 3);
+  const legacy = new THREE.Group();
   loadGltfCached('models/goblins.glb').then((gltf) => {
     const names = ['Goblin_Bomber', 'Goblin_Spear', 'Goblin_WolfRider'];
     let src = null;
@@ -1331,6 +1332,7 @@ function makeGoblin(color = 0x6aa84f) {
     holder.add(clone);
     holder.position.y = -box.min.y * sc;
     g.add(holder);
+    legacy.visible = false;
     g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
     if (!gltfCache['goblins_ok']) {
       gltfCache['goblins_ok'] = true;
@@ -1363,7 +1365,7 @@ function makeGoblin(color = 0x6aa84f) {
     e.position.set(0.11 * s, 1.2, 0.25);
     const pr = new THREE.Mesh(new THREE.SphereGeometry(0.024, 6, 6), pupM);
     pr.position.set(0.115 * s, 1.2, 0.285);
-    g.add(e, pr);
+    legacy.add(e, pr);
   });
   const mouth = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 6), new THREE.MeshBasicMaterial({ color: 0x3a1a1a }));
   mouth.scale.set(1.5, 0.5, 0.5);
@@ -1372,7 +1374,7 @@ function makeGoblin(color = 0x6aa84f) {
   [-0.05, 0.05].forEach((x) => {
     const t = new THREE.Mesh(new THREE.ConeGeometry(0.02, 0.07, 5), toothM);
     t.position.set(x, 1.0, 0.27);
-    g.add(t);
+    legacy.add(t);
   });
   const armG = new THREE.CapsuleGeometry(0.055, 0.22, 4, 8);
   armG.translate(0, -0.13, 0);
@@ -1393,7 +1395,8 @@ function makeGoblin(color = 0x6aa84f) {
   const footG = new THREE.SphereGeometry(0.085, 8, 6);
   const footL = new THREE.Mesh(footG, mDark); footL.scale.set(1, 0.6, 1.45); footL.position.set(0, -0.24, 0.04); legL.add(footL);
   const footR = new THREE.Mesh(footG, mDark); footR.scale.set(1, 0.6, 1.45); footR.position.set(0, -0.24, 0.04); legR.add(footR);
-  g.add(body, loincloth, head, earL, earR, mouth, armL, armR, legL, legR);
+  legacy.add(body, loincloth, head, earL, earR, mouth, armL, armR, legL, legR);
+  g.add(legacy);
   g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   g.userData.limbs = { armL, armR, legL, legR };
   return g;
@@ -3476,6 +3479,11 @@ loadGltfCached('models/player.glb').then((gltf) => {
 }).catch((err) => {
   modelStatus = '✖ Player novo FALHOU: ' + ((err && err.message) || 'erro') + ' — usando o antigo';
   console.error('[modelos] falha no player/knight:', err);
+  if (playerModel.userData.gltfHolder) {
+    modelStatus = '\u26a0 Player novo carregou, mas a armadura falhou: ' + ((err && err.message) || 'erro');
+    return;
+  }
+  modelStatus = '\u2716 Player novo FALHOU: ' + ((err && err.message) || 'erro') + ' \u2014 usando o antigo';
   const h = makeHuman({ shirt: 0x2f9e5f, pants: 0x35507a, hair: 0x3a2c1a, hat: 'bandana', sword: true, scarf: 0xc93a3a, iris: 0x2e8f5a, body: 'normal' });
   playerModel.add(h);
   playerModel.userData.limbs = h.userData.limbs;

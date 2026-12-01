@@ -215,3 +215,10 @@ mapa + verificar presença (bug 5); (d) remover E e ativar golem agressivo
   pivôs rígidos fica sólida (sem "papel dobrando"), e o visual combina com as
   texturas em pixel art já aplicadas.
 - Aplicar em: player, NPCs, monstros, armas e armaduras.
+
+
+## RESOLVIDO — "modelos novos nao substituiram os antigos" (causa raiz confirmada)
+O dono supos "dois modelos com o mesmo nome". Quase isso: modelos SOBREPOSTOS.
+1. Goblins: makeGoblin adicionava o GLB novo POR CIMA do procedural antigo, sem esconder o antigo -> via-se o velho na frente. FIX: procedural agora vive num grupo `legacy` que fica invisivel quando o GLB chega (se o GLB falhar, legacy continua visivel como fallback).
+2. Player: se o graft da armadura (knight.glb) lancasse erro DEPOIS do player.glb carregar, o catch empilhava o makeHuman procedural POR CIMA do squire GLB -> parecia o player antigo. FIX: o catch so constroi o fallback se `gltfHolder` nao existe; se o player carregou e so a armadura falhou, mostra aviso no toast e segue com o squire sem armadura.
+3. Versao bumpada para v3.2 no titulo (marcador de cache para o dono).
