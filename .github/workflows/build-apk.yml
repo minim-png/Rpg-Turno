@@ -79,7 +79,7 @@ jobs:
           PYEOF
 
       - name: Apply Kotlin fix
-        run: python3 "$RUNNER_TEMP/android/app/fix_kotlin.py"
+        run: cd "$RUNNER_TEMP/android/app" && python3 fix_kotlin.py
 
       - name: Build debug APK
         run: |
