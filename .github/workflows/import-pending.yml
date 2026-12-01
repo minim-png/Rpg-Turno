@@ -41,27 +41,29 @@ jobs:
             fi
             ls -la /tmp/model_raw
             file /tmp/model_raw
-            if head -c 4 /tmp/model_raw | grep -q 'glTF'; then
-              echo 'GLB ok'
-            elif grep -qa '"asset"' /tmp/model_raw; then
-              echo 'glTF json ok'
-            else
-              echo "ERRO: $NAME nao e um modelo glTF/GLB, pulando"
-              continue
-            fi
             if file /tmp/model_raw | grep -qi zip; then
-              rm -rf /tmp/ext && mkdir -p /tmp/ext && cd /tmp/ext && unzip -o ../model_raw
-              GLB=$(find . -iname '*.glb' | head -1)
-              [ -z "$GLB" ] && GLB=$(find . -iname '*.gltf' | head -1)
-              [ -z "$GLB" ] && { echo "ERRO: zip sem glb/gltf"; cd /tmp; continue; }
-              cp "$GLB" /tmp/model_in.glb
-              cd /tmp
+              rm -rf /tmp/ext && mkdir -p /tmp/ext
+              unzip -o /tmp/model_raw -d /tmp/ext
+              GLB=$(find /tmp/ext -iname '*.glb' | head -1)
+              [ -z "$GLB" ] && GLB=$(find /tmp/ext -iname '*.gltf' | head -1)
+              [ -z "$GLB" ] && { echo "ERRO: zip sem glb/gltf dentro"; ls -R /tmp/ext; continue; }
+              IN="$GLB"
             else
+              if head -c 4 /tmp/model_raw | grep -q 'glTF'; then
+                echo 'GLB ok'
+              elif grep -qa '"asset"' /tmp/model_raw; then
+                echo 'glTF json ok'
+              else
+                echo "ERRO: $NAME nao e um modelo glTF/GLB, pulando"
+                continue
+              fi
               cp /tmp/model_raw /tmp/model_in.glb
+              IN=/tmp/model_in.glb
             fi
-            npx --yes @gltf-transform/cli optimize /tmp/model_in.glb "/tmp/${NAME}_out.glb" \
+            ls -la "$IN"
+            npx --yes @gltf-transform/cli optimize "$IN" "/tmp/${NAME}_out.glb" \
               --texture-compress webp --texture-size 1024 \
-              || cp /tmp/model_in.glb "/tmp/${NAME}_out.glb"
+              || cp "$IN" "/tmp/${NAME}_out.glb"
             cp "/tmp/${NAME}_out.glb" "models/${NAME}.glb"
             ls -la "models/${NAME}.glb"
             OK=1
