@@ -79,3 +79,22 @@ index.html   — página e camadas de UI (HUD, diálogo, batalha, menu, título)
 style.css    — estilização da UI
 game.js      — toda a lógica do jogo (mundo, entidades, batalha, save)
 ```
+
+## Como gerar o APK (Android)
+
+O repositório tem um workflow que empacota o jogo com Capacitor e gera um APK:
+
+1. Abra a aba **Actions** no GitHub (`minim-png/Rpg-Turno`)
+2. Selecione o workflow **Build APK** → botão **Run workflow** (ou ele roda sozinho a cada push)
+3. Quando terminar, clique na execução e baixe o artifact **aetheria-rpg-debug-apk**
+4. Copie o `app-debug.apk` pro celular e instale (permitir "instalar apps de fontes desconhecidas")
+
+O APK carrega o jogo igual à versão web (Three.js via CDN, precisa de internet no primeiro load).
+
+## Como trocar a aranha por um modelo 3D da internet
+
+Veja `models/README.txt`. Resumo: baixe um `.glb` de aranha gratuito (Sketchfab,
+Poly Pizza, Quaternius — de preferência CC0/low poly), renomeie para `spider.glb`
+e coloque na pasta `models/`. O jogo detecta o arquivo sozinho e troca a Rainha
+Aranha procedural pelo modelo baixado, já com escala ajustada e animações de idle.
+Sem o arquivo, o modelo procedural é usado normalmente.

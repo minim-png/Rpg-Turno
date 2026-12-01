@@ -1,0 +1,72 @@
+name: Build APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install Capacitor
+        run: |
+          cd "$RUNNER_TEMP"
+          npm init -y
+          npm install @capacitor/core @capacitor/cli @capacitor/android
+
+      - name: Prepare web assets
+        run: |
+          cd "$RUNNER_TEMP"
+          mkdir -p www/models
+          cp "$GITHUB_WORKSPACE/index.html" www/
+          cp "$GITHUB_WORKSPACE/game.js" www/
+          cp "$GITHUB_WORKSPACE/style.css" www/
+          cp "$GITHUB_WORKSPACE/models/README.txt" www/models/ || true
+          if [ -f "$GITHUB_WORKSPACE/models/spider.glb" ]; then
+            cp "$GITHUB_WORKSPACE/models/spider.glb" www/models/
+          fi
+
+      - name: Init Capacitor
+        run: |
+          cd "$RUNNER_TEMP"
+          npx cap init "Aetheria RPG" "com.minimpng.aetheria" --web-dir www
+          npm install @capacitor/core --prefix "$RUNNER_TEMP"
+          npx cap add android
+          npx cap sync android
+
+      - name: Allow internet for webview (game loads Three.js from CDN)
+        run: |
+          cd "$RUNNER_TEMP/android/app/src/main"
+          sed -i 's|<application|<application android:usesCleartextTraffic="true"|' AndroidManifest.xml
+          grep -q 'INTERNET' AndroidManifest.xml || sed -i 's|<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>|<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>\n    <uses-permission android:name="android.permission.INTERNET"/>|' AndroidManifest.xml
+
+      - name: Build debug APK
+        run: |
+          cd "$RUNNER_TEMP/android"
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: aetheria-rpg-debug-apk
+          path: ${{ runner.temp }}/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error

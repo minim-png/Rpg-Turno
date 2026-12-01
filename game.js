@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 // ---------- Core ----------
 const canvas = document.getElementById('game');
@@ -238,6 +239,8 @@ const PATHS = [
   [-110, 80, -210, 20],
   [-210, 20, -60, 20],
   [-60, 20, -130, -172],
+  [-148, -150, -124, -184],
+  [-124, -184, -128, -190],
 ];
 const POND = { x: -150, z: -190, r: 20 };
 const RUINS = { x: 40, z: -300 };
@@ -443,14 +446,14 @@ function makeHuman({ skin = 0xffdcc0, shirt = 0x3a6fd8, pants = 0x33415c, hair =
     g.add(b);
   });
 
-  const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.37, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.56), mHair);
-  hairCap.position.set(0, 1.3, -0.01);
-  hairCap.scale.set(1.04, 1.02, 1.04);
+  const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.37, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.42), mHair);
+  hairCap.position.set(0, 1.31, -0.045);
+  hairCap.scale.set(1.05, 1.0, 1.05);
   g.add(hairCap);
-  [-0.17, 0, 0.17].forEach((bx, i) => {
-    const bang = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 6), mHair);
-    bang.scale.set(1.5, 0.85, 0.85);
-    bang.position.set(bx, i === 1 ? 1.55 : 1.52, 0.27);
+  [-0.15, 0, 0.15].forEach((bx, i) => {
+    const bang = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 6), mHair);
+    bang.scale.set(1.35, 0.6, 0.6);
+    bang.position.set(bx, i === 1 ? 1.575 : 1.56, 0.2);
     g.add(bang);
   });
   [-1, 1].forEach((s2) => {
@@ -1209,6 +1212,25 @@ function makeSpiderQueen() {
       head.add(eSm);
     }
   });
+  const veinM = new THREE.MeshLambertMaterial({ color: 0x6a4a8a, flatShading: true });
+  for (let i = 0; i < 5; i++) {
+    const vein = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.05, 0.9, 5), veinM);
+    const a = (i / 5) * Math.PI * 2 + 0.6;
+    vein.position.set(Math.cos(a) * 0.95, 0.15, Math.sin(a) * 1.1);
+    vein.rotation.set(Math.sin(a) * 1.2, 0, -Math.cos(a) * 1.2);
+    abdomen.add(vein);
+  }
+  const dripM = new THREE.MeshStandardMaterial({ color: 0x9fd85a, roughness: 0.3, transparent: true, opacity: 0.6 });
+  const eggDrips = [];
+  for (let i = 0; i < 3; i++) {
+    const dp = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), dripM);
+    dp.position.set(-0.4 + i * 0.4, -1.45 - i * 0.12, 0.1);
+    dp.scale.y = 1.7;
+    abdomen.add(dp);
+    eggDrips.push(dp);
+  }
+  abdomen.userData.eggDrips = eggDrips;
+
   const pedipalps = [];
   [-1, 1].forEach((s) => {
     const pp = new THREE.Group();
@@ -1269,6 +1291,27 @@ function makeSpiderQueen() {
     g.add(hip);
     legs.push(hip);
   }
+
+  g.add(abdomen, thorax, neck, head);
+
+  try {
+    new GLTFLoader().load('models/spider.glb', (gltf) => {
+      const holder = new THREE.Group();
+      const m = gltf.scene;
+      const box = new THREE.Box3().setFromObject(m);
+      const size = new THREE.Vector3();
+      box.getSize(size);
+      const sc = 3.4 / Math.max(size.x, size.z, 0.001);
+      m.scale.setScalar(sc);
+      m.position.y = -box.min.y * sc;
+      m.position.z = size.z * sc * 0.5;
+      m.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+      holder.add(m);
+      g.add(holder);
+      [abdomen, thorax, neck, head, ...pedipalps, ...legs].forEach((o) => { o.visible = false; });
+      g.userData.gltfHolder = holder;
+    }, undefined, () => {});
+  } catch (err) { /* fallback: modelo procedural */ }
 
   g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   g.userData.legs = legs;
@@ -1369,11 +1412,64 @@ function makeTroll() {
   belly.position.set(0, 1.55, 0.5);
   g.add(body, belly);
 
+  const pecM = mSkin;
+  [-1, 1].forEach((s) => {
+    const pec = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8), pecM);
+    pec.scale.set(1, 0.8, 0.6);
+    pec.position.set(0.4 * s, 2.25, 0.62);
+    pec.rotation.x = 0.25;
+    g.add(pec);
+  });
+  for (let i = 0; i < 3; i++) {
+    const ab = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.16, 0.2), mDark);
+    ab.position.set(0, 1.92 - i * 0.24, 0.78 - i * 0.05);
+    ab.rotation.x = 0.25;
+    g.add(ab);
+  }
+  [-1, 1].forEach((s) => {
+    const delt = new THREE.Mesh(new THREE.DodecahedronGeometry(0.44, 0), mSkin);
+    delt.position.set(1.08 * s, 2.5, 0.2);
+    g.add(delt);
+    const wart = new THREE.Mesh(new THREE.SphereGeometry(0.1, 6, 5), mDark);
+    wart.position.set(0.75 * s, 2.75, 0.4);
+    g.add(wart);
+  });
+
+  const shortM = new THREE.MeshLambertMaterial({ color: 0x4a3524, flatShading: true, side: THREE.DoubleSide });
+  const shorts = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.75, 1.15), shortM);
+  shorts.position.set(0, 1.12, 0);
+  g.add(shorts);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + 0.3;
+    const strip = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.55, 4), shortM);
+    strip.position.set(Math.cos(a) * 0.62, 0.72, Math.sin(a) * 0.5);
+    strip.rotation.set(Math.sin(a) * 0.4, 0, -Math.cos(a) * 0.4);
+    strip.rotation.x = Math.PI;
+    g.add(strip);
+  }
+
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.52, 10, 8), mSkin);
   head.position.set(0, 2.85, 0.55);
   head.scale.set(1.05, 0.95, 0.95);
   const mTusk = new THREE.MeshBasicMaterial({ color: 0xf2ead8 });
   const mEye = new THREE.MeshBasicMaterial({ color: 0xffaa33 });
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6), mSkin);
+  nose.scale.set(1, 0.8, 1.3);
+  nose.position.set(0, -0.05, 0.5);
+  head.add(nose);
+  const jawLow = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 0.3), mDark);
+  jawLow.position.set(0, -0.32, 0.32);
+  head.add(jawLow);
+  for (let i = 0; i < 3; i++) {
+    const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.12, 0.05), mTusk);
+    tooth.position.set(-0.12 + i * 0.12, -0.24, 0.45);
+    head.add(tooth);
+  }
+  [[-0.3, 0.35, 0.3, 0.07], [0.34, 0.3, 0.2, 0.06], [0.1, 0.5, -0.25, 0.08]].forEach(([wx, wy, wz, ws]) => {
+    const wart = new THREE.Mesh(new THREE.SphereGeometry(ws, 6, 5), mDark);
+    wart.position.set(wx, wy, wz);
+    head.add(wart);
+  });
   [-1, 1].forEach((s) => {
     const tusk = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.3, 5), mTusk);
     tusk.position.set(0.2 * s, -0.15, 0.42);
@@ -1391,12 +1487,15 @@ function makeTroll() {
 
   const mkArm = (sx) => {
     const sh = new THREE.Group();
-    sh.position.set(1.05 * sx, 2.35, 0.2);
-    const upG = new THREE.CapsuleGeometry(0.28, 0.8, 4, 8);
+    sh.position.set(1.08 * sx, 2.5, 0.2);
+    const upG = new THREE.CapsuleGeometry(0.37, 0.8, 4, 8);
     upG.translate(0, -0.45, 0);
     sh.add(new THREE.Mesh(upG, mSkin));
-    const fist = new THREE.Mesh(new THREE.DodecahedronGeometry(0.4, 0), mDark);
-    fist.position.y = -1.05;
+    const fore = new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 0.5, 4, 8), mSkin);
+    fore.position.y = -1.0;
+    sh.add(fore);
+    const fist = new THREE.Mesh(new THREE.DodecahedronGeometry(0.48, 0), mDark);
+    fist.position.y = -1.45;
     sh.add(fist);
     return sh;
   };
@@ -1406,21 +1505,45 @@ function makeTroll() {
   g.add(armL, armR);
 
   const club = new THREE.Group();
-  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 1.5, 6), mWood);
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 1.5, 6), mWood);
   club.add(handle);
-  const headRock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.42, 0), mRock);
+  const wrap = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.135, 0.5, 6), mDark);
+  wrap.position.y = -0.15;
+  club.add(wrap);
+  const headRock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.46, 0), mRock);
   headRock.position.y = 0.95;
   club.add(headRock);
   for (let i = 0; i < 4; i++) {
     const a = (i / 4) * Math.PI * 2 + 0.4;
     const spike = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.28, 4), mRock);
-    spike.position.set(Math.cos(a) * 0.34, 0.95, Math.sin(a) * 0.34);
+    spike.position.set(Math.cos(a) * 0.36, 0.95, Math.sin(a) * 0.36);
     spike.rotation.set(Math.sin(a) * 1.2, 0, -Math.cos(a) * 1.2);
     club.add(spike);
   }
-  club.position.set(0, -1.5, 0.1);
-  club.rotation.x = 0.5;
-  club.userData.baseX = 0.5;
+  const mBlood = new THREE.MeshLambertMaterial({ color: 0x7a1e1e, flatShading: true });
+  [[0.2, 1.1, 0.25, 0.24], [-0.25, 0.85, 0.1, 0.3], [0.05, 1.3, -0.3, 0.2]].forEach(([bx, by, bz, bs]) => {
+    const blood = new THREE.Mesh(new THREE.SphereGeometry(bs, 8, 6), mBlood);
+    blood.scale.set(1, 0.55, 1);
+    blood.position.set(bx, by, bz);
+    club.add(blood);
+  });
+  const bloodDrip = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 5), mBlood);
+  bloodDrip.scale.y = 2.2;
+  bloodDrip.position.set(0.28, 0.55, 0.32);
+  club.add(bloodDrip);
+  const mBone = new THREE.MeshLambertMaterial({ color: 0xe8e2d0, flatShading: true });
+  const bone = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.5, 5), mBone);
+  bone.rotation.z = 1.1;
+  bone.position.set(0.42, 1.05, 0.1);
+  club.add(bone);
+  [-1, 1].forEach((s) => {
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 5), mBone);
+    knob.position.set(0.42 + s * 0.24, 1.05, 0.1);
+    club.add(knob);
+  });
+  club.position.set(0, -1.45, 0.28);
+  club.rotation.x = 2.7;
+  club.userData.baseX = 2.7;
   armR.add(club);
 
   const mkLeg = (sx) => {
@@ -1597,6 +1720,7 @@ function buildGrassAndRocks() {
     const x = rand(-500, 500), z = rand(-500, 500);
     if (pathFactor(x, z) > 0.25) continue;
     if (Math.hypot(x - POND.x, z - POND.z) < POND.r + 1) continue;
+    if (Math.hypot(x - ARENA.x, z - ARENA.z) < 19) continue;
     dummy.position.set(x, 0.26, z);
     dummy.scale.setScalar(rand(0.7, 1.7));
     dummy.rotation.y = hash(x, z) * 6.28;
@@ -1609,7 +1733,7 @@ function buildGrassAndRocks() {
     while (!ok && g2 < 60) {
       g2++;
       x = rand(-500, 500); z = rand(-500, 500);
-      ok = pathFactor(x, z) < 0.15 && Math.hypot(x - POND.x, z - POND.z) > POND.r + 2;
+      ok = pathFactor(x, z) < 0.15 && Math.hypot(x - POND.x, z - POND.z) > POND.r + 2 && Math.hypot(x - ARENA.x, z - ARENA.z) > 19;
     }
     dummy.position.set(x, 0.3, z);
     dummy.scale.set(rand(0.7, 1.7), rand(0.55, 1.2), rand(0.7, 1.7));
@@ -1631,6 +1755,7 @@ function buildGrassAndRocks() {
     const x = rand(-500, 500), z = rand(-500, 500);
     if (pathFactor(x, z) > 0.15) continue;
     if (Math.hypot(x - POND.x, z - POND.z) < POND.r + 1.5) continue;
+    if (Math.hypot(x - ARENA.x, z - ARENA.z) < 19) continue;
     dummy.position.set(x, 0.26, z);
     dummy.scale.setScalar(rand(0.7, 1.3));
     dummy.rotation.set(0, 0, 0);
@@ -1699,7 +1824,21 @@ function makeHouse(x, z, rotY) {
   foundation.position.y = 0.22;
   const ridge = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.22, 5.9), mat(0x8a3a2c));
   ridge.position.y = 4.42;
-  g.add(walls, foundation, roofL, roofR, ridge, door, knob, w1, w2, f1, f2, cross1, cross2, sill1, sill2, chimney, chimneyCap);
+  const gableShape = new THREE.Shape();
+  gableShape.moveTo(-3, 0);
+  gableShape.lineTo(3, 0);
+  gableShape.lineTo(0, 1.55);
+  gableShape.closePath();
+  const gableGeo = new THREE.ShapeGeometry(gableShape);
+  const gableM = new THREE.MeshLambertMaterial({ color: 0xd8ccb0, side: THREE.DoubleSide });
+  const gableF = new THREE.Mesh(gableGeo, gableM);
+  gableF.position.set(0, 3, 2.52);
+  const gableB = new THREE.Mesh(gableGeo, gableM);
+  gableB.position.set(0, 3, -2.52);
+  gableB.rotation.y = Math.PI;
+  const beam = new THREE.Mesh(new THREE.BoxGeometry(6, 0.18, 0.3), mat(0x6e4a2c));
+  beam.position.set(0, 3.05, 0);
+  g.add(walls, foundation, roofL, roofR, ridge, gableF, gableB, beam, door, knob, w1, w2, f1, f2, cross1, cross2, sill1, sill2, chimney, chimneyCap);
   g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   g.position.set(x, 0, z);
   g.rotation.y = rotY;
@@ -2816,7 +2955,8 @@ function buildMonsters() {
   for (let i = 0; i < 7; i++) spawnMonster('wolf', rand(150, 430), rand(-180, 40), 9);
   for (let i = 0; i < 7; i++) spawnMonster('goblin', rand(210, 390), rand(70, 270), 8);
   for (let i = 0; i < 7; i++) spawnMonster('wraith', rand(-510, -350), rand(230, 420), 9);
-  spawnMonster('golem', RUINS.x, RUINS.z - 3, 2.5);
+  const golemRef = spawnMonster('golem', RUINS.x, RUINS.z - 3, 2.5);
+  interactables.push({ kind: 'golem', x: RUINS.x, z: RUINS.z - 3, r: 4.6, monster: golemRef, label: 'Acordar o Guardião de Pedra' });
   spawnMonster('kraken', POND.x, POND.z, 0);
   spawnMonster('slimeking', 60, 420, 3);
   spawnMonster('spider', DEEPFOREST.x, DEEPFOREST.z, 3);
@@ -3342,6 +3482,7 @@ async function startBattle(monsterRef) {
   battle.enemyModel.position.set(ARENA.x + 4.5, 8, ARENA.z);
   battle.enemyModel.rotation.set(0, -Math.PI / 2, 0);
   battle.enemyModel.userData.battleSpot = new THREE.Vector3(ARENA.x + 4.5, 0, ARENA.z);
+  battle.enemyModel.userData.awake = false;
   scene.add(battle.enemyModel);
 
   document.getElementById('enemy-name').textContent = type.name;
@@ -3410,9 +3551,10 @@ function golemIdleAnim(model, t, awake = true) {
     l.legR.rotation.x = -Math.sin(t * 0.7) * 0.035;
   }
   const core = model.userData.core;
+  if (core) core.visible = awake;
   if (core && core.visible) core.scale.setScalar(1 + Math.sin(t * 3) * 0.14);
   const eye = model.userData.eye;
-  if (eye && awake) eye.scale.setScalar(1 + Math.sin(t * 2.6) * 0.14);
+  if (eye) eye.scale.setScalar(awake ? 1 + Math.sin(t * 2.6) * 0.14 : 0.05);
   const hd = model.userData.head;
   if (hd) hd.rotation.y = 0.4 + Math.sin(t * 0.35) * 0.2;
   const bd = model.userData.body;
@@ -3477,6 +3619,13 @@ function slimekingIdleAnim(model, t) {
 }
 
 function spiderIdleAnim(model, t) {
+  if (model.userData.gltfHolder) {
+    const h = model.userData.gltfHolder;
+    h.position.y = Math.sin(t * 1.7) * 0.1;
+    h.rotation.y = Math.sin(t * 0.7) * 0.12;
+    h.rotation.z = Math.sin(t * 1.1) * 0.03;
+    return;
+  }
   (model.userData.legs || []).forEach((lg, i) => {
     lg.rotation.y = lg.userData.baseY + Math.sin(t * 1.4 + i * 0.8) * 0.13;
     lg.rotation.z = lg.userData.baseZ + Math.sin(t * 1.9 + i * 1.3) * 0.1;
@@ -3501,6 +3650,8 @@ function spiderIdleAnim(model, t) {
   });
   const sk = model.userData.silk;
   if (sk) sk.scale.y = 1 + Math.sin(t * 2.6) * 0.2;
+  const ed = model.userData.body && model.userData.body.userData.eggDrips;
+  if (ed) ed.forEach((dp, i) => { dp.scale.y = 1.7 + Math.sin(t * 2.1 + i * 2.2) * 0.4; });
   const hd = model.userData.head;
   if (hd) {
     hd.rotation.y = Math.sin(t * 0.7) * 0.3;
@@ -3777,6 +3928,30 @@ async function useAttack(a) {
   await tween(0.1, (k) => { armR.rotation.x = -2.4 + 3.0 * k; });
   const hitPos = battle.enemyModel.position.clone().add(new THREE.Vector3(0, 1.4, 0));
   slashArc(hitPos, a.id === 'pesado' ? 0xffd28a : 0xfff3c8, a.id === 'pesado' ? 2.1 : 1.7);
+  if (a.id === 'corte') {
+    await sleep(90);
+    slashArc(hitPos.clone().add(new THREE.Vector3(0, 0.3, 0)), 0xc8e8ff, 1.5);
+  }
+  if (a.id === 'pesado') {
+    await sleep(90);
+    slashArc(hitPos.clone().add(new THREE.Vector3(0, 0.35, 0)), 0xff8844, 2.4);
+    const footPos = battle.enemyModel.position.clone().add(new THREE.Vector3(0, 0.12, 0));
+    const shock = new THREE.Mesh(
+      new THREE.RingGeometry(0.5, 0.9, 30),
+      new THREE.MeshBasicMaterial({ color: 0xffbb55, transparent: true, opacity: 0.85, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    shock.rotation.x = -Math.PI / 2;
+    shock.position.copy(footPos);
+    scene.add(shock);
+    tween(0.45, (k) => {
+      shock.scale.setScalar(1 + k * 5);
+      shock.material.opacity = 0.85 * (1 - k);
+    }).then(() => scene.remove(shock));
+    spawnBurst(footPos.clone().add(new THREE.Vector3(0, 0.3, 0)), {
+      count: 16, color: 0x9a9084, speed: 4.5, size: 0.3, life: 0.55, gravity: 7,
+    });
+    addShake(0.55);
+  }
   if (Math.random() > a.acc) {
     popupAt(hitPos, 'ERROU!', '#dfe6f2');
     setBattleMsg('Você errou o golpe!');
@@ -4099,18 +4274,29 @@ async function golemPunch() {
 
 async function golemThrow() {
   const e = battle.enemy;
-  setBattleMsg('O Guardião arranca uma rocha do chão e a arremessa!');
+  setBattleMsg('O Guardião monta uma rocha no ar e a arremessa!');
+  const model = battle.enemyModel;
+  const arm = model.userData.limbs ? model.userData.limbs.armR : null;
   const rockM = new THREE.MeshLambertMaterial({ color: 0x8f8578, flatShading: true });
   const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.45, 0), rockM);
-  const from = battle.enemyModel.position.clone().add(new THREE.Vector3(0.5, 0, 0));
-  rock.position.set(from.x, -0.35, from.z);
   rock.castShadow = true;
+  const dir = playerModel.position.clone().sub(model.position).setY(0).normalize();
+  const formPos = model.position.clone().addScaledVector(dir, 1.7).add(new THREE.Vector3(0, 2.5, 0));
+  rock.position.copy(formPos);
+  rock.scale.setScalar(0.05);
   scene.add(rock);
-  sfx.hit();
-  await tween(0.3, (k) => { rock.position.y = -0.35 + k * 3.1; });
+  if (arm) tween(0.4, (k) => { arm.rotation.x = -1.5 * easeOut(k); });
+  spawnBurst(formPos, { count: 10, color: 0xb0a898, speed: 2.2, size: 0.22, life: 0.5, gravity: 3 });
+  sfx.select();
+  await tween(0.55, (k) => {
+    rock.scale.setScalar(0.05 + k * 0.95);
+    rock.rotation.set(k * 0.9, k * 1.4, 0);
+    rock.position.y = formPos.y + Math.sin(k * Math.PI) * 0.3;
+  });
   const to = playerModel.position.clone().add(new THREE.Vector3(0, 1.2, 0));
   const ctrl = from.clone().lerp(to, 0.5).add(new THREE.Vector3(0, 3.2, 0));
   const arcFrom = rock.position.clone();
+  if (arm) tween(0.16, (k) => { arm.rotation.x = -1.5 + 2.3 * k; });
   await tween(0.55, (k) => {
     const a = arcFrom.clone().lerp(ctrl, k);
     const b = ctrl.clone().lerp(to, k);
@@ -4118,9 +4304,11 @@ async function golemThrow() {
     rock.rotation.x += 0.35;
     rock.rotation.z += 0.2;
   });
+  if (arm) tween(0.4, (k) => { arm.rotation.x = 0.8 * (1 - k); });
   const ground = playerModel.position.clone().add(new THREE.Vector3(0, 0.3, 0));
   scene.remove(rock);
   spawnBurst(ground, { count: 34, color: 0x9a9084, speed: 6.5, size: 0.45, life: 0.65, gravity: 8 });
+  spawnBurst(ground, { count: 14, color: 0x6a6156, speed: 3.4, size: 0.3, life: 0.9, gravity: 9 });
   const ring = new THREE.Mesh(
     new THREE.RingGeometry(0.25, 0.5, 28),
     new THREE.MeshBasicMaterial({
@@ -4972,6 +5160,7 @@ function updateInteractHint() {
   let best = 1e9;
   for (const it of interactables) {
     if (it.kind === 'chest' && it.chest.opened) continue;
+    if (it.kind === 'golem' && it.monster && it.monster.dead) continue;
     const ix = it.kind === 'npc' ? it.npc.model.position.x : it.kind === 'horse' ? horseState.model.position.x : it.x;
     const iz = it.kind === 'npc' ? it.npc.model.position.z : it.kind === 'horse' ? horseState.model.position.z : it.z;
     const d = Math.hypot(playerModel.position.x - ix, playerModel.position.z - iz);
@@ -5002,6 +5191,8 @@ function tryInteract() {
   } else if (it.kind === 'horse') {
     if (horseState.mounted) dismountHorse();
     else mountHorse();
+  } else if (it.kind === 'golem') {
+    if (it.monster && !it.monster.dead) startBattle(it.monster);
   } else if (it.kind === 'chest') {
     const c = it.chest;
     c.opened = true;
@@ -5183,7 +5374,7 @@ function updateEntities(dt) {
     const dist = Math.hypot(playerModel.position.x - m.model.position.x, playerModel.position.z - m.model.position.z);
     const aggro = m.type === 'kraken' ? 10.5 : (t.boss ? 3.2 : 5.5);
 
-    if (state === 'world' && dist < aggro && m.cool <= 0) {
+    if (state === 'world' && m.type !== 'golem' && dist < aggro && m.cool <= 0) {
       const dir = Math.atan2(
         playerModel.position.x - m.model.position.x,
         playerModel.position.z - m.model.position.z
@@ -5241,12 +5432,17 @@ function updateEntities(dt) {
       m.model.position.y = m.walking ? Math.abs(Math.sin(tt * 9)) * 0.06 : 0;
     } else if (m.type === 'golem') {
       const tt = performance.now() * 0.001 + m.id;
-      golemIdleAnim(m.model, tt);
-      m.chipT = (m.chipT || rand(1, 3)) - dt;
+      golemIdleAnim(m.model, tt, false);
+      if (!m.awakenedOnce) {
+        m.awakenedOnce = true;
+        m.model.userData.eye.scale.setScalar(0.05);
+        m.model.userData.core.visible = false;
+      }
+      m.chipT = (m.chipT || rand(2, 5)) - dt;
       if (m.chipT <= 0) {
-        m.chipT = rand(1.2, 2.8);
+        m.chipT = rand(3, 6);
         spawnBurst(m.model.position.clone().add(new THREE.Vector3(rand(-1.2, 1.2), rand(1.5, 3), rand(-0.8, 0.8))), {
-          count: 3, color: 0x8f8578, speed: 1.4, size: 0.24, life: 0.8, gravity: 5,
+          count: 2, color: 0x8f8578, speed: 1.1, size: 0.2, life: 0.8, gravity: 5,
         });
       }
     } else if (m.type === 'goblin') {
@@ -5320,7 +5516,7 @@ function updateEntities(dt) {
       }
     }
 
-    if (state === 'world' && encounterCool <= 0 && dist < (m.type === 'kraken' ? 3.4 : 1.5) && m.cool <= 0) {
+    if (state === 'world' && m.type !== 'golem' && encounterCool <= 0 && dist < (m.type === 'kraken' ? 3.4 : 1.5) && m.cool <= 0) {
       startBattle(m);
     }
   }
