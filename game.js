@@ -275,7 +275,7 @@ function makeSword() {
   return g;
 }
 
-function makeHuman({ skin = 0xffdcc0, shirt = 0x3a6fd8, pants = 0x33415c, hair = 0x4a3020, hat = null, longHair = false, beard = false, sword = false } = {}) {
+function makeHuman({ skin = 0xffdcc0, shirt = 0x3a6fd8, pants = 0x33415c, hair = 0x4a3020, hat = null, longHair = false, beard = false, sword = false, scarf = null, iris = 0x2f6f8f } = {}) {
   const g = new THREE.Group();
   const mSkin = toon(skin), mShirt = toon(shirt), mPants = toon(pants), mHair = toon(hair);
   const mWhite = new THREE.MeshBasicMaterial({ color: 0xffffff });
@@ -314,14 +314,23 @@ function makeHuman({ skin = 0xffdcc0, shirt = 0x3a6fd8, pants = 0x33415c, hair =
   const handL = new THREE.Mesh(handG, mSkin); handL.position.set(0, -0.3, 0); armL.add(handL);
   const handR = new THREE.Mesh(handG, mSkin); handR.position.set(0, -0.3, 0); armR.add(handR);
   if (sword) {
-    const sw = makeSword();
-    sw.position.set(0.02, -0.3, 0.03);
-    sw.rotation.set(0.12, 0, -0.32);
-    handR.add(sw);
-    const scab = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.95, 0.07), toon(0x4a3a5a));
-    scab.position.set(0.06, 0.75, -0.3);
-    scab.rotation.set(0.12, 0, 0.45);
+    const scab = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.98, 0.08), toon(0x5a3a6e));
+    scab.position.set(0.04, 0.78, -0.34);
+    scab.rotation.set(0.08, 0, 0.5);
     g.add(scab);
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), toon(0xd8a83a));
+    cap.position.set(0.27, 0.36, -0.34);
+    g.add(cap);
+    const hilt = new THREE.Group();
+    const hGrip = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.038, 0.22, 8), toon(0x5a3a22));
+    hGrip.position.y = 0.13;
+    const hGuard = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.05, 0.08), toon(0xd8a83a));
+    const hPom = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), toon(0xd8a83a));
+    hPom.position.y = -0.15;
+    hilt.add(hGrip, hGuard, hPom);
+    hilt.position.set(-0.2, 1.26, -0.34);
+    hilt.rotation.z = 0.5;
+    g.add(hilt);
   }
 
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.34, 18, 14), mSkin);
@@ -329,13 +338,19 @@ function makeHuman({ skin = 0xffdcc0, shirt = 0x3a6fd8, pants = 0x33415c, hair =
   head.scale.set(1, 0.94, 0.94);
 
   const eyeG = new THREE.SphereGeometry(0.055, 8, 8);
-  const pupG = new THREE.SphereGeometry(0.028, 8, 8);
-  const hiG = new THREE.SphereGeometry(0.011, 6, 6);
+  const irisM = new THREE.MeshBasicMaterial({ color: iris });
+  const irisG = new THREE.SphereGeometry(0.042, 8, 8);
+  const pupG = new THREE.SphereGeometry(0.02, 8, 8);
+  const hiG = new THREE.SphereGeometry(0.012, 6, 6);
+  const browG = new THREE.BoxGeometry(0.12, 0.028, 0.02);
   [-1, 1].forEach((s) => {
     const e = new THREE.Mesh(eyeG, mWhite); e.position.set(0.115 * s, 1.33, 0.285);
-    const p = new THREE.Mesh(pupG, mBlack); p.position.set(0.125 * s, 1.325, 0.315);
-    const h = new THREE.Mesh(hiG, mWhite); h.position.set(0.135 * s, 1.34, 0.33);
-    g.add(e, p, h);
+    const ir = new THREE.Mesh(irisG, irisM); ir.position.set(0.12 * s, 1.33, 0.312);
+    const p = new THREE.Mesh(pupG, mBlack); p.position.set(0.12 * s, 1.328, 0.33);
+    const h = new THREE.Mesh(hiG, mWhite); h.position.set(0.138 * s, 1.345, 0.338);
+    const br = new THREE.Mesh(browG, mHair); br.position.set(0.115 * s, 1.43, 0.29);
+    br.rotation.z = -0.18 * s;
+    g.add(e, ir, p, h, br);
   });
   const nose = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 6), mSkin);
   nose.position.set(0, 1.27, 0.33);
@@ -360,6 +375,12 @@ function makeHuman({ skin = 0xffdcc0, shirt = 0x3a6fd8, pants = 0x33415c, hair =
     bang.scale.set(1.5, 0.85, 0.85);
     bang.position.set(bx, i === 1 ? 1.55 : 1.52, 0.27);
     g.add(bang);
+  });
+  [-1, 1].forEach((s) => {
+    const side = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6), mHair);
+    side.scale.set(0.55, 1.05, 0.8);
+    side.position.set(0.345 * s, 1.22, 0.02);
+    g.add(side);
   });
   if (longHair) {
     const back = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 10), mHair);
@@ -404,6 +425,15 @@ function makeHuman({ skin = 0xffdcc0, shirt = 0x3a6fd8, pants = 0x33415c, hair =
     g.add(band, knot);
   }
 
+  if (scarf != null) {
+    const sm = toon(scarf);
+    const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.29, 0.16, 14), sm);
+    ring.position.set(0, 1.06, 0);
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.44, 0.07), sm);
+    tail.position.set(0.15, 0.84, 0.25);
+    tail.rotation.z = 0.18;
+    g.add(ring, tail);
+  }
   g.add(legL, legR, shoeL, shoeR, body, belt, buckle, armL, armR, shL, shR, head, nose, mouth);
   g.traverse((o) => { if (o.isMesh && o.material !== mWhite) o.castShadow = true; });
   g.userData.limbs = { armL, armR, legL, legR };
@@ -489,7 +519,10 @@ function makeBat(color = 0x6a4f9a) {
   wR.position.set(0.3, 1.15, -0.05);
   const wL = new THREE.Mesh(wingGL, wingM);
   wL.position.set(-0.3, 1.15, -0.05);
-  g.add(body, belly, earL, earR, ey1, ey2, p1, p2, f1, f2, ie1, ie2, cl1, cl2, wR, wL);
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.23, 0.075, 8, 14), mBelly);
+  collar.rotation.x = Math.PI / 2;
+  collar.position.y = 0.78;
+  g.add(body, belly, collar, earL, earR, ey1, ey2, p1, p2, f1, f2, ie1, ie2, cl1, cl2, wR, wL);
   g.userData.wings = [wR, wL];
   return g;
 }
@@ -538,6 +571,11 @@ function makeWolf(color = 0x7d8ba0) {
   const tailTip = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), mCream);
   tailTip.position.set(0, -0.6, 0);
   tail.add(tailTip);
+  const ruff = new THREE.Mesh(new THREE.IcosahedronGeometry(0.3, 0), mCream);
+  ruff.scale.set(1.15, 0.9, 0.95);
+  ruff.position.set(0, 0.82, 0.5);
+  const clawG = new THREE.ConeGeometry(0.028, 0.09, 5);
+  const clawM = new THREE.MeshBasicMaterial({ color: 0x2a2a34 });
   const legG = new THREE.CapsuleGeometry(0.08, 0.28, 4, 8);
   legG.translate(0, -0.2, 0);
   const legs = [];
@@ -548,10 +586,16 @@ function makeWolf(color = 0x7d8ba0) {
     paw.scale.set(1, 0.7, 1.3);
     paw.position.set(0, -0.3, 0.04);
     l.add(paw);
+    for (let ci = -1; ci <= 1; ci++) {
+      const claw = new THREE.Mesh(clawG, clawM);
+      claw.position.set(ci * 0.05, -0.31, 0.15);
+      claw.rotation.x = Math.PI / 2;
+      l.add(claw);
+    }
     legs.push(l);
     g.add(l);
   });
-  g.add(body, mane, head, snout, nose, e1, e2, ey1, ey2, wf1, wf2, tail);
+  g.add(body, mane, ruff, head, snout, nose, e1, e2, ey1, ey2, wf1, wf2, tail);
   g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   g.userData.legs = legs;
   g.userData.tail = tail;
@@ -611,64 +655,111 @@ function makeGolem() {
 
 function makeKraken() {
   const g = new THREE.Group();
-  const mBody = new THREE.MeshStandardMaterial({ color: 0x5a3a8a, roughness: 0.45, metalness: 0.1 });
-  const mTent = toon(0x6a4a9a);
-  const mSucker = toon(0xb89ad8);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(1.15, 18, 14), mBody);
-  head.position.y = 3.2;
-  head.scale.set(1, 1.3, 1);
-  const finM = toon(0x43285e);
-  const finG = new THREE.ConeGeometry(0.45, 1.3, 4);
-  const fin1 = new THREE.Mesh(finG, finM);
-  fin1.position.set(0, 4.9, 0.1);
-  fin1.rotation.z = 0.55;
-  const fin2 = new THREE.Mesh(finG, finM);
-  fin2.position.set(0, 4.9, -0.1);
-  fin2.rotation.z = -0.55;
+  const mBody = new THREE.MeshStandardMaterial({ color: 0x6a4396, roughness: 0.5, metalness: 0.05 });
+  const mTent = toon(0x7a52a8);
+  const mSucker = toon(0xc9aee8);
+  const mFin = toon(0x452a68);
+  const mDark = toon(0x3a2454);
+
+  const puddleM = new THREE.MeshStandardMaterial({ color: 0x3f97d8, transparent: true, opacity: 0.55, roughness: 0.1, metalness: 0.2 });
+  const puddle = new THREE.Mesh(new THREE.CircleGeometry(3.4, 42), puddleM);
+  puddle.rotation.x = -Math.PI / 2;
+  puddle.position.y = 0.02;
+  puddle.receiveShadow = false;
+  g.add(puddle);
+
+  const ripples = [];
+  for (let i = 0; i < 3; i++) {
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.9, 1.0, 42),
+      new THREE.MeshBasicMaterial({ color: 0xaee2ff, transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.06;
+    ring.userData.off = i / 3;
+    g.add(ring);
+    ripples.push(ring);
+  }
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(1.5, 22, 16), mBody);
+  head.position.set(0, 1.42, -0.35);
+  head.scale.set(1.12, 0.92, 1.28);
+
+  const crestG = new THREE.ConeGeometry(0.42, 1.1, 4);
+  const crest1 = new THREE.Mesh(crestG, mFin);
+  crest1.position.set(0, 2.7, -0.5);
+  crest1.rotation.x = -0.5;
+  const crest2 = new THREE.Mesh(crestG, mFin);
+  crest2.position.set(0, 2.45, -1.15);
+  crest2.rotation.x = -1.1;
+  crest2.scale.setScalar(0.7);
+
   const eyeM = new THREE.MeshBasicMaterial({ color: 0xffd23a });
   const pupM = new THREE.MeshBasicMaterial({ color: 0x1a1a24 });
   [-1, 1].forEach((s) => {
-    const e = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), eyeM);
-    e.position.set(0.48 * s, 3.1, 0.88);
-    const p = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), pupM);
-    p.scale.set(0.5, 1.7, 0.5);
-    p.position.set(0.5 * s, 3.1, 1.05);
-    g.add(e, p);
+    const e = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 10), eyeM);
+    e.position.set(0.62 * s, 1.75, 1.05);
+    const pr = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), pupM);
+    pr.scale.set(0.55, 1.8, 0.5);
+    pr.position.set(0.66 * s, 1.75, 1.26);
+    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.16, 0.2), mDark);
+    brow.position.set(0.6 * s, 2.08, 1.02);
+    brow.rotation.z = 0.35 * s;
+    g.add(e, pr, brow);
   });
-  const beak = new THREE.Mesh(new THREE.SphereGeometry(0.36, 10, 8), toon(0x2a1a3a));
-  beak.scale.set(1.2, 0.7, 0.8);
-  beak.position.set(0, 2.4, 0.7);
+
+  const beak = new THREE.Mesh(new THREE.SphereGeometry(0.34, 10, 8), toon(0x2a1a3a));
+  beak.scale.set(1.15, 0.75, 0.9);
+  beak.position.set(0, 0.95, 0.95);
+
+  const toothM = new THREE.MeshBasicMaterial({ color: 0xe8e4ee });
+  [-0.14, 0, 0.14].forEach((x) => {
+    const th = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.16, 5), toothM);
+    th.position.set(x, 0.72, 1.16);
+    th.rotation.x = Math.PI;
+    g.add(th);
+  });
+
   const tentacles = [];
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2;
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * Math.PI * 2 + 0.22;
     const root = new THREE.Group();
-    root.position.set(Math.cos(a) * 0.85, 2.1, Math.sin(a) * 0.85);
-    root.rotation.x = 0.15;
-    root.rotation.z = Math.cos(a) * 0.2;
+    root.rotation.order = 'YXZ';
+    root.position.set(Math.cos(a) * 1.05, 0.55, Math.sin(a) * 1.05);
+    root.rotation.y = Math.PI / 2 - a;
     let parent = root;
     const segs = [];
     for (let sgi = 0; sgi < 5; sgi++) {
-      const len = 0.85 - sgi * 0.12;
-      const seg = new THREE.Mesh(new THREE.CapsuleGeometry(0.3 - sgi * 0.045, len, 4, 8), mTent);
-      seg.position.y = -(len / 2 + 0.08);
-      seg.rotation.x = 0.16;
+      const r = 0.34 - sgi * 0.052;
+      const len = 1.02 - sgi * 0.13;
+      const seg = new THREE.Group();
+      const mesh = new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 4, 10), mTent);
+      mesh.rotation.x = Math.PI / 2;
+      mesh.position.z = len / 2;
+      seg.add(mesh);
+      const su = new THREE.Mesh(new THREE.SphereGeometry(r * 0.24, 6, 6), mSucker);
+      su.position.set(0, r * 0.92, len * 0.55);
+      seg.add(su);
+      const next = new THREE.Group();
+      next.position.z = len + r * 0.35;
+      seg.add(next);
       parent.add(seg);
       segs.push(seg);
-      const sucker = new THREE.Mesh(new THREE.SphereGeometry(0.065, 6, 6), mSucker);
-      sucker.position.set(0, 0, 0.26 - sgi * 0.04);
-      seg.add(sucker);
-      const next = new THREE.Group();
-      next.position.y = -(len + 0.16);
-      seg.add(next);
       parent = next;
     }
+    segs.forEach((sg, j) => {
+      sg.userData.baseX = j === 0 ? 0.06 : (j % 2 ? -0.14 : 0.1);
+      sg.rotation.x = sg.userData.baseX;
+    });
     g.add(root);
     tentacles.push({ root, segs });
   }
-  g.add(head, fin1, fin2, beak);
-  g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+
+  g.add(head, crest1, crest2, beak);
+  g.traverse((o) => { if (o.isMesh && o.material !== puddleM) o.castShadow = true; });
   g.userData.tentacles = tentacles;
   g.userData.head = head;
+  g.userData.ripples = ripples;
   return g;
 }
 
@@ -1270,7 +1361,7 @@ const MONSTER_TYPES = {
   bat: { name: 'Morcego Sombrio', hp: 26, atk: 11, def: 1, xp: 22, gold: 11, color: 0x6a4f9a },
   wolf: { name: 'Lobo da Névoa', hp: 48, atk: 14, def: 4, xp: 38, gold: 18, color: 0x8d99a6 },
   golem: { name: 'Guardião de Pedra', hp: 170, atk: 20, def: 8, xp: 200, gold: 150, color: 0x8f8578, boss: true, modelScale: 1.15 },
-  kraken: { name: 'Kraken do Lago', hp: 280, atk: 25, def: 9, xp: 340, gold: 280, color: 0x5a3a8a, boss: true, modelScale: 1.35 },
+  kraken: { name: 'Kraken do Lago', hp: 280, atk: 25, def: 9, xp: 340, gold: 280, color: 0x5a3a8a, boss: true, modelScale: 1.15 },
 };
 
 let monsterSeq = 0;
@@ -1309,7 +1400,7 @@ const player = {
 };
 const inv = { potion: 1, ether: 0 };
 
-const playerModel = makeHuman({ shirt: 0x2f9e5f, pants: 0x35507a, hair: 0x3a2c1a, hat: 'bandana', sword: true });
+const playerModel = makeHuman({ shirt: 0x2f9e5f, pants: 0x35507a, hair: 0x3a2c1a, hat: 'bandana', sword: true, scarf: 0xc93a3a, iris: 0x2e8f5a });
 playerModel.position.set(SPAWN.x, 0, SPAWN.z);
 scene.add(playerModel);
 
@@ -1660,7 +1751,9 @@ async function startBattle(monsterRef) {
   await tween(0.4, (k) => { battle.enemyModel.position.y = 8 * (1 - k) * (1 - k); });
   battle.enemyModel.position.y = 0;
   spawnBurst(battle.enemyModel.position.clone().add(new THREE.Vector3(0, 0.4, 0)), {
-    count: 22, color: 0xaab4c8, speed: 4, size: 0.4, life: 0.5, gravity: 6,
+    count: battle.enemyType === 'kraken' ? 40 : 22,
+    color: battle.enemyType === 'kraken' ? 0x7ec8f2 : 0xaab4c8,
+    speed: battle.enemyType === 'kraken' ? 5.5 : 4, size: 0.45, life: 0.6, gravity: 6,
   });
   addShake(0.5);
   await sleep(300);
@@ -1726,10 +1819,17 @@ function updateBattleIdle() {
     } else if (type === 'kraken') {
       const tents = model.userData.tentacles;
       if (tents) tents.forEach((tn, i) => {
-        tn.root.rotation.x = Math.sin(t * 1.3 + i * 1.1) * 0.16;
-        tn.root.rotation.z = Math.cos(t * 1.1 + i * 1.4) * 0.16;
+        tn.root.rotation.x = Math.sin(t * 1.2 + i * 0.9) * 0.08;
+        tn.segs.forEach((sg, j) => { sg.rotation.x = sg.userData.baseX + Math.sin(t * 1.8 + i * 1.3 + j * 0.8) * 0.05; });
       });
-      model.position.y = Math.sin(t * 1.6) * 0.15;
+      const hd = model.userData.head;
+      if (hd) hd.position.y = 1.42 + Math.sin(t * 1.5) * 0.07;
+      (model.userData.ripples || []).forEach((rp) => {
+        const k = (t * 0.4 + rp.userData.off) % 1;
+        rp.scale.setScalar(0.5 + k * 3.1);
+        rp.material.opacity = 0.42 * (1 - k);
+      });
+      model.position.y = 0;
     }
   }
   if (battle.awaitingInput) {
@@ -2191,54 +2291,61 @@ async function golemSlam() {
 
 async function krakenWhip() {
   const e = battle.enemy;
-  setBattleMsg('O Kraken chicoteia seus tentáculos!');
-  const tents = battle.enemyModel.userData.tentacles || [];
-  await tween(0.32, (k) => tents.forEach((tn, i) => {
-    tn.root.rotation.x = -1.3 * easeOut(k) * (i % 2 ? 1 : 0.55);
-  }));
-  await tween(0.14, (k) => tents.forEach((tn) => { tn.root.rotation.x = -1.3 + 2.2 * k; }));
-  const hit = playerModel.position.clone().add(new THREE.Vector3(0, 1.3, 0));
-  const dmg = Math.round(calcDamage(e.atk, player.def, 1.3));
-  hurtPlayer(dmg);
+  setBattleMsg('O Kraken lança um jato de água fervente!');
+  const from = battle.enemyModel.position.clone().add(new THREE.Vector3(0, 1.6, 0));
+  const to = playerModel.position.clone().add(new THREE.Vector3(0, 1.1, 0));
+  const jetM = new THREE.MeshBasicMaterial({ color: 0x7ec8f2, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false });
+  const blobs = [];
+  for (let i = 0; i < 5; i++) {
+    const b = new THREE.Mesh(new THREE.SphereGeometry(0.34 - i * 0.045, 10, 8), jetM);
+    b.scale.set(1, 1.7, 1);
+    b.visible = false;
+    scene.add(b);
+    blobs.push(b);
+  }
+  sfx.fire();
+  const ctrl = from.clone().lerp(to, 0.45).add(new THREE.Vector3(0, 2.4, 0));
+  await tween(0.5, (k) => {
+    blobs.forEach((b, i) => {
+      let kk = (k - i * 0.08) / 0.68;
+      kk = Math.max(0, Math.min(1, kk));
+      const a = from.clone().lerp(ctrl, kk);
+      const c = ctrl.clone().lerp(to, kk);
+      b.position.copy(a.lerp(c, kk));
+      b.visible = kk > 0.01;
+    });
+    if (Math.random() < 0.7) spawnBurst(blobs[0].position, { count: 2, color: 0x9adcf8, speed: 1.5, size: 0.35, life: 0.4, gravity: 3 });
+  });
+  blobs.forEach((b) => scene.remove(b));
+  spawnBurst(to, { count: 34, color: 0x7ec8f2, speed: 5.5, size: 0.45, life: 0.6, gravity: 5 });
+  spawnBurst(to, { count: 14, color: 0xd8f2ff, speed: 3, size: 0.5, life: 0.8, gravity: 2 });
+  addShake(0.85);
   sfx.crit();
-  spawnBurst(hit, { count: 26, color: 0x6fb8e8, speed: 5.5, size: 0.4, life: 0.5, gravity: 6 });
-  addShake(0.9);
+  const dmg = Math.round(calcDamage(e.atk, player.def, 1.25));
+  hurtPlayer(dmg);
   popupAt(playerModel.position, '-' + dmg, '#7db4ff');
-  await tween(0.45, (k) => tents.forEach((tn) => { tn.root.rotation.x = 0.9 * (1 - k); }));
-  await sleep(420);
+  await sleep(520);
 }
 
-async function krakenInk() {
+async function krakenSlaps() {
   const e = battle.enemy;
-  setBattleMsg('O Kraken cospe um jato de tinta corrosiva!');
-  const from = battle.enemyModel.position.clone().add(new THREE.Vector3(0, 3.2, 0));
-  const to = playerModel.position.clone().add(new THREE.Vector3(0, 1.2, 0));
-  const orb = new THREE.Mesh(
-    new THREE.SphereGeometry(0.35, 12, 10),
-    new THREE.MeshBasicMaterial({
-      color: 0x3a1a5a, transparent: true, opacity: 0.92,
-      blending: THREE.AdditiveBlending, depthWrite: false,
-    })
-  );
-  orb.position.copy(from);
-  scene.add(orb);
-  sfx.fire();
-  const ctrl = from.clone().lerp(to, 0.5).add(new THREE.Vector3(0, 2, 0));
-  await tween(0.5, (k) => {
-    const a = from.clone().lerp(ctrl, k);
-    const b = ctrl.clone().lerp(to, k);
-    orb.position.copy(a.lerp(b, k));
-    spawnBurst(orb.position, { count: 3, color: 0x7a3adf, speed: 1.2, size: 0.4, life: 0.5, gravity: -0.5 });
-  });
-  scene.remove(orb);
-  spawnBurst(to, { count: 40, color: 0x7a3adf, speed: 6, size: 0.5, life: 0.7, gravity: 4 });
-  spawnBurst(to, { count: 18, color: 0x2a1040, speed: 3.5, size: 0.55, life: 0.9, gravity: 2 });
-  addShake(0.8);
-  sfx.crit();
-  const dmg = Math.round(calcDamage(e.atk, player.def, 1.2));
-  hurtPlayer(dmg);
-  popupAt(playerModel.position, '-' + dmg, '#b08aff');
-  await sleep(550);
+  setBattleMsg('O Kraken desce uma saraivada de patadas!');
+  const tents = battle.enemyModel.userData.tentacles || [];
+  const hit = playerModel.position.clone().add(new THREE.Vector3(0, 1.2, 0));
+  for (let s = 0; s < 3; s++) {
+    const tn = tents[(s * 2 + 1) % tents.length];
+    if (!tn) break;
+    await tween(0.18, (k) => { tn.root.rotation.x = -1.5 * easeOut(k); });
+    await tween(0.12, (k) => { tn.root.rotation.x = -1.5 + 2.3 * k; });
+    const dmg = Math.round(calcDamage(e.atk, player.def, 0.5));
+    hurtPlayer(dmg);
+    sfx.hit();
+    spawnBurst(hit, { count: 16, color: 0x9adcf8, speed: 4, size: 0.35, life: 0.45, gravity: 5 });
+    addShake(0.5);
+    popupAt(playerModel.position, '-' + dmg, '#7db4ff');
+    await tween(0.32, (k) => { tn.root.rotation.x = 0.8 * (1 - k); });
+  }
+  await sleep(400);
 }
 
 async function krakenCrush() {
@@ -2246,8 +2353,8 @@ async function krakenCrush() {
   setBattleMsg('Os tentáculos do Kraken envolvem você!');
   const tents = battle.enemyModel.userData.tentacles || [];
   await tween(0.4, (k) => tents.forEach((tn, i) => {
-    tn.root.rotation.x = 1.5 * easeOut(k);
-    tn.segs.forEach((sg, j) => { sg.rotation.x = 0.16 + 0.1 * Math.sin(k * Math.PI + j); });
+    tn.root.rotation.x = -1.15 * easeOut(k);
+    tn.segs.forEach((sg, j) => { sg.rotation.x = sg.userData.baseX + 0.1 * Math.sin(k * Math.PI + j); });
   }));
   const hit = playerModel.position.clone().add(new THREE.Vector3(0, 1.2, 0));
   tween(0.5, (k) => {
@@ -2260,7 +2367,7 @@ async function krakenCrush() {
   addShake(1.0);
   popupAt(playerModel.position, '-' + dmg, '#b08aff');
   await sleep(500);
-  await tween(0.5, (k) => tents.forEach((tn) => { tn.root.rotation.x = 1.5 * (1 - k); }));
+  await tween(0.5, (k) => tents.forEach((tn) => { tn.root.rotation.x = -1.15 * (1 - k); }));
   await sleep(350);
 }
 
@@ -2270,8 +2377,8 @@ async function enemyTurn() {
   if (e.boss) {
     if (battle.enemyType === 'kraken') {
       const roll = Math.random();
-      if (roll < 0.38) await krakenWhip();
-      else if (roll < 0.7) await krakenInk();
+      if (roll < 0.36) await krakenWhip();
+      else if (roll < 0.72) await krakenSlaps();
       else await krakenCrush();
     } else {
       const roll = Math.random();
@@ -2320,7 +2427,7 @@ async function doAction(act) {
 
 async function tryFlee() {
   if (battle.enemy.boss) {
-    setBattleMsg('O Guardião bloqueia sua fuga!');
+    setBattleMsg(battle.enemyType === 'kraken' ? 'Os tentáculos bloqueiam sua fuga!' : 'O Guardião bloqueia sua fuga!');
     await sleep(900);
     await enemyTurn();
     return;
@@ -2621,7 +2728,7 @@ function updateEntities(dt) {
     if (m.type === 'kraken') {
       const dx = m.model.position.x - POND.x, dz = m.model.position.z - POND.z;
       const dd = Math.hypot(dx, dz) || 1;
-      const maxR = POND.r + 3.2;
+      const maxR = POND.r * 0.78;
       if (dd > maxR) {
         m.model.position.x = POND.x + (dx / dd) * maxR;
         m.model.position.z = POND.z + (dz / dd) * maxR;
@@ -2669,15 +2776,22 @@ function updateEntities(dt) {
       const tt = performance.now() * 0.001;
       const tents = m.model.userData.tentacles;
       if (tents) tents.forEach((tn, i) => {
-        tn.root.rotation.x = Math.sin(tt * 1.3 + i * 1.1) * 0.18;
-        tn.root.rotation.z = Math.cos(tt * 1.1 + i * 1.4) * 0.18;
+        tn.root.rotation.x = Math.sin(tt * 1.2 + i * 0.9) * 0.08;
+        tn.segs.forEach((sg, j) => { sg.rotation.x = sg.userData.baseX + Math.sin(tt * 1.8 + i * 1.3 + j * 0.8) * 0.05; });
       });
-      m.model.position.y = Math.sin(tt * 1.5) * 0.2 + 0.1;
+      const hd = m.model.userData.head;
+      if (hd) hd.position.y = 1.42 + Math.sin(tt * 1.5) * 0.07;
+      (m.model.userData.ripples || []).forEach((rp) => {
+        const k = (tt * 0.4 + rp.userData.off) % 1;
+        rp.scale.setScalar(0.5 + k * 3.1);
+        rp.material.opacity = 0.42 * (1 - k);
+      });
+      m.model.position.y = 0;
       m.chipT = (m.chipT || rand(1, 3)) - dt;
       if (m.chipT <= 0) {
         m.chipT = rand(0.8, 2);
-        spawnBurst(m.model.position.clone().add(new THREE.Vector3(rand(-2.2, 2.2), 0.4, rand(-2.2, 2.2))), {
-          count: 4, color: 0x6fb8e8, speed: 2, size: 0.3, life: 0.6, gravity: 6,
+        spawnBurst(m.model.position.clone().add(new THREE.Vector3(rand(-2.2, 2.2), 0.3, rand(-2.2, 2.2))), {
+          count: 4, color: 0x7ec8f2, speed: 1.6, size: 0.28, life: 0.5, gravity: 4,
         });
       }
     }
