@@ -3880,7 +3880,6 @@ function golemIdleAnim(model, t, awake = true) {
   }
 }
 
-async 
 function slimekingIdleAnim(model, t) {
   const b = model.userData.body;
   if (b) {

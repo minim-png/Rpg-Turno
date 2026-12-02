@@ -248,3 +248,11 @@ Dono via "v3.4" no titulo (vem do index.html) mas rodava o game.js VELHO (cache 
 do navegador; o script era chamado sem versao na URL). FIX: cache-busting —
 `game.js?v=35` e `style.css?v=35` no index.html. REGRA: cada nova versao precisa bumpar
 esse ?v= junto com o titulo. APK (Capacitor) nao sofre desse problema (arquivos locais).
+
+
+## CRITICO RESOLVIDO (v3.6): jogo morto - dangling async
+Corte do golemAwaken deixou um 'async' orfao na linha (a declaracao era 'async function golemAwaken()').
+Um identifier 'async' solitario compila (passou no node --check) mas da ReferenceError no runtime do
+modulo -> TODOS os botoes mortos (novo jogo/continuar), no link E no APK. FIX: removido.
+PROTECAO NOVA: teste de fumaca em Node com stubs de DOM/WebGL que roda o modulo inteiro e simula o
+clique em Novo Jogo. Toda atualizacao precisa passar nele antes do push (copia dev: smoke-test.mjs).
