@@ -8062,8 +8062,8 @@ function buildGateDoors() {
     grp.rotation.y = -(ga + Math.PI / 2); // X = tangencial (mesmo eixo da verga)
     const doors = [];
     for (const s of [-1, 1]) {
-      const dg = new THREE.BoxGeometry(5.9, 8.0, 0.45);
-      dg.translate(-s * 2.95, 4.0, 0); // FIX v3.24: a folha cresce PRO CENTRO (antes crescia pra fora = portao 'aberto')
+      const dg = new THREE.BoxGeometry(5.9, 9.0, 0.45); // v3.25: 9.0 de altura = mesma da muralha (antes 8.0 deixava fresta de 1m no topo do vao)
+      dg.translate(-s * 2.95, 4.5, 0); // FIX v3.24: a folha cresce PRO CENTRO (antes crescia pra fora = portao 'aberto'); v3.25: y 4.5 = base no chao, topo em 9.0
       const d = new THREE.Mesh(dg, doorM);
       d.position.set(s * 5.9, 0, 0);
       d.castShadow = d.receiveShadow = true;
@@ -8142,7 +8142,8 @@ async function travelToVillage(inside) {
       );
     }
     // portao fecha atras do player (folhas voltam pra dobradica)
-    if (bg.doors) tween(0.55, (k) => { for (const d of bg.doors) d.rotation.y = 1.5 * (1 - k); });
+    if (bg.doors) tween(0.55, (k) => { for (const d of bg.doors) d.rotation.y = 1.5 * (1 - k); })
+      .then(() => { for (const d of bg.doors) d.rotation.y = 0; }); // v3.25 cinto de seguranca: porta FECHADA de verdade no fim, sempre
   }
   updateHud();
   await sleep(60);
