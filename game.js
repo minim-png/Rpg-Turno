@@ -3963,8 +3963,7 @@ function buildPropsGlb() {
     // FASE 2: o mago carrega DEPOIS do boot (GLB async) — entra direto na regiao
     // da vila: some fora dela e o interact nasce desligado se estivermos no mundo
     villageAdd(holder);
-    holder.visible = curRegion === 'vila' || buildMode; // nasce na regiao certa (boot ja passou)
-    interactables.push({ kind: 'npc', npc, x: VILLAGE.x + 5, z: VILLAGE.z - 8, label: 'Falar com o Mago', r: 2.6, reg: 'vila', off: curRegion !== 'vila' });
+    interactables.push({ kind: 'npc', npc, x: VILLAGE.x + 5, z: VILLAGE.z - 8, label: 'Falar com o Mago', r: 2.6, reg: 'vila' });
   });
 }
 
@@ -7981,7 +7980,7 @@ function buildVillageDeco() {
 }
 
 // ======================================================================
-// FASE 2 (v3.22): VILA COMO REGIAO SEPARADA — estilo Ocarina of Time.
+// FASE 2 (v3.22, ajuste v3.23): VILA COMO REGIAO SEPARADA — estilo Ocarina of Time.
 // Fora da vila TUDO dela some (muralha, casas, NPCs, colisores) = o peso
 // sai do mapa principal (perf). MESMA grade de coordenadas: save, minimapa
 // e modo construcao intactos. Portoes FECHADOS: so entra/sai interagindo,
@@ -7996,24 +7995,51 @@ const GATE_R = 36;         // raio da muralha
 function villageAdd(o) { scene.add(o); villageStatics.push(o); }
 
 function applyRegion() {
-  // no MODO CONSTRUCAO a vila fica sempre visivel (editar de longe tb vale)
+  // v3.23 (dono): a vila NAO fica invisivel — muralha/casas/NPCs continuam visiveis
+  // de fora (ela existe no mundo, da pra ver tudo de longe). O que separa os
+  // ambientes e o PORTAO DE MADEIRA fechado: so entra/sai interagindo (E).
+  // NPCs continuam sem pensar enquanto o player esta fora (perf, tudo dentro da
+  // muralha mesmo). Colisores ficam SEMPRE ligados = nada de entrar no invisivel.
   const inV = curRegion === 'vila' || (typeof buildMode !== 'undefined' && buildMode);
-  for (const o of villageStatics) o.visible = inV;
-  for (const c of colliders) if (c.reg === 'vila') c.off = !inV;
-  for (const it of interactables) if (it.reg === 'vila') it.off = !inV;
   for (const it of gateList) it.label = inV ? 'Sair da vila' : 'Entrar na vila';
   for (const b of BUILD_ITEMS) {
     if (!b.holder) continue;
-    if (Math.hypot(b.holder.position.x - VILLAGE.x, b.holder.position.z - VILLAGE.z) < 44) {
-      b.vreg = 'vila';
-      b.holder.visible = inV;
-      if (b.collider) b.collider.off = !inV;
-      if (b.interact) b.interact.off = !inV;
-    } else b.vreg = 'mundo';
+    b.vreg = Math.hypot(b.holder.position.x - VILLAGE.x, b.holder.position.z - VILLAGE.z) < 44 ? 'vila' : 'mundo';
   }
   for (const npc of npcs) {
-    if (npc.vreg !== 'vila') continue;
-    npc.model.visible = inV;
+    if (npc.vreg === 'vila') npc.model.visible = true;
+  }
+}
+
+// ---------- Portoes de madeira (visiveis, fechados, sem atravessar nada) ----------
+const gateDoors = [];
+function buildGateDoors() {
+  const doorM = mat(0x7a5230, { map: TEX.bark });
+  const bandM = mat(0x4a3423);
+  for (const ga of VILLAGE_GATES) {
+    const gx = Math.cos(ga) * GATE_R, gz = VILLAGE.z + Math.sin(ga) * GATE_R;
+    const grp = new THREE.Group();
+    grp.position.set(gx, 0, gz);
+    grp.rotation.y = -(ga + Math.PI / 2); // X = tangencial (mesmo eixo da verga)
+    const doors = [];
+    for (const s of [-1, 1]) {
+      const dg = new THREE.BoxGeometry(5.9, 8.0, 0.45);
+      dg.translate(s * 2.95, 4.0, 0); // pivo na DOBRADICA (borda encosta na face do pilar)
+      const d = new THREE.Mesh(dg, doorM);
+      d.position.set(s * 5.9, 0, 0);
+      d.castShadow = d.receiveShadow = true;
+      for (const by of [2.3, 5.6]) { // travessas de ferro
+        const band = new THREE.Mesh(new THREE.BoxGeometry(5.9, 0.26, 0.56), bandM);
+        band.position.set(s * 2.95, by, 0);
+        d.add(band);
+      }
+      grp.add(d);
+      doors.push(d);
+    }
+    scene.add(grp);
+    const it = gateList.find((g) => g.ga === ga);
+    if (it) it.doors = doors; // o travel abre/fecha as folhas do portao certo
+    gateDoors.push({ ga, doors });
   }
 }
 
@@ -8030,6 +8056,7 @@ function initVillageGates() {
 
 function initVillageRegion() {
   initVillageGates();
+  buildGateDoors();
   for (const c of colliders) {
     if (c.reg) continue;
     if (Math.hypot(c.x - VILLAGE.x, c.z - VILLAGE.z) < 44) c.reg = 'vila';
@@ -8052,6 +8079,9 @@ async function travelToVillage(inside) {
   travelLock = true;
   state = 'travel'; // congela updates (igual 'map'/'menu')
   sfx.select();
+  // v3.23: portao de madeira ABRE durante o fade (folhas giram na dobradica)
+  const bgd = gateList.find((g) => Math.hypot(playerModel.position.x - g.x, playerModel.position.z - g.z) < 8 && g.doors);
+  if (bgd) tween(0.45, (k) => { for (const d of bgd.doors) d.rotation.y = 1.5 * k; });
   await fadeOut(420);
   curRegion = inside ? 'vila' : 'mundo';
   applyRegion();
@@ -8064,6 +8094,16 @@ async function travelToVillage(inside) {
   if (bg) {
     const rr = inside ? GATE_R - 4.5 : GATE_R + 4.5;
     playerModel.position.set(Math.cos(bg.ga) * rr, 0, VILLAGE.z + Math.sin(bg.ga) * rr);
+    // v3.23: o cavalo atravessa o portao JUNTO (montado ou esperando do lado de fora)
+    if (horseState && horseState.model) {
+      horseState.model.position.set(
+        playerModel.position.x - Math.sin(bg.ga) * 2.4,
+        0,
+        playerModel.position.z + Math.cos(bg.ga) * 2.4
+      );
+    }
+    // portao fecha atras do player (folhas voltam pra dobradica)
+    if (bg.doors) tween(0.55, (k) => { for (const d of bg.doors) d.rotation.y = 1.5 * (1 - k); });
   }
   updateHud();
   await sleep(60);

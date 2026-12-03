@@ -945,3 +945,12 @@ pelo dono: "com calma e testando cada transição antes de avançar").
 - **Árvores:** exclusão ampliada para 6m além da muralha (nada colado nela, nada de colisor invisível fora da região).
 - **Testes:** suíte v322 nova com 39 provas (boot descarregado, barreira empurrando, entrar/sair com teleport do lado certo, labels Entrar/Sair, mago async, modo construção, interactables on/off) — TODAS PASSARAM; v317/v318/v319 seguem passando; smoke test OK.
 - **Fase 3 (futura):** dividir o resto do campo (floresta, pântano, montanha) em regiões — vai precisar de seeds determinísticos pro scatter (rand() muda a cada load).
+
+## v3.23 — AJUSTE DA FASE 2 (feedback do dono depois de testar)
+O dono salvou, saiu e voltou: o save funcionou ✅, mas a v3.22 não ficou como ele queria:
+1. **"Quando eu apertei pra sair, ela ficou invisível"** → CORRIGIDO: a vila NUNCA mais fica invisível. Muralha, casas, NPCs continuam visíveis de fora (ela existe no mundo). O que separa os ambientes agora é SÓ o portão fechado. Colisores da vila SEMPRE ligados (nada de entrar no invisível e pegar o cavalo dentro kkkk).
+2. **Portões de madeira VISÍVEIS** → 4 portões duplos novos (marrom 0x7a5230 com textura de casca + 2 travessas de ferro cada), 2 folhas de 5,9×8,0 por portão com pivô na DOBRADIÇA (borda encosta exata na face do pilar — sem atravessar nada, vão entre pilares é 11,8 e as folhas somam 11,8). No travel, as folhas ABREM girando na dobradiça durante o fade escuro e FECHAM atrás do player.
+3. **"O cavalo continuou no local"** → CORRIGIDO: o cavalo atravessa o portão JUNTO (aparece 2,4m ao lado do player do lado certo, montado ou esperando).
+4. **Build permanente no "Novo Jogo"** → já existia (loadBuildOverrides roda no boot +1,5s e a cada edição salva no localStorage) — PROVADO com teste de import do zero: seed salvo → boot → casa no lugar certo → "Novo Jogo" → CONTINUA no lugar. 4/4 provas.
+- Suíte v3.23: 22 provas (portões fechados bloqueando, folhas abrindo 1.5 rad e fechando, cavalo junto, vila visível dos dois lados, labels) TODAS PASSARAM; v317/v318/v319 + smoke seguem verdes.
+- Nota de perf: com a vila sempre visível, o ganho de FPS da fase 2 fica por conta dos NPCs não pensarem fora dela + frustum culling (a vila é pequena); a fase 3 (regiões do campo) é quem vai dar o ganho grande.
