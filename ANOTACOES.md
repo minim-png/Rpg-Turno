@@ -533,3 +533,52 @@ CAUSAS RAIZ ACHADAS (aprendizado: testar clone/cache!):
 - PROCESSO (pra nunca mais): o smoke-test.mjs importa `/tmp/smoke/game.js` — SEMPRE
   `cp game.js /tmp/smoke/` antes de rodar, senao ele testa copia velha (foi o que
   deixou o bug vazar no v3.13).
+
+## v3.13.2 — Rei Slime (causa raiz PROVADA), pedra fluida, vila alinhada, FPS adaptativo
+
+### Rei dos Slimes INVISIVEL — causa raiz provada com three.js real (headless)
+- Diagnostico: harness node + three 0.160 REAL (/tmp/skreal) instanciando o mundo;
+  inspecao do modelo do rei: `children: 0` — o grupo estava VAZIO.
+- CAUSA: em makeSlimeKing TODAS as pecas eram filhas do `body` (corpo, coroa, ombreiras,
+  espada, rosto) mas o `body` NUNCA era adicionado ao grupo `g` (nao existia `g.add(body)`).
+  Grupo sem filhos = rei 100% invisivel, no mundo E na batalha. Nao era material nem escala.
+- FIX: `g.add(body);` antes do traverse de sombras. Prova pos-fix: children=1, 29 meshes
+  renderizaveis, bbox mundo 5.0x4.9x3.8 no spawn (60,420), 150 quadros sem erro.
+- Mantido o modelo voxel medieval (coroa + ombreiras + espada + cara medonha) — o dono
+  nunca chegou a VE-lo; se nao gostar, ai sim trocamos pelo gosma antigo.
+
+### Pedra/arremesso fluido (golem + ciclope) e braco ESQUERDO
+- Reclamacao: "pedra nasce rapido, sobe rapido, braco lanca mais rapido ainda — parece
+  delay e animacao travada".
+- trollBoulder: CICLOPE AGORA ARREMESSA COM O BRACO ESQUERDO (o livre; o do porrete fica
+  em repouso) — crouch Arm_R->Arm_L (z espelhado), Hand_R->Hand_L, windup/swing Arm_L.
+  Ritmo: agachar 0.45->0.8s, pedra crescendo 0.4->0.9s, pedra subindo pra mao 0.28->0.55s,
+  windup-lerp 0.12->0.25s + PAUSA de mira 280ms, swing 0.16->0.32s, arco 0.55->0.85s.
+  Easing easeInOut na subida/descida do corpo e na pedra (sem linear seco).
+- golemThrow: mesmos tempos (crescer 0.85s, subir 0.55s, pausa 280ms, swing 0.32s, arco 0.8s).
+  Golem mantem braco direito (reclamacao de lado era so do ciclope).
+
+### Vila: rotacoes das construcoes corrigidas (metodo, nao chute)
+- Descoberta: TODOS os GLBs das construcoes tem rotacao -90graus X "assada" no node
+  (Z-up->Y-up, escala 100). Render de diagnostico ANTES de aplicar o transform do node
+  dava porta no lugar errado (foi o que confundiu as heuristicas anteriores).
+- Render pixel-true COM o transform aplicado (PIL, triangulos + cor da textura):
+  house1, house2 e stable tem PORTA/ENTRADA no +Z local. Logo a formula do anel
+  (rotY = atan2(-hx, VILLAGE.z - hz), que aponta +Z pro centro) esta CORRETA.
+- As tortas eram as rotacoes MANUAIS: barracks estava 35 graus fora, stable idem, mill/
+  bell_tower/markets/benches/cart arbitrarios. Todas recalculadas apontando a face +Z
+  (porta) pro poco (vila) ou pro centro da fazenda:
+  bell_tower 0.4->-0.62, inn 1.8->1.7, barracks -1.8->-1.19, markets 0.3/-0.6->-2.27/2.27,
+  benches 1.2/-1.9->-2.68/2.68, cart 0.8->-2.26, mill 0.5->-1.08, stable 1.6->2.21.
+- Prints deste turno visualizadas e APAGADAS (privacidade).
+
+### FPS baixo — resolucao adaptativa + throttle de minimapa
+- Resolucao adaptativa: media de FPS (janela 2s). fpsAvg < 27 -> pixelRatio -0.15 (min
+  0.55); fpsAvg > 45 -> sobe +0.10 ate o teto (touch 1.25 / desktop 1.75). Celular fraco
+  perde resolucao ANTES de perder jogabilidade; tela boa recupera nitidez sozinha.
+- Minimapa 2D desenhado todo frame (custo real em mobile) -> throttle 0.12s (8x/s).
+
+### Pendente (proximo turno)
+- Dono conferir: rei slime VISIVEL (e se curte o modelo medieval), pedra fluida, braco
+  esquerdo do ciclope, fachadas da vila (se alguma casa do anel ainda parecer virada,
+  e flip de 180 graus — com modo construtor fica facil confirmar).

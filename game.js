@@ -1651,6 +1651,7 @@ function makeSlimeKing() {
   // mantida por compatibilidade com o idle que pulsa userData.drips
   const drips = [];
 
+  g.add(body); // FIX v3.13.2: o corpo nunca era adicionado ao grupo -> rei 100% invisivel (prova headless: children=0)
   g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   g.userData.body = body;
   g.userData.crown = crown;
@@ -3594,17 +3595,17 @@ async function placeGltf(url, x, z, targetH, rotY = 0, opts = {}) {
 // casas no anel r26. Nada no meio do caminho, nada em cima de plantacao/celeiro.
 function buildPropsGlb() {
   // VILA
-  placeGltf('models/bell_tower.glb', VILLAGE.x + 10, VILLAGE.z - 14, 10, 0.4, { r: 2.2 });
-  placeGltf('models/inn.glb', VILLAGE.x - 15, VILLAGE.z + 2, 8.0, 1.8, { collide: true, camBlocker: true });
-  placeGltf('models/barracks.glb', VILLAGE.x + 15, VILLAGE.z - 6, 6.5, -1.8, { collide: true, camBlocker: true });
-  placeGltf('models/market.glb', VILLAGE.x + 6, VILLAGE.z + 5, 2.6, 0.3, { r: 0.8 });
-  placeGltf('models/market.glb', VILLAGE.x - 6, VILLAGE.z + 5, 2.6, -0.6, { r: 0.8 });
-  placeGltf('models/bench.glb', VILLAGE.x + 4, VILLAGE.z + 8, 0.75, 1.2, { r: 0.4 });
-  placeGltf('models/bench.glb', VILLAGE.x - 4, VILLAGE.z + 8, 0.75, -1.9, { r: 0.4 });
-  placeGltf('models/cart.glb', VILLAGE.x + 11, VILLAGE.z + 9, 1.6, 0.8, { r: 0.7 });
+  placeGltf('models/bell_tower.glb', VILLAGE.x + 10, VILLAGE.z - 14, 10, -0.62, { r: 2.2 }); // v3.13.2: face +Z pro poco
+  placeGltf('models/inn.glb', VILLAGE.x - 15, VILLAGE.z + 2, 8.0, 1.7, { collide: true, camBlocker: true });
+  placeGltf('models/barracks.glb', VILLAGE.x + 15, VILLAGE.z - 6, 6.5, -1.19, { collide: true, camBlocker: true });
+  placeGltf('models/market.glb', VILLAGE.x + 6, VILLAGE.z + 5, 2.6, -2.27, { r: 0.8 });
+  placeGltf('models/market.glb', VILLAGE.x - 6, VILLAGE.z + 5, 2.6, 2.27, { r: 0.8 });
+  placeGltf('models/bench.glb', VILLAGE.x + 4, VILLAGE.z + 8, 0.75, -2.68, { r: 0.4 });
+  placeGltf('models/bench.glb', VILLAGE.x - 4, VILLAGE.z + 8, 0.75, 2.68, { r: 0.4 });
+  placeGltf('models/cart.glb', VILLAGE.x + 11, VILLAGE.z + 9, 1.6, -2.26, { r: 0.7 });
   // FAZENDA: moinho/estabulo FORA do nucleo (celeiro, silo, plantacao e fardos ja ocupam o centro)
-  placeGltf('models/mill.glb', FARM.x + 26, FARM.z - 14, 9.5, 0.5, { collide: true, camBlocker: true });
-  placeGltf('models/stable.glb', FARM.x - 24, FARM.z + 18, 6.0, 1.6, { collide: true, camBlocker: true });
+  placeGltf('models/mill.glb', FARM.x + 26, FARM.z - 14, 9.5, -1.08, { collide: true, camBlocker: true });
+  placeGltf('models/stable.glb', FARM.x - 24, FARM.z + 18, 6.0, 2.21, { collide: true, camBlocker: true });
   // OUTROS
   placeGltf('models/gazebo.glb', POND.x + POND.r + 5, POND.z + 4, 3.6, 0.8, { r: 1.2 });
   // house3 (cabana ao lado das ruinas) REMOVIDA pelo dono: "pq tem uma casa ali????"
@@ -5319,10 +5320,11 @@ async function golemThrow() {
   spawnBurst(formPos, { count: 14, color: 0xb0a898, speed: 2.6, size: 0.24, life: 0.5, gravity: 4 });
   sfx.select();
   const pose = await posePromise;
-  await tween(0.4, (k) => {
-    rock.scale.setScalar(0.06 + k * 0.94);
-    rock.rotation.set(k * 1.1, k * 1.6, 0);
-    rock.position.y = formPos.y + k * 0.9;
+  await tween(0.85, (k) => {
+    const kk = easeInOut(k);
+    rock.scale.setScalar(0.06 + kk * 0.94);
+    rock.rotation.set(kk * 1.1, kk * 1.6, 0);
+    rock.position.y = formPos.y + kk * 0.9;
   });
   // 2) levanta E a rocha sobe pra mão AO MESMO TEMPO
   const hand = gltfBone(model, 'Hand_R');
@@ -5333,9 +5335,10 @@ async function golemThrow() {
   const fromRock = rock.position.clone();
   await Promise.all([
     raisePromise,
-    tween(0.28, (k) => {
-      rock.position.lerpVectors(fromRock, handPos, k);
-      rock.rotation.y += 0.12;
+    tween(0.55, (k) => {
+      const kk = easeInOut(k);
+      rock.position.lerpVectors(fromRock, handPos, kk);
+      rock.rotation.y += 0.1;
     }),
   ]);
   // 3) armado acima da cabeça
@@ -5343,20 +5346,21 @@ async function golemThrow() {
     Arm_R: { x: -2.7 }, Forearm_R: { x: -0.7 }, Spine: { x: -0.2 },
   });
   const handPos2 = hand ? hand.getWorldPosition(new THREE.Vector3()) : handPos;
-  await tween(0.12, (k) => rock.position.lerp(handPos2, k));
+  await tween(0.25, (k) => rock.position.lerp(handPos2, easeInOut(k)));
+  await sleep(280); // pausa de mira: leitura do arremesso antes do swing
   // 4) swing e solta
   const armB = gltfBone(model, 'Arm_R');
   const swingFrom = armB ? armB.rotation.x : -2.7;
-  await tween(0.16, (k) => { if (armB) armB.rotation.x = swingFrom + (0.7 - swingFrom) * easeOut(k); });
+  await tween(0.32, (k) => { if (armB) armB.rotation.x = swingFrom + (0.7 - swingFrom) * easeOut(k); });
   const to = playerModel.position.clone().add(new THREE.Vector3(0, 1.2, 0));
   const arcFrom = rock.position.clone();
   const ctrl = arcFrom.clone().lerp(to, 0.5).add(new THREE.Vector3(0, 3.4, 0));
-  await tween(0.5, (k) => {
+  await tween(0.8, (k) => {
     const a = arcFrom.clone().lerp(ctrl, k);
     const b = ctrl.clone().lerp(to, k);
     rock.position.copy(a.lerp(b, k));
-    rock.rotation.x += 0.35;
-    rock.rotation.z += 0.2;
+    rock.rotation.x += 0.22;
+    rock.rotation.z += 0.13;
   });
   scene.remove(rock);
   const ground = playerModel.position.clone().add(new THREE.Vector3(0, 0.3, 0));
@@ -5870,13 +5874,14 @@ async function trollBoulder() {
   const donor = rocks.length ? rocks[0] : null;
   if (donor) donor.visible = false;
   // 1) agacha E a pedra cresce na terra AO MESMO TEMPO
+  // v3.13.2: braco ESQUERDO (o livre) pegava a pedra; ritmo lento/fluido (0.45->0.8)
   const posePromise = castPose(m, {
     Thigh_R: { x: -0.7 }, Thigh_L: { x: -0.7 }, Shin_R: { x: 0.95 }, Shin_L: { x: 0.95 },
-    Spine: { x: 0.5 }, Arm_R: { x: -0.75, z: -0.3 },
+    Spine: { x: 0.5 }, Arm_L: { x: -0.75, z: 0.3 },
   });
   // FIX do "flutua do nada": ao dobrar as pernas o CORPO desce junto (raiz afunda)
   const sinkFromY = m.position.y;
-  const sinkPromise = tween(0.45, (k) => { m.position.y = sinkFromY - 0.62 * k; });
+  const sinkPromise = tween(0.8, (k) => { m.position.y = sinkFromY - 0.62 * easeInOut(k); });
   const dir = playerModel.position.clone().sub(m.position).setY(0).normalize();
   const formPos = m.position.clone().addScaledVector(dir, 2.1);
   formPos.y = terrainY(formPos.x, formPos.z) + 0.5;
@@ -5889,48 +5894,51 @@ async function trollBoulder() {
   spawnBurst(formPos, { count: 12, color: 0x9a958c, speed: 2.4, size: 0.26, life: 0.5, gravity: 4 });
   sfx.select();
   const pose = await posePromise;
-  await tween(0.4, (k) => {
-    rock.scale.setScalar(0.05 + k * 0.95);
-    rock.rotation.set(k * 0.9, k * 1.3, 0);
-    rock.position.y = formPos.y + k * 1.1;
+  await tween(0.9, (k) => {
+    const kk = easeInOut(k);
+    rock.scale.setScalar(0.05 + kk * 0.95);
+    rock.rotation.set(kk * 0.9, kk * 1.3, 0);
+    rock.position.y = formPos.y + kk * 1.1;
   });
   // 2) levanta E a pedra sobe pra mão AO MESMO TEMPO
-  const hand = gltfBone(m, 'Hand_R');
+  const hand = gltfBone(m, 'Hand_L');
   const handPos = hand
     ? hand.getWorldPosition(new THREE.Vector3())
-    : m.position.clone().add(new THREE.Vector3(1.3, 3.8, 0.2));
+    : m.position.clone().add(new THREE.Vector3(-1.3, 3.8, 0.2));
   const raisePromise = pose ? castRestore(m, pose) : Promise.resolve();
-  const risePromise = tween(0.28, (k) => { m.position.y = sinkFromY - 0.62 * (1 - k); });
+  const risePromise = tween(0.55, (k) => { m.position.y = sinkFromY - 0.62 * (1 - easeInOut(k)); });
   const fromRock = rock.position.clone();
   await Promise.all([
     raisePromise,
     risePromise,
-    tween(0.28, (k) => {
-      rock.position.lerpVectors(fromRock, handPos, k);
-      rock.rotation.y += 0.12;
+    tween(0.55, (k) => {
+      const kk = easeInOut(k);
+      rock.position.lerpVectors(fromRock, handPos, kk);
+      rock.rotation.y += 0.1;
     }),
   ]);
   m.position.y = sinkFromY;
   // 3) armado acima da cabeça
-  // so o braco que arremessa sobe (o do porrete fica em repouso)
+  // so o braco ESQUERDO sobe (o do porrete fica em repouso)
   const windup = await castPose(m, {
-    Arm_R: { x: -2.75 }, Spine: { x: -0.25 },
+    Arm_L: { x: -2.75 }, Spine: { x: -0.25 },
   });
   const handPos2 = hand ? hand.getWorldPosition(new THREE.Vector3()) : handPos;
-  await tween(0.12, (k) => rock.position.lerp(handPos2, k));
+  await tween(0.25, (k) => rock.position.lerp(handPos2, easeInOut(k)));
+  await sleep(280); // pausa de mira: o jogador le o arremesso antes do swing
   // 4) swing e solta
-  const armB = gltfBone(m, 'Arm_R');
+  const armB = gltfBone(m, 'Arm_L');
   const swingFrom = armB ? armB.rotation.x : -2.75;
-  await tween(0.16, (k) => { if (armB) armB.rotation.x = swingFrom + (0.75 - swingFrom) * easeOut(k); });
+  await tween(0.32, (k) => { if (armB) armB.rotation.x = swingFrom + (0.75 - swingFrom) * easeOut(k); });
   const to = playerModel.position.clone().add(new THREE.Vector3(0, 1.2, 0));
   const arcFrom = rock.position.clone();
   const ctrl = arcFrom.clone().lerp(to, 0.5).add(new THREE.Vector3(0, 3.6, 0));
-  await tween(0.55, (k) => {
+  await tween(0.85, (k) => {
     const a = arcFrom.clone().lerp(ctrl, k);
     const b = ctrl.clone().lerp(to, k);
     rock.position.copy(a.lerp(b, k));
-    rock.rotation.x += 0.32;
-    rock.rotation.z += 0.18;
+    rock.rotation.x += 0.21;
+    rock.rotation.z += 0.12;
   });
   scene.remove(rock);
   spawnBurst(to, { count: 30, color: 0x9a9084, speed: 6, size: 0.42, life: 0.6, gravity: 7 });
@@ -6861,6 +6869,12 @@ function updateAmbient() {
 const clock = new THREE.Clock();
 let fpsFrames = 0, fpsTime = 0;
 const fpsEl = document.getElementById('fps');
+// v3.13.2: resolucao adaptativa — se o FPS fica cronicamente baixo, o pixelRatio
+// desce aos poucos (nunca abaixo de 0.55) e sobe de volta quando sobra folga.
+const PIX_CAP = IS_TOUCH ? 1.25 : 1.75;
+const PIX_MIN = 0.55;
+let dynPix = Math.min(devicePixelRatio || 1, PIX_CAP);
+let fpsAvg = 60, adaptTimer = 0;
 // ---------- Modo construtor (G / botao 📐): mostra coordenadas exatas + grade ----------
 // O dono liga, anda ate o lugar errado, manda print — e a gente corrige no ponto exato.
 let buildMode = false;
@@ -6897,15 +6911,31 @@ function updateBuildHud() {
     '   |   perto de: ' + best[0] + ' (' + Math.round(best[1]) + 'm)';
 }
 
+let mmThrottle = 0;
 function animate() {
   requestAnimationFrame(animate);
   const rawDt = clock.getDelta();
   const dt = Math.min(rawDt, 0.05);
+  mmThrottle -= dt;
   if (fpsEl) {
     fpsFrames++;
     fpsTime += rawDt;
     if (fpsTime >= 0.5) {
-      fpsEl.textContent = Math.min(120, Math.round(fpsFrames / fpsTime)) + ' FPS';
+      const fps = fpsFrames / fpsTime;
+      fpsEl.textContent = Math.min(120, Math.round(fps)) + ' FPS';
+      fpsAvg = fpsAvg * 0.6 + fps * 0.4;
+      adaptTimer += fpsTime;
+      if (adaptTimer >= 2) {
+        adaptTimer = 0;
+        const cap = Math.min(devicePixelRatio || 1, PIX_CAP);
+        if (fpsAvg < 27 && dynPix > PIX_MIN) {
+          dynPix = Math.max(PIX_MIN, dynPix - 0.15);
+          renderer.setPixelRatio(dynPix);
+        } else if (fpsAvg > 45 && dynPix < cap) {
+          dynPix = Math.min(cap, dynPix + 0.1);
+          renderer.setPixelRatio(dynPix);
+        }
+      }
       fpsFrames = 0;
       fpsTime = 0;
     }
@@ -6925,13 +6955,13 @@ function animate() {
     updatePlayer(dt);
     updateEntities(dt);
     updateInteractHint();
-    drawMinimap();
+    if (mmThrottle <= 0) { drawMinimap(); mmThrottle = 0.12; }
   } else if (state === 'battle') {
     updateEntities(dt);
     updateBattleIdle();
   } else if (state === 'dialog') {
     updateEntities(dt);
-    drawMinimap();
+    if (mmThrottle <= 0) { drawMinimap(); mmThrottle = 0.12; }
   }
 
   updateBuildHud();
