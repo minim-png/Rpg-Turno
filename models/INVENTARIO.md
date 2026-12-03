@@ -1,4 +1,4 @@
-# INVENTARIO DE MODELOS — o que e o quê (v3.17)
+# INVENTARIO DE MODELOS — o que e o quê (v3.19)
 
 ## USADOS NO JOGO (nao renomear! o codigo referencia o nome exato)
 | Arquivo | Uso no game.js |
@@ -9,14 +9,6 @@
 | golem.glb | Guardiao de Pedra (Ruinas) |
 | cyclop.glb | Ciclope das Pedras (Montanha, boss) |
 | mage.glb | Mago Eldrin (NPC na vila, uso futuro: feiticos) |
-| house1.glb / house2.glb | Casas da vila (7 de cada no anel + posicoes do dono) |
-| inn.glb | Pousada (vila) |
-| barracks.glb | Quartel (vila) |
-| bell_tower.glb | Torre do sino (vila) |
-| market.glb | Bancas de loja (5, portoes e centro) |
-| barrel.glb / crate.glb | Barris e caixotes (vila + acampamento) |
-| bench.glb | Bancos (vila) |
-| cart.glb | Carroca (vila) |
 | mill.glb | Moinho (fazenda) |
 | stable.glb | Estabulo (fazenda) |
 | gazebo.glb | Coreto (lagoa) |
@@ -31,6 +23,7 @@
 ## NAO USADOS (nao apagar: sao do dono, podem entrar no futuro)
 - nao_usados/house3.glb — cabana; dono pediu remocao do mapa ("pq tem uma casa ali?")
 - nao_usados/sawmill.glb — serraria; removida do mapa na v3.13
+- v3.19 (vila em CUBOS procedurais, pedido do dono — "do jeito antigo, mais leve"): nao_usados/house1.glb, house2.glb, inn.glb, barracks.glb, bell_tower.glb, market.glb, bench.glb, cart.glb, barrel.glb, crate.glb. As construcoes da vila agora sao geradas por codigo (makeXxxCube + placeCube), com nomes de registro identicos (house1/house2/inn/barracks/bell_tower/market/bench/cart/barrel/crate) — saves do modo construcao continuam valendo.
 
 ## PACOTES DO DONO (prints/, fora do git — nao sobem pro Pages)
 - prints/tower-defense.zip — pack FUTURO: esqueletos, orc brute, wyvern

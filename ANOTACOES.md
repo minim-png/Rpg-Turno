@@ -785,3 +785,68 @@ CAUSAS RAIZ ACHADAS (aprendizado: testar clone/cache!):
   (rotation LOCAL do osso) — se o esqueleto tem rotacao herdada do pai, a orientacao
   final sai errada. Fix planejado: usar chest.getWorldQuaternion() depois de
   updateMatrixWorld(true) e ajustar offset pra lombar/costas.
+
+## v3.19 — VILA EM CUBOS PROCEDURAIS + fixes anotados (AUTORIZADOS pelo dono)
+
+### 1. RESOLVIDO — player piscando ao andar (autorizado no cf3a017f)
+- Causa confirmada: joystick perto do deadzone fazia `moving` alternar true/false
+  a cada frame (mag saltando em volta de 0.05) = walk<->idle com fade 0.22s = pisca.
+- Fix: HISTERESE — entra "andando" so com mag > 0.22, so solta com mag < 0.10
+  (moveLatch). Teclado/WASD nunca pisca (mag fica 0 ou ~1).
+
+### 2. RESOLVIDO — espada torta nas costas (autorizado no cf3a017f)
+- Causa confirmada: o mount copiava chest.quaternion (rotation LOCAL do osso),
+  que ignora a rotacao herdada dos pais do esqueleto = espada saia torta.
+- Fix: holder.updateMatrixWorld(true) + mount.quaternion = INVERSO do
+  getWorldQuaternion do Chest + mount.position = getWorldPosition do Chest.
+  Espada agora pende reta no meio das costas (lamina pra baixo), e os valores
+  gravados no swordBackTransform (melee) acompanham.
+
+### 3. VILA EM CUBOS (pedido principal: "mapa por grade de cubos, vila em um
+### unico quadrado, do jeito antigo, minimo de blocos, bonitas, pixels detalhadas")
+- NOVOS: mergeGroup (junta as geometrias de um Group por material via
+  mergeGeometries = 1-6 draw calls por construcao) + placeCube (MESMO contrato do
+  placeGltf: registro SINCRONO no BUILD_ITEMS, colisor, camBlocker, terrainY).
+- 9 builders de cubos com as texturas pixel art (wall/roof/rock/wood 128px):
+  makeBarrelCube (com aneis FILHOS do mesmo grupo — fim do "barril separado"),
+  makeCrateCube (arestas), makeBenchCube, makeCartCube (4 rodas + varais),
+  makeMarketCube (balcao + toldo listrado colorido por banca + bugigangas),
+  makeHouseCube (a casa procedural ANTIGA revivida, 2 variantes de cor),
+  makeInnCube (2 andares + placa dourada), makeBarracksCube (hall 9x5 + banner
+  vermelho com vento), makeBellTowerCube (pedra + campanario aberto + sino,
+  ~10m) + makeHunterCampCube (abrigo de cacador).
+- MAP_PLAN.construcoesVila: `model:` virou `build:` (MESMOS dx/dz/rot; market
+  ganharam cores de toldo diferentes). buildPropsGlb usa CUBE_BUILDERS pra vila;
+  moinho/estabulo/coreto seguem GLB (teste do conceito e SO a vila).
+- NOMES DE REGISTRO MANTIDOS (house1/house2/inn/barracks/bell_tower/market/
+  bench/cart/barrel/crate): BUILD_DEFAULTS e o localStorage 'aetheriaBuild' do
+  dono continuam aplicando sem migracao (prova 7/7 no harness).
+- makeHouse rewritten: procedural, registra 'house1'/'house2' com collide+camBlocker.
+- Natureza GLB do dono MANTIDA na vila (arvores/arbustos) + NOVIDADE: fernas e
+  grama alta GLB com vento DENTRO da vila (becos e cantos) + 4 arvores a mais.
+- Material compartilhado (cmat cacheado por cor+textura) e consolidacao de
+  pecas (ridge no material do telhado, chamine+fundacao numa pedra so, gable na
+  parede): cada casa fica em 6 draw calls, torre 6, banca 5, barril 3, caixote 2.
+
+### 4. PREENCHER O MAPA ("ja preenche mais o mapa, por favor")
+- Grama GLB: 3200 -> 4300 tufos (tries 90k -> 120k). Arvores: 240 -> 300
+  (tries 22k -> 28k).
+- NOVO buildHunterCamps(): 3 abrigos de cacador em cubos (lean-to + toras +
+  pedras) em [[180,340],[-280,10],[60,-180]], registrados como 'abrigo' (moveis
+  no modo construcao). Chamada no boot depois de buildRuins().
+
+### 5. LIMPEZA (varredura pedida antes)
+- 10 GLBs sairam do jogo e foram pra models/nao_usados/: house1, house2, inn,
+  barracks, bell_tower, market, bench, cart, barrel, crate. Carregamento fica
+  MAIS RAPIDO (~16 GLBs no boot em vez de ~31) e a lista de preload (dinamica,
+  do gltfCache) encolhe sozinha. INVENTARIO.md atualizado. PENDENTE.txt INTOCADO.
+- Total de BUILD_ITEMS agora = 35 (4 cargas + 14 casas + 11 vila + moinho/
+  estabulo/coreto + 3 abrigos), ordem deterministica provada no harness.
+
+### 6. Validacao
+- node --check OK; smoke test OK (30/60/90 quadros, mapa grande).
+- Harness three real: v317 + v318 + v319 TODOS PASSANDO (35 itens, ordem,
+  abrigos, <=6 draw calls por construcao, defaults do dono 7/7, build mode
+  liga/desliga, histerese e getWorldQuaternion no fonte).
+- Harness v317 ganhou o padrao toWorld() (o dialog assincrono deixava o teste
+  rodando em state='dialog' — flake antigo, nao era bug do jogo).

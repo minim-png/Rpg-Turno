@@ -2044,18 +2044,20 @@ const MAP_PLAN = {
   casasInternas: [[12, 89], [-11, 100], [17, 63], [-17, 60], [-20, 72], [21, 84]], // becos
   // Construcoes da vila (dx/dz relativos ao centro da vila) — ORDEM FIXA:
   construcoesVila: [
-    { model: 'bell_tower', dx: 10, dz: -14, h: 10, rot: -0.62, r: 2.2, note: 'torre do sino, face +Z pro poco' },
-    { model: 'inn', dx: -15, dz: 2, h: 8.0, rot: 1.7, collide: true, camBlocker: true },
-    { model: 'barracks', dx: 15, dz: -6, h: 6.5, rot: -1.19, collide: true, camBlocker: true },
-    { model: 'market', dx: 6, dz: 5, h: 2.6, rot: -2.27, r: 0.8, noShadow: true, note: 'banca do centro (lado L)' },
-    { model: 'market', dx: -6, dz: 5, h: 2.6, rot: 2.27, r: 0.8, noShadow: true, note: 'banca do centro (lado O)' },
-    { model: 'bench', dx: 4, dz: 8, h: 0.75, rot: -2.68, r: 0.4, noShadow: true },
-    { model: 'bench', dx: -4, dz: 8, h: 0.75, rot: 2.68, r: 0.4, noShadow: true },
-    { model: 'cart', dx: 19, dz: 12, h: 1.6, rot: -2.13, r: 0.7, noShadow: true },
+    // v3.19: 'build' = builder de CUBOS (proc.: leve, poucos draw calls). Mesmos
+    // dx/dz/rot e MESMOS NOMES de registro — saves do dono continuam valendo.
+    { build: 'bell_tower', dx: 10, dz: -14, h: 10, rot: -0.62, r: 2.2, note: 'torre do sino, face +Z pro poco' },
+    { build: 'inn', dx: -15, dz: 2, h: 8.0, rot: 1.7, collide: true, camBlocker: true, hw: 4.3, hd: 3.4 },
+    { build: 'barracks', dx: 15, dz: -6, h: 6.5, rot: -1.19, collide: true, camBlocker: true, hw: 4.7, hd: 3.0 },
+    { build: 'market', dx: 6, dz: 5, h: 2.6, rot: -2.27, r: 1.2, noShadow: true, c1: 0xc94a3a, note: 'banca do centro (lado L)' },
+    { build: 'market', dx: -6, dz: 5, h: 2.6, rot: 2.27, r: 1.2, noShadow: true, c1: 0x3a7dc9, note: 'banca do centro (lado O)' },
+    { build: 'bench', dx: 4, dz: 8, h: 0.75, rot: -2.68, r: 0.5, noShadow: true },
+    { build: 'bench', dx: -4, dz: 8, h: 0.75, rot: 2.68, r: 0.5, noShadow: true },
+    { build: 'cart', dx: 19, dz: 12, h: 1.6, rot: -2.13, r: 0.8, noShadow: true },
     // lojas nos portoes (entrada norte e leste) — comerciante recebendo gente da estrada
-    { model: 'market', dx: -6, dz: 32, h: 2.6, rot: 2.5, r: 0.8, noShadow: true },
-    { model: 'market', dx: 7, dz: 31, h: 2.6, rot: -2.19, r: 0.8, noShadow: true },
-    { model: 'market', dx: 31, dz: 2, h: 2.6, rot: -2.68, r: 0.8, noShadow: true },
+    { build: 'market', dx: -6, dz: 32, h: 2.6, rot: 2.5, r: 1.2, noShadow: true, c1: 0x3a9a6a },
+    { build: 'market', dx: 7, dz: 31, h: 2.6, rot: -2.19, r: 1.2, noShadow: true, c1: 0xc97a2a },
+    { build: 'market', dx: 31, dz: 2, h: 2.6, rot: -2.68, r: 1.2, noShadow: true, c1: 0x8a5ac9 },
   ],
   // ---------- FAZENDA: moinho/estabulo FORA do nucleo (celeiro, silo, plantacao e fardos ja ocupam o centro) ----------
   construcoesFazenda: [
@@ -2091,7 +2093,7 @@ function buildTrees() {
   // + vento nas copas. Arvores antigas de cones REMOVIDAS.
   const spots = [];
   let tries = 0;
-  while (spots.length < 240 && tries < 22000) {
+  while (spots.length < 300 && tries < 28000) {
     tries++;
     const x = rand(-500, 500), z = rand(-500, 500);
     if (!treeSpotOk(x, z)) continue;
@@ -2168,13 +2170,13 @@ function buildGrassAndRocks() {
   const grassSpots = [], tallSpots = [], bushSpots = [], bushFSpots = [], fernSpots = [], rockSpots = [], pebbleSpots = [];
   {
     let tries = 0;
-    while (grassSpots.length < 3200 && tries < 90000) {
+    while (grassSpots.length < 4300 && tries < 120000) {
       tries++;
       const x = rand(-500, 500), z = rand(-500, 500);
       if (!grassOk2(x, z)) continue;
       const rotY = hash(x, z) * 6.28;
       // tufos: um monte de grama junta
-      for (let j = 0; j < 3 && grassSpots.length < 3200; j++) {
+      for (let j = 0; j < 3 && grassSpots.length < 4300; j++) {
         const bx = x + rand(-1.2, 1.2), bz = z + rand(-1.2, 1.2);
         if (!grassOk2(bx, bz)) continue;
         grassSpots.push([bx, bz, rand(0.8, 1.5), rotY]);
@@ -2295,42 +2297,199 @@ function buildGrassAndRocks() {
   scene.add(bushes);
 }
 
-function makeHouse(x, z, rotY, variant = 0) {
-  // CASAS GLB do dono (Kay Kit): 2 variantes grandes alternadas.
-  placeGltf(variant === 0 ? 'models/house1.glb' : 'models/house2.glb', x, z, 7.0, rotY, { collide: true, camBlocker: true });
-  if (false) { // casa procedural ANTIGA desativada (duplicava as casas do dono)
+
+// ======================================================================
+// CONSTRUCOES EM CUBOS (v3.19) — pedido do dono: "do jeito antigo, com o
+// minimo de blocos possiveis, mas bonitas, pixels detalhadas". Cada builder
+// devolve um Group de meshes; mergeGroup junta tudo por material (1-4 draw
+// calls por construcao) e placeCube usa o MESMO contrato do placeGltf
+// (registro SINCRONO no BUILD_ITEMS, colisor, camBlocker) com os MESMOS
+// NOMES — os saves do modo construcao do dono continuam valendo.
+// ======================================================================
+const cubeMatCache = new Map();
+const cmat = (color, tex) => {
+  const key = color + '|' + (tex ? tex.uuid : '');
+  if (!cubeMatCache.has(key)) cubeMatCache.set(key, mat(color, tex ? { map: tex } : {}));
+  return cubeMatCache.get(key);
+};
+
+function mergeGroup(g) {
+  g.updateMatrixWorld(true);
+  const groups = new Map();
+  g.traverse((o) => {
+    if (!o.isMesh) return;
+    const geo = o.geometry.clone();
+    geo.applyMatrix4(o.matrixWorld);
+    const id = o.material.uuid;
+    if (!groups.has(id)) groups.set(id, { mat: o.material, geos: [] });
+    groups.get(id).geos.push(geo);
+  });
+  const out = new THREE.Group();
+  for (const [, grp] of groups) {
+    const merged = mergeGeometries(grp.geos, false);
+    if (!merged) continue;
+    const mesh = new THREE.Mesh(merged, grp.mat);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    out.add(mesh);
+  }
+  return out;
+}
+
+function placeCube(builder, name, x, z, rotY = 0, opts = {}) {
+  // Mesmo contrato do placeGltf: registro SINCRONO na chamada (a ordem do array
+  // e a ordem do codigo, igual em qualquer dispositivo).
+  const wantsItem = !!(opts.collide || opts.r || opts.camBlocker);
+  const item = wantsItem ? { name, url: null, x, z, rotY, targetH: opts.h || 0, holder: null, moved: false, collider: null } : null;
+  if (item) BUILD_ITEMS.push(item);
+  try {
+    const g = mergeGroup(builder(opts || {}));
+    if (opts.noShadow) g.traverse((o) => { if (o.isMesh) o.castShadow = false; });
+    const holder = new THREE.Group();
+    holder.add(g);
+    holder.position.set(x, terrainY(x, z), z);
+    holder.rotation.y = rotY;
+    scene.add(holder);
+    if (opts.camBlocker) camBlockers.push(holder);
+    if (opts.collide) colliders.push({ x, z, hw: opts.hw || 3.6, hd: opts.hd || 3.1, rot: rotY });
+    else if (opts.r) colliders.push({ x, z, r: opts.r });
+    if (item) {
+      item.holder = holder;
+      item.collider = (opts.collide || opts.r) ? colliders[colliders.length - 1] : null;
+    }
+    return holder;
+  } catch (e) { console.error('[cubos] place falhou', name, e); return null; }
+}
+
+// ---------- builders (base sempre em y=0, frente sempre +Z) ----------
+function makeBarrelCube() {
   const g = new THREE.Group();
-  const walls = new THREE.Mesh(new THREE.BoxGeometry(6, 3, 5), mat(0xe8dcc0, { map: TEX.wall }));
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.3, 0.78, 12), cmat(0x8a6a45, TEX.wood));
+  body.position.y = 0.39;
+  const bandG = new THREE.TorusGeometry(0.375, 0.03, 6, 14);
+  bandG.rotateX(Math.PI / 2);
+  const b1 = new THREE.Mesh(bandG, cmat(0x4a3524)); b1.position.y = 0.2;
+  const b2 = new THREE.Mesh(bandG, cmat(0x4a3524)); b2.position.y = 0.6;
+  const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.06, 12), cmat(0x6e4a2c, TEX.wood));
+  lid.position.y = 0.79;
+  g.add(body, b1, b2, lid);
+  return g;
+}
+
+function makeCrateCube() {
+  const g = new THREE.Group();
+  const box = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.82, 0.82), cmat(0x8a6a45, TEX.wood));
+  box.position.y = 0.41;
+  g.add(box);
+  const eM = cmat(0x5a3e26, TEX.wood);
+  const mk = (w, h, d, x, y, z) => { const e = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), eM); e.position.set(x, y, z); g.add(e); };
+  mk(0.9, 0.09, 0.9, 0, 0.86, 0);
+  mk(0.9, 0.09, 0.09, 0, 0.04, 0.42); mk(0.9, 0.09, 0.09, 0, 0.04, -0.42);
+  mk(0.09, 0.86, 0.09, 0.42, 0.43, 0.42); mk(0.09, 0.86, 0.09, -0.42, 0.43, 0.42);
+  mk(0.09, 0.86, 0.09, 0.42, 0.43, -0.42); mk(0.09, 0.86, 0.09, -0.42, 0.43, -0.42);
+  mk(0.92, 0.06, 0.06, 0, 0.43, 0.44); mk(0.92, 0.06, 0.06, 0, 0.43, -0.44);
+  mk(0.06, 0.06, 0.92, 0.44, 0.43, 0); mk(0.06, 0.06, 0.92, -0.44, 0.43, 0);
+  return g;
+}
+
+function makeBenchCube() {
+  const g = new THREE.Group();
+  const seat = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.1, 0.5), cmat(0x8a6a45, TEX.wood));
+  seat.position.y = 0.45;
+  const back = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.45, 0.08), cmat(0x8a6a45, TEX.wood));
+  back.position.set(0, 0.68, -0.24);
+  const legG = new THREE.BoxGeometry(0.12, 0.45, 0.45);
+  const l1 = new THREE.Mesh(legG, cmat(0x6e4a2c, TEX.wood)); l1.position.set(-0.6, 0.22, 0);
+  const l2 = new THREE.Mesh(legG, cmat(0x6e4a2c, TEX.wood)); l2.position.set(0.6, 0.22, 0);
+  g.add(seat, back, l1, l2);
+  return g;
+}
+
+function makeCartCube() {
+  const g = new THREE.Group();
+  const bed = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.18, 2.1), cmat(0x8a6a45, TEX.wood));
+  bed.position.y = 0.62;
+  const sideL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.3, 2.1), cmat(0x6e4a2c, TEX.wood));
+  sideL.position.set(-0.55, 0.82, 0);
+  const sideR = sideL.clone(); sideR.position.x = 0.55;
+  const railB = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.3, 0.08), cmat(0x6e4a2c, TEX.wood));
+  railB.position.set(0, 0.82, -1.05);
+  const railF = railB.clone(); railF.position.z = 1.05;
+  const wheelG = new THREE.CylinderGeometry(0.38, 0.38, 0.1, 10);
+  wheelG.rotateZ(Math.PI / 2);
+  const wheelM = cmat(0x4a3524, TEX.wood);
+  const w1 = new THREE.Mesh(wheelG, wheelM); w1.position.set(-0.62, 0.38, 0.7);
+  const w2 = new THREE.Mesh(wheelG, wheelM); w2.position.set(0.62, 0.38, 0.7);
+  const w3 = new THREE.Mesh(wheelG, wheelM); w3.position.set(-0.62, 0.38, -0.7);
+  const w4 = new THREE.Mesh(wheelG, wheelM); w4.position.set(0.62, 0.38, -0.7);
+  const pole = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 1.0), cmat(0x6e4a2c, TEX.wood));
+  pole.position.set(0, 0.5, 1.5);
+  g.add(bed, sideL, sideR, railB, railF, w1, w2, w3, w4, pole);
+  return g;
+}
+
+function makeMarketCube(o = {}) {
+  const g = new THREE.Group();
+  const counter = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.95, 0.95), cmat(0x8a6a45, TEX.wood));
+  counter.position.y = 0.48;
+  const front = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.35, 0.1), cmat(0x6e4a2c, TEX.wood));
+  front.position.set(0, 0.18, 0.5);
+  const poleG = new THREE.CylinderGeometry(0.06, 0.06, 2.4, 6);
+  const pM = cmat(0x6e4a2c, TEX.wood);
+  const p1 = new THREE.Mesh(poleG, pM); p1.position.set(-1.05, 1.2, -0.35);
+  const p2 = new THREE.Mesh(poleG, pM); p2.position.set(1.05, 1.2, -0.35);
+  const c1 = o.c1 || 0xc94a3a, c2 = o.c2 || 0xe8e2d4;
+  const stripeG = new THREE.BoxGeometry(0.36, 0.07, 1.5);
+  for (let i = 0; i < 7; i++) {
+    const st = new THREE.Mesh(stripeG, cmat(i % 2 ? c2 : c1));
+    st.position.set(-1.08 + i * 0.36, 2.25, 0.2);
+    st.rotation.x = 0.16;
+    g.add(st);
+  }
+  const item1 = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), cmat(0xc94a3a));
+  item1.position.set(-0.55, 1.05, 0.05);
+  const item2 = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.22, 0.3), cmat(0xd8a83a));
+  item2.position.set(0.45, 1.06, 0);
+  g.add(counter, front, p1, p2, item1, item2);
+  return g;
+}
+
+function makeHouseCube(o = {}) {
+  const v = o.variant || 0;
+  const g = new THREE.Group();
+  const wallM = cmat(v === 0 ? 0xe8dcc0 : 0xdcc8a8, TEX.wall);
+  const roofM = cmat(v === 0 ? 0xa84a3a : 0x5a7a9a, TEX.roof);
+  const woodM = cmat(0x6e4a2c, TEX.wood);
+  const walls = new THREE.Mesh(new THREE.BoxGeometry(6, 3, 5), wallM);
   walls.position.y = 1.5;
-  const roofM = mat(0xa84a3a, { map: TEX.roof });
   const roofL = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.24, 5.8), roofM);
   roofL.position.set(-1.65, 3.8, 0);
   roofL.rotation.z = 0.427;
   const roofR = roofL.clone();
   roofR.position.x = 1.65;
   roofR.rotation.z = -0.427;
-  const door = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.6, 0.12), mat(0x6e4a2c));
+  const door = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.6, 0.12), woodM);
   door.position.set(0, 0.8, 2.53);
-  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 6), mat(0xd8a83a));
+  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 6), woodM);
   knob.position.set(0.3, 0.8, 2.62);
-  const winM = mat(0x9fd4ea);
+  const winM = cmat(0x9fd4ea);
   const w1 = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.8, 0.1), winM);
   w1.position.set(-1.8, 1.7, 2.53);
   const w2 = w1.clone(); w2.position.x = 1.8;
-  const frameM = mat(0x6e4a2c);
-  const f1 = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.0, 0.06), frameM); f1.position.set(-1.8, 1.7, 2.56);
+  const f1 = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.0, 0.06), woodM); f1.position.set(-1.8, 1.7, 2.56);
   const f2 = f1.clone(); f2.position.x = 1.8;
-  const cross1 = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.05, 0.07), frameM); cross1.position.set(-1.8, 1.7, 2.57);
+  const cross1 = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.05, 0.07), woodM); cross1.position.set(-1.8, 1.7, 2.57);
   const cross2 = cross1.clone(); cross2.position.x = 1.8;
-  const sill1 = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.08, 0.14), frameM); sill1.position.set(-1.8, 1.26, 2.56);
+  const sill1 = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.08, 0.14), woodM); sill1.position.set(-1.8, 1.26, 2.56);
   const sill2 = sill1.clone(); sill2.position.x = 1.8;
-  const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.7, 0.7), mat(0x9a8f7f));
+  const rockM = cmat(0x8b8d90, TEX.rock);
+  const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.7, 0.7), rockM);
   chimney.position.set(1.7, 4.4, -1.2);
-  const chimneyCap = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.15, 0.9), mat(0x6e6558));
+  const chimneyCap = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.15, 0.9), rockM);
   chimneyCap.position.set(1.7, 5.3, -1.2);
-  const foundation = new THREE.Mesh(new THREE.BoxGeometry(6.3, 0.5, 5.3), mat(0x8b8d90));
+  const foundation = new THREE.Mesh(new THREE.BoxGeometry(6.3, 0.5, 5.3), rockM);
   foundation.position.y = 0.22;
-  const ridge = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.22, 5.9), mat(0x8a3a2c));
+  const ridge = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.22, 5.9), roofM);
   ridge.position.y = 4.6;
   const gableShape = new THREE.Shape();
   gableShape.moveTo(-3, 0);
@@ -2338,23 +2497,140 @@ function makeHouse(x, z, rotY, variant = 0) {
   gableShape.lineTo(0, 1.6);
   gableShape.closePath();
   const gableGeo = new THREE.ShapeGeometry(gableShape);
-  const gableM = new THREE.MeshLambertMaterial({ color: 0xd8ccb0, side: THREE.DoubleSide });
-  const gableF = new THREE.Mesh(gableGeo, gableM);
+  const gableF = new THREE.Mesh(gableGeo, wallM);
   gableF.position.set(0, 3, 2.52);
-  const gableB = new THREE.Mesh(gableGeo, gableM);
+  const gableB = new THREE.Mesh(gableGeo, wallM);
   gableB.position.set(0, 3, -2.52);
   gableB.rotation.y = Math.PI;
-  const beam = new THREE.Mesh(new THREE.BoxGeometry(6, 0.18, 0.3), mat(0x6e4a2c));
+  const beam = new THREE.Mesh(new THREE.BoxGeometry(6, 0.18, 0.3), woodM);
   beam.position.set(0, 3.05, 0);
   g.add(walls, foundation, roofL, roofR, ridge, gableF, gableB, beam, door, knob, w1, w2, f1, f2, cross1, cross2, sill1, sill2, chimney, chimneyCap);
   g.scale.setScalar(1.5);
-  g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-  g.position.set(x, 0, z);
-  g.rotation.y = rotY;
-  scene.add(g);
-  colliders.push({ x, z, hw: 4.7, hd: 3.95, rot: rotY });
-  camBlockers.push(g);
+  return g;
+}
+
+function makeInnCube() {
+  const g = new THREE.Group();
+  const wallM = cmat(0xdcc8a8, TEX.wall);
+  const woodM = cmat(0x6e4a2c, TEX.wood);
+  const roofM = cmat(0x8a5a34, TEX.roof);
+  const glassM = cmat(0x9fd4ea);
+  const f1 = new THREE.Mesh(new THREE.BoxGeometry(8, 2.7, 6), wallM); f1.position.y = 1.35;
+  const f2 = new THREE.Mesh(new THREE.BoxGeometry(7.5, 2.4, 5.5), wallM); f2.position.y = 3.9;
+  const beamL = new THREE.Mesh(new THREE.BoxGeometry(8.1, 0.22, 6.1), woodM); beamL.position.y = 2.7;
+  const roofL = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.24, 6.3), roofM);
+  roofL.position.set(-1.95, 6.0, 0); roofL.rotation.z = 0.49;
+  const roofR = roofL.clone(); roofR.position.x = 1.95; roofR.rotation.z = -0.49;
+  const ridge = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.24, 6.4), roofM); ridge.position.y = 6.7;
+  const door = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.9, 0.14), woodM); door.position.set(-1.6, 0.95, 3.04);
+  const win = (x, y, z) => {
+    const grp = new THREE.Group();
+    grp.add(new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.8, 0.1), glassM));
+    const fr = new THREE.Mesh(new THREE.BoxGeometry(1.01, 0.96, 0.06), woodM); fr.position.z = -0.03;
+    grp.add(fr);
+    grp.position.set(x, y, z);
+    return grp;
+  };
+  [[-0.4, 1.6], [1.4, 1.6], [2.9, 1.6], [-0.4, 4.0], [1.2, 4.0], [-2.4, 4.0]].forEach(([x, y]) => g.add(win(x, y, 3.06)));
+  g.add(win(0, 1.6, -3.06), win(0, 4.0, -3.06));
+  const signPole = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.7), woodM); signPole.position.set(3.0, 3.4, 3.3);
+  const sign = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.65, 0.07), cmat(0xd8a83a)); sign.position.set(3.0, 3.0, 3.6);
+  const rockM = cmat(0x8b8d90, TEX.rock);
+  const chim = new THREE.Mesh(new THREE.BoxGeometry(0.75, 1.8, 0.75), rockM); chim.position.set(2.4, 6.3, -1.6);
+  const chimCap = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.16, 0.95), rockM); chimCap.position.set(2.4, 7.25, -1.6);
+  const found = new THREE.Mesh(new THREE.BoxGeometry(8.3, 0.5, 6.3), rockM); found.position.y = 0.22;
+  g.add(f1, f2, beamL, roofL, roofR, ridge, door, signPole, sign, chim, chimCap, found);
+  return g;
+}
+
+function makeBarracksCube() {
+  const g = new THREE.Group();
+  const wallM = cmat(0xc8b898, TEX.wall);
+  const woodM = cmat(0x6e4a2c, TEX.wood);
+  const body = new THREE.Mesh(new THREE.BoxGeometry(9, 3.2, 5), wallM); body.position.y = 1.6;
+  const found = new THREE.Mesh(new THREE.BoxGeometry(9.3, 0.5, 5.3), cmat(0x8b8d90, TEX.rock)); found.position.y = 0.22;
+  const roofM2 = cmat(0x5a5a66, TEX.roof);
+  const roofL = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.24, 5.8), roofM2);
+  roofL.position.set(-2.3, 4.2, 0); roofL.rotation.z = 0.47;
+  const roofR = roofL.clone(); roofR.position.x = 2.3; roofR.rotation.z = -0.47;
+  const ridge = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.22, 5.9), roofM2); ridge.position.y = 4.95;
+  const door = new THREE.Mesh(new THREE.BoxGeometry(1.4, 2.0, 0.14), woodM); door.position.set(-2.6, 1.0, 2.52);
+  const doorTop = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.2, 0.2), woodM); doorTop.position.set(-2.6, 2.1, 2.52);
+  [-0.4, 1.2, 2.8].forEach((x) => {
+    const w = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.7, 0.1), cmat(0x9fd4ea)); w.position.set(x, 1.9, 2.52);
+    const fr = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.86, 0.06), woodM); fr.position.set(x, 1.9, 2.5);
+    g.add(w, fr);
+  });
+  const bannerM = mat(0xb5432f); addWind(bannerM, 0.12);
+  const banner = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.6, 0.06), bannerM); banner.position.set(1.6, 3.0, 2.55);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.4, 6), woodM); pole.position.set(1.6, 4.4, 2.55);
+  const gShape = new THREE.Shape();
+  gShape.moveTo(-4.5, 0); gShape.lineTo(4.5, 0); gShape.lineTo(0, 1.75); gShape.closePath();
+  const gGeo = new THREE.ShapeGeometry(gShape);
+  const gab1 = new THREE.Mesh(gGeo, wallM); gab1.position.set(0, 3.2, 2.51);
+  const gab2 = new THREE.Mesh(gGeo, wallM); gab2.position.set(0, 3.2, -2.51); gab2.rotation.y = Math.PI;
+  g.add(body, found, roofL, roofR, ridge, door, doorTop, banner, pole, gab1, gab2);
+  return g;
+}
+
+function makeBellTowerCube() {
+  const g = new THREE.Group();
+  const stoneM = cmat(0xa8a094, TEX.rock);
+  const stoneD = cmat(0x8a8276, TEX.rock);
+  const body = new THREE.Mesh(new THREE.BoxGeometry(3, 6.5, 3), stoneM); body.position.y = 3.25;
+  const base = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.5, 3.4), stoneD); base.position.y = 0.25;
+  const door = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.8, 0.14), cmat(0x6e4a2c, TEX.wood)); door.position.set(0, 0.9, 1.52);
+  const win = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.9, 0.12), cmat(0x2a2622)); win.position.set(0, 4.6, 1.52);
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(3.3, 0.25, 3.3), stoneD); deck.position.y = 6.62;
+  const pG = new THREE.BoxGeometry(0.28, 1.6, 0.28);
+  [[-1.1, -1.1], [1.1, -1.1], [-1.1, 1.1], [1.1, 1.1]].forEach(([x, z]) => {
+    const p = new THREE.Mesh(pG, stoneD); p.position.set(x, 7.3, z); g.add(p);
+  });
+  const bell = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.55, 0.7, 10), cmat(0xd8a83a)); bell.position.y = 7.6;
+  const spire = new THREE.Mesh(new THREE.ConeGeometry(1.9, 2.2, 4), cmat(0x5a7a9a, TEX.roof));
+  spire.position.y = 9.2; spire.rotation.y = Math.PI / 4;
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 6), cmat(0xd8a83a)); ball.position.y = 10.4;
+  g.add(body, base, door, win, deck, bell, spire, ball);
+  return g;
+}
+
+function makeHunterCampCube() {
+  const g = new THREE.Group();
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.12, 2.4), cmat(0x8a6a45, TEX.wood));
+  roof.position.set(0, 1.35, -0.5); roof.rotation.x = -0.5;
+  const postG = new THREE.BoxGeometry(0.14, 1.7, 0.14);
+  const pM = cmat(0x6e4a2c, TEX.wood);
+  [[-1.2, 0.45], [1.2, 0.45], [-1.2, -1.4], [1.2, -1.4]].forEach(([x, z]) => {
+    const p = new THREE.Mesh(postG, pM); p.position.set(x, 0.85, z); g.add(p);
+  });
+  const logG = new THREE.CylinderGeometry(0.12, 0.12, 2.2, 7);
+  logG.rotateZ(Math.PI / 2);
+  const l1 = new THREE.Mesh(logG, pM); l1.position.set(0, 0.12, -1.8);
+  const l2 = new THREE.Mesh(logG, pM); l2.position.set(0.1, 0.35, -1.8); l2.rotation.z = 0.05;
+  const l3 = new THREE.Mesh(logG, pM); l3.position.set(-0.05, 0.57, -1.8); l3.rotation.z = -0.04;
+  const stoneM = cmat(0x777268, TEX.rock);
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * 6.28;
+    const st = new THREE.Mesh(new THREE.DodecahedronGeometry(0.16, 0), stoneM);
+    st.position.set(Math.cos(a) * 0.5, 0.08, 1.1 + Math.sin(a) * 0.5);
+    g.add(st);
   }
+  g.add(roof, l1, l2, l3);
+  return g;
+}
+
+function buildHunterCamps() {
+  // v3.19: abrigos de cacador em cubos (preenchem o mapa sem GLB pesado);
+  // registrados como 'abrigo' = moveis no modo construcao.
+  const spots = [[180, 340, 0.7], [-280, 10, 2.4], [60, -180, 5.1]];
+  spots.forEach(([x, z, rot]) => placeCube(makeHunterCampCube, 'abrigo', x, z, rot, { r: 1.6, h: 1.8 }));
+}
+
+function makeHouse(x, z, rotY, variant = 0) {
+  // v3.19: casa PROCEDURAL em cubos (pedido do dono: esquecer os GLB pesados).
+  // Mesma assinatura; nomes 'house1'/'house2' mantidos pros saves do dono.
+  placeCube(makeHouseCube, variant === 0 ? 'house1' : 'house2', x, z, rotY,
+    { collide: true, camBlocker: true, hw: 4.7, hd: 3.95, variant, h: 7.5 });
 }
 
 function buildRuins() {
@@ -2628,29 +2904,12 @@ function buildLanterns() {
 }
 
 function buildProps() {
-  const woodM = mat(0x7a5230);
-  const darkM = mat(0x4a3524);
-  const spots = MAP_PLAN.cargasVila; // v3.18: vem do PLANO DE MAPA
+  // v3.19: barris/caixotes em CUBOS procedurais — aneis/arestas fazem parte do
+  // mesmo grupo mergeado (movem juntos no modo construcao, fim do barril separado).
+  const spots = MAP_PLAN.cargasVila;
   spots.forEach(([x, z], i) => {
-    // v3.16 (dono: "barris separados dos aneis"): os aneis/bordas agora sao FILHOS do
-    // holder do GLB — movem e giram juntos no modo construcao. Fallbacks invisiveis
-    // removidos (o GLB e quem aparece) e o colisor duplicado tambem (placeGltf ja cria).
-    if (i < 2) {
-      placeGltf('models/barrel.glb', x, z, 1.05, hash(x, z) * 6.28, { r: 0.6 }).then((holder) => {
-        if (!holder) return;
-        const ringT = new THREE.TorusGeometry(0.42, 0.035, 6, 14);
-        const r1 = new THREE.Mesh(ringT, darkM); r1.rotation.x = Math.PI / 2; r1.position.y = 0.25;
-        const r2 = new THREE.Mesh(ringT, darkM); r2.rotation.x = Math.PI / 2; r2.position.y = 0.72;
-        holder.add(r1, r2);
-      });
-    } else {
-      placeGltf('models/crate.glb', x, z, 0.95, hash(x, z) * 6.28, { r: 0.6 }).then((holder) => {
-        if (!holder) return;
-        const edge = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.1, 0.9), darkM);
-        edge.position.y = 0.82;
-        holder.add(edge);
-      });
-    }
+    if (i < 2) placeCube(makeBarrelCube, 'barrel', x, z, hash(x, z) * 6.28, { r: 0.6 });
+    else placeCube(makeCrateCube, 'crate', x, z, hash(x, z) * 6.28, { r: 0.6 });
   });
 }
 
@@ -3663,8 +3922,11 @@ function buildPropsGlb() {
   // v3.18: TUDO vem do PLANO DE MAPA (MAP_PLAN) — mesmas posicoes e MESMA ordem de
   // antes, so que declarativo. Pra mover construcao: MAP_PLAN (codigo) ou o modo
   // construcao dentro do jogo (salva por cima).
+  // v3.19: VILA em cubos procedurais (CUBE_BUILDERS); fazenda/lagoa seguem GLB.
+  const CUBE_BUILDERS = { bell_tower: makeBellTowerCube, inn: makeInnCube, barracks: makeBarracksCube, market: makeMarketCube, bench: makeBenchCube, cart: makeCartCube };
   const put = (c, x, z) => placeGltf('models/' + c.model + '.glb', x, z, c.h, c.rot, c);
-  for (const c of MAP_PLAN.construcoesVila) put(c, VILLAGE.x + c.dx, VILLAGE.z + c.dz);
+  const putCube = (c, x, z) => placeCube(CUBE_BUILDERS[c.build], c.build, x, z, c.rot, c);
+  for (const c of MAP_PLAN.construcoesVila) putCube(c, VILLAGE.x + c.dx, VILLAGE.z + c.dz);
   for (const c of MAP_PLAN.construcoesFazenda) put(c, FARM.x + c.dx, FARM.z + c.dz);
   for (const c of MAP_PLAN.construcoesLagoa) put(c, POND.x + c.dx, POND.z + c.dz);
   // Mago Eldrin (NPC pra uso futuro): estatico, interativo na vila, ao lado do caminho
@@ -3741,12 +4003,16 @@ loadGltfCached('models/player.glb').then((gltf) => {
   let chest = null;
   holder.traverse((o) => { if (o.isBone && o.name === 'Chest') chest = o; });
   if (chest) {
+    holder.updateMatrixWorld(true);
     const mount = new THREE.Object3D();
-    mount.quaternion.copy(chest.quaternion).invert();
-    mount.position.set(0.02, -0.02, -0.14);
+    // v3.19 (fix anotado): quaternion/posicao MUNDIAIS do osso Chest. O quaternion
+    // LOCAL ignorava a pose da animacao = espada torta nas costas. Com o mount
+    // alinhado ao mundo, a espada pende reta no meio das costas (lamina pra baixo).
+    mount.quaternion.copy(chest.getWorldQuaternion(new THREE.Quaternion())).invert();
+    mount.position.copy(chest.getWorldPosition(new THREE.Vector3()));
     chest.add(mount);
-    sword.position.set(0.05, 0.3, -0.03);
-    sword.rotation.set(0.12, 0.08, -0.42);
+    sword.position.set(0, 0.15, -0.12);
+    sword.rotation.set(Math.PI, 0, 0);
     mount.add(sword);
     playerModel.userData.swordBackTransform = { parent: mount, pos: sword.position.clone(), rot: sword.rotation.clone() };
   } else {
@@ -6605,6 +6871,7 @@ function collide(pos, radius) {
 }
 
 let touchVec = null;
+let moveLatch = false; // v3.19: histerese do joystick (fim do flicker walk<->idle)
 function updatePlayer(dt) {
   const mv = new THREE.Vector3();
   if (buildMode && state === 'world') {
@@ -6623,7 +6890,12 @@ function updatePlayer(dt) {
     mv.x = nx; mv.z = nz;
   }
   const mag = Math.min(1, mv.length());
-  const moving = mag > 0.05;
+  // v3.19 (fix anotado): HISTERESE do joystick — entra "andando" so com entrada
+  // firme (0.22) e so solta quase no zero (0.10). O mag saltava em volta de 0.05
+  // perto do deadzone = alternancia walk<->idle a cada frame (piscada).
+  const moving = mag > (moveLatch ? 0.10 : 0.22);
+  if (mag > 0.22) moveLatch = true;
+  else if (mag < 0.02) moveLatch = false;
   const riding = horseState && horseState.mounted;
   if (moving) {
     mv.normalize();
@@ -7517,12 +7789,18 @@ function buildVillageDeco() {
   alleysMesh.receiveShadow = true;
   scene.add(alleysMesh);
   // arvores dentro da muralha (cantos e becos)
-  const vTrees = [[-28, 64, 0.75, 1], [27, 99, 0.7, 2], [-25, 96, 0.65, 0], [30, 68, 0.7, 3], [-9, 108, 0.6, 1], [12, 107, 0.65, 2]];
+  const vTrees = [[-28, 64, 0.75, 1], [27, 99, 0.7, 2], [-25, 96, 0.65, 0], [30, 68, 0.7, 3], [-9, 108, 0.6, 1], [12, 107, 0.65, 2], [-34, 84, 0.72, 1], [34, 86, 0.7, 3], [-6, 52, 0.68, 0], [8, 112, 0.66, 2]];
   scatterGltf('models/tree1.glb', vTrees, { wind: 0.02, sink: 0.1 });
   vTrees.forEach(([x, z]) => colliders.push({ x, z, r: 0.5 }));
   // matos/baixos espalhados
   const vBush = [[-24, 88, 1.1, 0.5], [24, 88, 1.2, 2.1], [-8, 58, 1, 1.2], [8, 58, 1.1, 3], [-28, 76, 1.2, 0.8], [28, 84, 1, 2], [-16, 56, 1, 1], [18, 106, 1.1, 2.4], [-26, 100, 1.2, 0.3], [12, 54, 1, 1.7]];
   scatterGltf('models/bush.glb', vBush, { wind: 0.03, sink: 0.08, shadow: false });
+  // v3.19 (pedido: "arvores/arbustos/plantas que eu mandei NA vila"): fernas e
+  // grama alta GLB com vento, nos becos e cantos da vila.
+  const vFern = [[-20, 84, 0.26, 1.1], [22, 90, 0.28, 4.2], [-14, 62, 0.22, 2.8], [14, 60, 0.24, 0.6], [26, 104, 0.3, 5.5], [-26, 108, 0.25, 2.2], [24, 58, 0.24, 3.1]];
+  scatterGltf('models/fern.glb', vFern, { wind: 0.05, sink: 0.06, shadow: false });
+  const vTall = [[-10, 96, 1.0, 0.4], [10, 92, 1.1, 3.3], [-22, 92, 0.9, 1.9], [20, 78, 1.0, 5.1], [-4, 110, 1.1, 2.6], [6, 56, 0.95, 4.4], [-16, 106, 1.0, 0.9], [24, 60, 1.05, 3.7]];
+  scatterGltf('models/tallgrass.glb', vTall, { wind: 0.06, sink: 0.04, shadow: false });
 }
 
 // ---------- Boot ----------
@@ -7544,6 +7822,7 @@ buildVillageProps();
 buildPropsGlb();
 buildDecor();
 buildRuins();
+buildHunterCamps();
 buildPOIs();
 buildHorse();
 buildArena();
