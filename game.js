@@ -2340,7 +2340,7 @@ function placeCube(builder, name, x, z, rotY = 0, opts = {}) {
   // Mesmo contrato do placeGltf: registro SINCRONO na chamada (a ordem do array
   // e a ordem do codigo, igual em qualquer dispositivo).
   const wantsItem = !!(opts.collide || opts.r || opts.camBlocker);
-  const item = wantsItem ? { name, url: null, x, z, rotY, targetH: opts.h || 0, holder: null, moved: false, collider: null } : null;
+  const item = wantsItem ? { id: BUILD_ITEMS.length, name, url: null, x, z, rotY, targetH: opts.h || 0, holder: null, moved: false, collider: null } : null;
   if (item) BUILD_ITEMS.push(item);
   try {
     const g = mergeGroup(builder(opts || {}));
@@ -2489,8 +2489,9 @@ function makeHouseCube(o = {}) {
   chimneyCap.position.set(1.7, 5.3, -1.2);
   const foundation = new THREE.Mesh(new THREE.BoxGeometry(6.3, 0.5, 5.3), rockM);
   foundation.position.y = 0.22;
-  const ridge = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.22, 5.9), roofM);
-  ridge.position.y = 4.6;
+  // v3.21: cumeeira maior — as duas aguas deixavam uma fresta de 0.5 aberta no pico
+  const ridge = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.3, 5.9), roofM);
+  ridge.position.y = 4.72;
   const gableShape = new THREE.Shape();
   gableShape.moveTo(-3, 0);
   gableShape.lineTo(3, 0);
@@ -2521,7 +2522,8 @@ function makeInnCube() {
   const roofL = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.24, 6.3), roofM);
   roofL.position.set(-1.95, 6.0, 0); roofL.rotation.z = 0.49;
   const roofR = roofL.clone(); roofR.position.x = 1.95; roofR.rotation.z = -0.49;
-  const ridge = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.24, 6.4), roofM); ridge.position.y = 6.7;
+  // v3.21: cumeeira maior — faltava o MEIO do telhado (fresta de 0.7 no pico)
+  const ridge = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.34, 6.4), roofM); ridge.position.y = 7.1;
   const door = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.9, 0.14), woodM); door.position.set(-1.6, 0.95, 3.04);
   const win = (x, y, z) => {
     const grp = new THREE.Group();
@@ -2540,7 +2542,7 @@ function makeInnCube() {
   const chimCap = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.16, 0.95), rockM); chimCap.position.set(2.4, 7.25, -1.6);
   const found = new THREE.Mesh(new THREE.BoxGeometry(8.3, 0.5, 6.3), rockM); found.position.y = 0.22;
   const inGShape = new THREE.Shape();
-  inGShape.moveTo(-3.75, 0); inGShape.lineTo(3.75, 0); inGShape.lineTo(0, 1.75); inGShape.closePath();
+  inGShape.moveTo(-3.75, 0); inGShape.lineTo(3.75, 0); inGShape.lineTo(0, 1.95); inGShape.closePath(); // v3.21: oitao encosta no telhado
   const inGGeo = new THREE.ShapeGeometry(inGShape);
   const inG1 = new THREE.Mesh(inGGeo, wallM); inG1.position.set(0, 5.05, 2.7);
   const inG2 = new THREE.Mesh(inGGeo, wallM); inG2.position.set(0, 5.05, -2.7); inG2.rotation.y = Math.PI;
@@ -2558,7 +2560,8 @@ function makeBarracksCube() {
   const roofL = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.24, 5.8), roofM2);
   roofL.position.set(-2.3, 4.2, 0); roofL.rotation.z = 0.47;
   const roofR = roofL.clone(); roofR.position.x = 2.3; roofR.rotation.z = -0.47;
-  const ridge = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.22, 5.9), roofM2); ridge.position.y = 4.95;
+  // v3.21: cumeeira maior + mais alta (fresta no pico)
+  const ridge = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.32, 5.9), roofM2); ridge.position.y = 5.18;
   const door = new THREE.Mesh(new THREE.BoxGeometry(1.4, 2.0, 0.14), woodM); door.position.set(-2.6, 1.0, 2.52);
   const doorTop = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.2, 0.2), woodM); doorTop.position.set(-2.6, 2.1, 2.52);
   [-0.4, 1.2, 2.8].forEach((x) => {
@@ -2566,11 +2569,11 @@ function makeBarracksCube() {
     const fr = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.86, 0.06), woodM); fr.position.set(x, 1.9, 2.5);
     g.add(w, fr);
   });
-  const bannerM = mat(0xb5432f); addWind(bannerM, 0.12);
+  const bannerM = mat(0xb5432f); addWind(bannerM, 0.035); // v3.21: 0.12 fazia a bandeira "voar" (placa vermelha entrando/saindo)
   const banner = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.6, 0.06), bannerM); banner.position.set(1.6, 3.0, 2.55);
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.4, 6), woodM); pole.position.set(1.6, 4.4, 2.55);
   const gShape = new THREE.Shape();
-  gShape.moveTo(-4.5, 0); gShape.lineTo(4.5, 0); gShape.lineTo(0, 1.75); gShape.closePath();
+  gShape.moveTo(-4.5, 0); gShape.lineTo(4.5, 0); gShape.lineTo(0, 1.9); gShape.closePath(); // v3.21: oitao encosta no telhado
   const gGeo = new THREE.ShapeGeometry(gShape);
   const gab1 = new THREE.Mesh(gGeo, wallM); gab1.position.set(0, 3.2, 2.51);
   const gab2 = new THREE.Mesh(gGeo, wallM); gab2.position.set(0, 3.2, -2.51); gab2.rotation.y = Math.PI;
@@ -2849,13 +2852,19 @@ function buildWell() {
   bucket.position.set(0, 1.3, 0);
   g.add(wall, innerWall, waterDisc, rim, p1, p2, roof, bar, rope, bucket);
   g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-  g.position.set(0, 0, 80);
-  scene.add(g);
+  const wellHolder = new THREE.Group();
+  wellHolder.add(mergeGroup(g)); // v3.21: merge por material (menos draw calls)
+  wellHolder.position.set(0, 0, 80);
+  scene.add(wellHolder);
   colliders.push({ x: 0, z: 80, r: 1.35 });
   interactables.push({
     kind: 'sign', x: 0, z: 80, label: 'Olhar o poço', r: 2.2,
     lines: ['A água do poço reflete o céu...', 'Por um instante, você jura ter visto algo brilhar lá no fundo.'],
   });
+  // v3.21: poco (fonte) movivel no modo construcao
+  const wItem = { id: BUILD_ITEMS.length, name: 'well', url: null, x: 0, z: 80, rotY: 0, targetH: 0, holder: wellHolder, moved: false, collider: colliders[colliders.length - 1] };
+  wItem.interact = interactables[interactables.length - 1];
+  BUILD_ITEMS.push(wItem);
 }
 
 function buildSignposts() {
@@ -2888,24 +2897,29 @@ function buildSignposts() {
 }
 
 function buildLanterns() {
+  // v3.21: cada poste e um item INDEPENDENTE e movivel no modo construcao
   const spots = [[4, 118], [-4, 98], [4, 60], [-8, 88], [18, 96], [-16, 66]];
   const postM = mat(0x3a3430);
   const glassM = new THREE.MeshBasicMaterial({ color: 0xffd98a });
   const capM = mat(0x23201d);
-  const g = new THREE.Group();
   spots.forEach(([x, z]) => {
+    const g = new THREE.Group();
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, 2.3, 6), postM);
-    post.position.set(x, 1.15, z);
+    post.position.set(0, 1.15, 0);
     const box = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.42, 0.36), glassM);
-    box.position.set(x, 2.5, z);
+    box.position.set(0, 2.5, 0);
     const cap = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.24, 4), capM);
-    cap.position.set(x, 2.82, z);
+    cap.position.set(0, 2.82, 0);
     cap.rotation.y = Math.PI / 4;
     g.add(post, box, cap);
+    g.traverse((o) => { if (o.isMesh && o.material === postM) o.castShadow = true; });
+    const holder = new THREE.Group();
+    holder.add(g);
+    holder.position.set(x, terrainY(x, z), z);
+    scene.add(holder);
     colliders.push({ x, z, r: 0.25 });
+    BUILD_ITEMS.push({ id: BUILD_ITEMS.length, name: 'lamp', url: null, x, z, rotY: 0, targetH: 0, holder, moved: false, collider: colliders[colliders.length - 1] });
   });
-  g.traverse((o) => { if (o.isMesh && o.material === postM) o.castShadow = true; });
-  scene.add(g);
 }
 
 function buildProps() {
@@ -3890,8 +3904,8 @@ async function placeGltf(url, x, z, targetH, rotY = 0, opts = {}) {
   // v3.18: registro do BUILD_ITEM na HORA DA CHAMADA (sincrono). A ordem do array
   // passa a ser a ordem do codigo, sempre igual em qualquer dispositivo — os
   // BUILD_DEFAULTS do dono sempre caem na construcao certa.
-  const wantsItem = !!(opts.collide || opts.r || opts.camBlocker);
-  const item = wantsItem ? { name: url.split('/').pop().replace('.glb', ''), url, x, z, rotY, targetH, holder: null, moved: false, collider: null } : null;
+  const wantsItem = !!(opts.collide || opts.r || opts.camBlocker || opts.item);
+  const item = wantsItem ? { id: BUILD_ITEMS.length, name: opts.name || url.split('/').pop().replace('.glb', ''), url, x, z, rotY, targetH, holder: null, moved: false, collider: null } : null;
   if (item) BUILD_ITEMS.push(item);
   try {
     const gltf = await loadGltfCached(url);
@@ -6798,6 +6812,9 @@ function saveGame() {
     pos: { x: playerModel.position.x, z: playerModel.position.z },
     chests: chests.map((c) => c.opened),
     deadMonsters: monsters.filter((m) => m.dead).map((m) => m.id),
+    // v3.21 (ideia do dono): "se salvar e continuar mantem tudo, pq nao o modo
+    // construcao?" — posicoes vao DENTRO do save do jogo.
+    build: BUILD_ITEMS.filter((it) => it.moved).map((it) => ({ i: it.id, n: it.name, x: it.x, z: it.z, r: it.rotY })),
   };
   localStorage.setItem(SAVE_KEY, JSON.stringify(data));
 }
@@ -6827,6 +6844,11 @@ function loadGame() {
     });
     applyWeaponVisual(playerModel, player.equip.weapon);
     applyArmorVisual(playerModel, player.equip.armor);
+    // v3.21: restaura as posicoes do modo construcao salvas junto do jogo
+    if (Array.isArray(d.build)) {
+      try { localStorage.setItem('aetheriaBuild', JSON.stringify(d.build)); } catch (e) {}
+      loadBuildOverrides();
+    }
     updateHud();
     return true;
   } catch (e) {
@@ -7411,6 +7433,7 @@ function applyBuildItem(it) {
   it.holder.position.set(it.x, terrainY(it.x, it.z), it.z);
   it.holder.rotation.y = it.rotY;
   if (it.collider) { it.collider.x = it.x; it.collider.z = it.z; it.collider.rot = it.rotY; }
+  if (it.interact) { it.interact.x = it.x; it.interact.z = it.z; }
 }
 function buildPick() {
   if (buildCarry && buildSel) {
@@ -7426,22 +7449,37 @@ function buildPick() {
 function buildRotate(dir) {
   if (!buildSel) buildSel = buildNearest();
   if (!buildSel) { toast('Chegue perto de uma construcao (30m)', 2200); return; }
-  buildSel.rotY += dir * Math.PI / 12; // 15 graus por toque
+  buildSel.rotY += dir * Math.PI / 36; // v3.21: 5 graus por toque (dono: "ta virando muito")
   buildSel.moved = true;
   applyBuildItem(buildSel);
   saveBuildOverrides();
 }
 function buildCopyPositions() {
-  const lines = BUILD_ITEMS.filter((it) => it.moved).map((it) => it.name + ' x=' + it.x + ' z=' + it.z + ' rot=' + it.rotY.toFixed(2));
+  const lines = BUILD_ITEMS.filter((it) => it.moved).map((it) => it.name + '#' + it.id + ' x=' + it.x + ' z=' + it.z + ' rot=' + it.rotY.toFixed(2));
   if (!lines.length) { toast('Nada movido ainda \u2014 pegue algo com F primeiro', 2400); return; }
   const txt = 'AETHERIA-BUILD v1 | ' + lines.join(' | ');
   try { navigator.clipboard.writeText(txt); } catch (e) {}
   toast('Copiado! Cola e me manda: ' + txt, 6000);
 }
 function saveBuildOverrides() {
+  // v3.21: salva POR ID (indice fixo do registro, ordem deterministica) = cada entrada
+  // cai SEMPRE na construcao certa. Antes era por NOME e havia 8 'house1' no registro:
+  // sessoes antigas acumulavam entradas repetidas = varias casas empilhadas no mesmo
+  // ponto ("casa 17/18 duplicando toda vez que seleciono").
   try {
-    localStorage.setItem('aetheriaBuild', JSON.stringify(BUILD_ITEMS.filter((it) => it.moved).map((it) => ({ n: it.name, x: it.x, z: it.z, r: it.rotY }))));
+    localStorage.setItem('aetheriaBuild', JSON.stringify(BUILD_ITEMS.filter((it) => it.moved).map((it) => ({ i: it.id, n: it.name, x: it.x, z: it.z, r: it.rotY }))));
   } catch (e) {}
+}
+// v3.21: entradas legadas (por nome) com coords ~iguais = lixo de sessoes antigas
+// (era isso que empilhava as casas). Colapsa antes de aplicar.
+function dedupeBuildData(data) {
+  const out = [];
+  for (const d of data) {
+    if (d.i != null) { out.push(d); continue; }
+    const dup = out.find((o) => o.i == null && o.n === d.n && Math.hypot(o.x - d.x, o.z - d.z) < 2.5);
+    if (!dup) out.push(d);
+  }
+  return out;
 }
 // v3.15.1: posicoes corrigidas PELO PROPRIO DONO com o modo construcao (codigo AETHERIA-BUILD
 // v1 mandado no chat) — viram PADRAO do jogo: todo mundo ve a vila organizada igual.
@@ -7459,10 +7497,26 @@ function loadBuildOverrides(attempt) {
   let data = [];
   try { data = JSON.parse(localStorage.getItem('aetheriaBuild') || '[]'); } catch (e) { return; }
   if (!data.length) data = BUILD_DEFAULTS; // sem save local: aplica as posicoes fixas do dono
+  data = dedupeBuildData(data);
   let applied = 0;
   for (const d of data) {
-    const it = BUILD_ITEMS.find((i2) => i2.name === d.n && !i2.moved);
-    if (it) { it.x = d.x; it.z = d.z; it.rotY = d.r; it.moved = true; applyBuildItem(it); applied++; }
+    if (d.i != null) {
+      // v3.21: formato novo — ID EXATO da construcao (nunca mais cai na errada)
+      const it = BUILD_ITEMS.find((i2) => i2.id === d.i);
+      if (!it || !it.holder) continue; // ainda carregando: o retry volta
+      if (Math.hypot(it.x - d.x, it.z - d.z) < 0.01 && Math.abs(it.rotY - d.r) < 0.001) { applied++; continue; }
+      it.x = d.x; it.z = d.z; it.rotY = d.r; it.moved = true; applyBuildItem(it); applied++;
+    } else {
+      // legado (so nome): entra com esse nome AINDA NAO movida mais PROXIMA das
+      // coords salvas (reconstroi a intencao do dono) + sem duplicar
+      let best = null, bd = 250;
+      for (const i2 of BUILD_ITEMS) {
+        if (i2.name !== d.n || i2.moved || !i2.holder) continue;
+        const dd = Math.hypot(i2.x - d.x, i2.z - d.z);
+        if (dd < bd) { bd = dd; best = i2; }
+      }
+      if (best) { best.x = d.x; best.z = d.z; best.rotY = d.r; best.moved = true; applyBuildItem(best); applied++; }
+    }
   }
   if (applied < data.length && attempt < 30) setTimeout(() => loadBuildOverrides(attempt + 1), 600);
 }
@@ -7895,19 +7949,21 @@ function buildVillageDeco() {
   const alleysMesh = new THREE.Mesh(mergeGeometries(geos), new THREE.MeshLambertMaterial({ color: 0xc2a06e }));
   alleysMesh.receiveShadow = true;
   scene.add(alleysMesh);
-  // arvores dentro da muralha (cantos e becos)
+  // v3.21 (pedido do dono): vegetacao da vila MOVEVEL no modo construcao.
+  // Antes era tudo mergiado em 1 mesh (imovel); agora cada arvore/arbusto/ferna/
+  // mato e um item individual no BUILD_ITEMS. O material vem do cache compartilhado
+  // (ja com vento do scatter global) = animacao de vento preservada.
+  // arvores dentro da muralha (cantos e becos) — altura nativa tree1 = 9.44
   const vTrees = [[-28, 64, 0.75, 1], [27, 99, 0.7, 2], [-25, 96, 0.65, 0], [30, 68, 0.7, 3], [-9, 108, 0.6, 1], [12, 107, 0.65, 2], [-34, 84, 0.72, 1], [34, 86, 0.7, 3], [-6, 52, 0.68, 0], [8, 112, 0.66, 2]];
-  scatterGltf('models/tree1.glb', vTrees, { wind: 0.02, sink: 0.1 });
-  vTrees.forEach(([x, z]) => colliders.push({ x, z, r: 0.5 }));
-  // matos/baixos espalhados
+  vTrees.forEach(([x, z, sc, rot]) => placeGltf('models/tree1.glb', x, z, 9.44 * sc, rot, { r: 0.5, item: true, name: 'tree_v' }));
+  // matos/baixos espalhados — altura nativa bush = 1.58
   const vBush = [[-24, 88, 1.1, 0.5], [24, 88, 1.2, 2.1], [-8, 58, 1, 1.2], [8, 58, 1.1, 3], [-28, 76, 1.2, 0.8], [28, 84, 1, 2], [-16, 56, 1, 1], [18, 106, 1.1, 2.4], [-26, 100, 1.2, 0.3], [12, 54, 1, 1.7]];
-  scatterGltf('models/bush.glb', vBush, { wind: 0.03, sink: 0.08, shadow: false });
-  // v3.19 (pedido: "arvores/arbustos/plantas que eu mandei NA vila"): fernas e
-  // grama alta GLB com vento, nos becos e cantos da vila.
+  vBush.forEach(([x, z, sc, rot]) => placeGltf('models/bush.glb', x, z, 1.58 * sc, rot, { item: true, noShadow: true, name: 'bush_v' }));
+  // fernas e grama alta GLB com vento, nos becos e cantos da vila — nat: fern 2.69 / tall 1.87
   const vFern = [[-20, 84, 0.26, 1.1], [22, 90, 0.28, 4.2], [-14, 62, 0.22, 2.8], [14, 60, 0.24, 0.6], [26, 104, 0.3, 5.5], [-26, 108, 0.25, 2.2], [24, 58, 0.24, 3.1]];
-  scatterGltf('models/fern.glb', vFern, { wind: 0.05, sink: 0.06, shadow: false });
+  vFern.forEach(([x, z, sc, rot]) => placeGltf('models/fern.glb', x, z, 2.69 * sc, rot, { item: true, noShadow: true, name: 'fern_v' }));
   const vTall = [[-10, 96, 1.0, 0.4], [10, 92, 1.1, 3.3], [-22, 92, 0.9, 1.9], [20, 78, 1.0, 5.1], [-4, 110, 1.1, 2.6], [6, 56, 0.95, 4.4], [-16, 106, 1.0, 0.9], [24, 60, 1.05, 3.7]];
-  scatterGltf('models/tallgrass.glb', vTall, { wind: 0.06, sink: 0.04, shadow: false });
+  vTall.forEach(([x, z, sc, rot]) => placeGltf('models/tallgrass.glb', x, z, 1.87 * sc, rot, { item: true, noShadow: true, name: 'tall_v' }));
 }
 
 // ---------- Boot ----------

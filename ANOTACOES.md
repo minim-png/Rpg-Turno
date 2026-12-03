@@ -907,3 +907,32 @@ Diagnostico pro dono (v3.19.1):
 - Ciano = posicao padrao | Ambar = posicao movida (override/save)
 - Ao entrar no modo construcao, o console loga a tabela completa: #, nome, x, z, rot
 - Marcador acompanha o objeto carregado em tempo real
+
+## v3.21 — Duplicação de casas RESOLVIDA + telhados + construção salva no jogo
+
+**Casas 17/18 duplicando ao selecionar (CAUSA RAIZ)**:
+- Saves de construção eram POR NOME; existem 8 itens 'house1'/'house2' no registro.
+  Sessões antigas acumulavam entradas repetidas no localStorage (mesmo nome, mesmas
+  coords) → várias casas empilhadas no mesmo ponto → mover uma "revela" a outra.
+- FIX: save POR ID estável (índice determinístico do registro). Entradas legadas
+  (só nome) são deduplicadas (mesmo nome + coords <2.5u = lixo descartado) e
+  aplicadas na construction MAIS PRÓXIMA ainda não movida (recompõe a intenção).
+
+**Mercado/prédio 21**:
+- "Placa vermelha voando" = bandeira do quartel com VENTO 0.12 (deslocava ~0.3u).
+  Reduzido pra 0.035 (balanço suave).
+- "Meio do telhado faltando" = as duas águas do telhado deixavam FRESTA no pico
+  (casa 0.5 / pousada 0.7 / quartel 0.2 de vão, cumeeira pequena demais e baixa).
+  Cumeeiras alargadas e levantadas nas 3 construções + oitões encostando no telhado.
+
+**Modo construção — novidades**:
+- Rotação 15° → 5° por toque ("tá virando muito").
+- POÇO (fonte), 6 POSTES de luz, 10 ÁRVORES, 10 arbustos, 7 fernas e 8 matos da
+  vila agora são ITENS MOVÍVEIS (individualizados; vento preservado via material
+  compartilhado). Colisor/interação acompanham o objeto.
+- Posição das construções vai DENTRO DO SAVE DO JOGO (ideia do dono): salvar +
+  continuar restaura TUDO do jeito que deixou. localStorage continua como backup.
+
+**FASE 2 (vila = mapa separado com portões + transição fade)**: autorizada — será
+o foco EXCLUSIVO do próximo turno, com teste de cada transição (plano aprovado
+pelo dono: "com calma e testando cada transição antes de avançar").
