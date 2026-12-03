@@ -2685,7 +2685,6 @@ function buildFarm() {
 
   g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   scene.add(g);
-  camBlockers.push(barn, silo);
 }
 
 function buildGraveyard() {

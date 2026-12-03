@@ -522,3 +522,14 @@ CAUSAS RAIZ ACHADAS (aprendizado: testar clone/cache!):
 - Dono testar: arena (so circulo azul + cristais flutuando + estrelas), mago normal,
   soco/pedra sincronizados, construcoes sumidas, modo construtor.
 - Pack tower-defense.zip ainda tem skeleton trio / orc brute / wyvern pra uso futuro.
+
+### HOTFIX v3.13.1 — tela de carregamento infinita ("Forjando o mundo")
+- CAUSA: na remocao do celeiro/silo ficou `camBlockers.push(barn, silo);` no fim do
+  buildFarm -> ReferenceError no BOOT do modulo -> carregador nunca comeca (barra 0%,
+  dica default do HTML). Reproduzido: smoke test da versao quebrada imprime
+  `ERRO NO MODULO: ReferenceError: barn is not defined`.
+- FIX: linha removida. Smoke test rodando contra o game.js CERTO: PASSOU (modulo,
+  novo jogo, world, andar, correr, mapa grande).
+- PROCESSO (pra nunca mais): o smoke-test.mjs importa `/tmp/smoke/game.js` — SEMPRE
+  `cp game.js /tmp/smoke/` antes de rodar, senao ele testa copia velha (foi o que
+  deixou o bug vazar no v3.13).
