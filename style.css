@@ -542,3 +542,129 @@ body.touch.battle #joystick, body.touch.battle #mobile-buttons { display: none; 
   font-size: 11px;
   text-align: center;
 }
+
+/* ---------- v3.9 UI OVERHAUL (botoes, barras, paineis, titulo tempestade) ---------- */
+
+/* Titulo: tempestade + nome estilo fantasia (refs: kits de UI fantasy com
+   frames dourados ornamentados e gradientes metalicos) */
+@keyframes stormClouds {
+  from { background-position: 0% 0%, 0% 0%, 0% 0%; }
+  to { background-position: 1200px 0, 800px 60px, 500px 30px; }
+}
+@keyframes titleGlow {
+  0%, 100% { filter: drop-shadow(0 3px 0 #6e4a10) drop-shadow(0 0 18px rgba(255, 215, 106, 0.25)); }
+  50% { filter: drop-shadow(0 3px 0 #6e4a10) drop-shadow(0 0 34px rgba(255, 215, 106, 0.55)); }
+}
+#title-screen {
+  background:
+    radial-gradient(ellipse at 50% 120%, rgba(40, 60, 110, 0.55), transparent 60%),
+    linear-gradient(180deg, #10141f 0%, #1a2236 55%, #0b0e14 100%);
+  overflow: hidden;
+}
+#title-screen::before {
+  content: '';
+  position: absolute; inset: -20%;
+  background:
+    radial-gradient(ellipse 420px 130px at 20% 18%, rgba(8, 10, 18, 0.85), transparent 70%),
+    radial-gradient(ellipse 520px 150px at 70% 10%, rgba(10, 12, 22, 0.8), transparent 70%),
+    radial-gradient(ellipse 380px 120px at 45% 28%, rgba(12, 16, 28, 0.7), transparent 70%);
+  animation: stormClouds 26s linear infinite alternate;
+  pointer-events: none;
+}
+#title-fx {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  pointer-events: none;
+  transition: opacity 0.6s ease;
+}
+#title-card { position: relative; z-index: 2; }
+#title-card h1 {
+  font-family: 'Cinzel Decorative', 'Cinzel', serif;
+  font-weight: 900;
+  font-size: clamp(52px, 10vw, 110px);
+  letter-spacing: 10px;
+  background: linear-gradient(180deg, #fff3c8 0%, #ffd76a 38%, #c8961e 62%, #ffd76a 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  animation: titleGlow 3.2s ease-in-out infinite;
+}
+.title-ornament {
+  color: #8a97b8;
+  letter-spacing: 14px;
+  font-size: 15px;
+  margin-bottom: 6px;
+  text-shadow: 0 0 12px rgba(255, 215, 106, 0.35);
+}
+.title-divider {
+  width: min(360px, 70vw); height: 3px;
+  margin: 2px auto 30px;
+  background: linear-gradient(90deg, transparent, #ffd76a 30%, #fff3c8 50%, #ffd76a 70%, transparent);
+  border-radius: 2px;
+  box-shadow: 0 0 14px rgba(255, 215, 106, 0.5);
+}
+
+/* Botoes: pedra escura com bisel, borda e brilho dourado no hover */
+button {
+  font-family: inherit;
+  font-weight: 700;
+  color: #f2e8cf;
+  background: linear-gradient(180deg, #3a4460 0%, #262e44 55%, #1c2334 100%);
+  border: 2px solid #0e1322;
+  border-radius: 10px;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.22), inset 0 -3px 0 rgba(0, 0, 0, 0.45), 0 3px 8px rgba(0, 0, 0, 0.45);
+  text-shadow: 0 2px 3px rgba(0, 0, 0, 0.6);
+  cursor: pointer;
+  transition: transform 0.08s ease, box-shadow 0.12s ease, filter 0.12s ease;
+}
+button:hover:not(:disabled) {
+  filter: brightness(1.18);
+  border-color: #ffd76a;
+  transform: translateY(-2px);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.25), inset 0 -3px 0 rgba(0, 0, 0, 0.45), 0 6px 14px rgba(0, 0, 0, 0.5), 0 0 14px rgba(255, 215, 106, 0.25);
+}
+button:active:not(:disabled) { transform: translateY(1px); filter: brightness(0.95); }
+#title-card button {
+  font-size: 18px;
+  letter-spacing: 3px;
+  padding: 13px 44px;
+  min-width: 250px;
+}
+#mobile-buttons button {
+  border-radius: 50%;
+  width: 58px; height: 58px;
+  font-size: 22px;
+}
+
+/* Barras: moldura escura + brilho interno + icone */
+.bar {
+  height: 15px;
+  background: rgba(0, 0, 0, 0.5);
+  border: 1px solid rgba(0, 0, 0, 0.75);
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.6), 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+.bar div {
+  box-shadow: inset 0 5px 4px -4px rgba(255, 255, 255, 0.55), inset 0 -4px 5px -4px rgba(0, 0, 0, 0.6);
+}
+.bar::before {
+  position: absolute; left: 4px; top: 0; bottom: 0;
+  font-size: 9px; line-height: 15px;
+  z-index: 2;
+  filter: drop-shadow(0 1px 1px #000);
+}
+.bar span { padding-left: 16px; }
+.bar.hp::before { content: '\2764\FE0F'; }
+.bar.mp::before { content: '\2726'; color: #9fc4ff; }
+.bar.en::before { content: '\26A1\FE0F'; }
+.bar.ehp::before { content: '\2694\FE0F'; }
+
+/* Painéis com moldura dourada sutil */
+#status, #menu-panel, .shop-box, #dialog, #enemy-plate, #battle-msg {
+  background: linear-gradient(180deg, rgba(20, 26, 44, 0.94), rgba(12, 16, 28, 0.94));
+  border-color: rgba(255, 215, 106, 0.4);
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(255, 255, 255, 0.08), inset 0 0 26px rgba(0, 0, 0, 0.45);
+}
+#menu-panel h2, #shop-title, #bigmap-panel h2, .pname, #enemy-name, #title-card .sub {
+  font-family: 'Cinzel', serif;
+}

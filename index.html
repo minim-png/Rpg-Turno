@@ -4,7 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>Aetheria — RPG de Turnos</title>
-<link rel="stylesheet" href="style.css?v=38">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Cinzel+Decorative:wght@700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=39">
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -89,9 +92,12 @@
 </div>
 
 <div id="title-screen">
+  <canvas id="title-fx"></canvas>
   <div id="title-card">
+    <div class="title-ornament">&#9876; &#10086; &#9876;</div>
     <h1>AETHERIA</h1>
-    <p class="sub">— Um pequeno RPG de turnos — v3.8</p>
+    <p class="sub">— Um pequeno RPG de turnos — v3.9</p>
+    <div class="title-divider"></div>
     <button id="btn-new">Novo Jogo</button>
     <button id="btn-continue">Continuar</button>
     <div class="controls">
@@ -125,6 +131,6 @@
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
 </script>
-<script type="module" src="game.js?v=38"></script>
+<script type="module" src="game.js?v=39"></script>
 </body>
 </html>

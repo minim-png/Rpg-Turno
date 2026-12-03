@@ -20,22 +20,26 @@ scene.fog = new THREE.Fog(0x9fd4ea, 60, 175);
 const camera = new THREE.PerspectiveCamera(52, innerWidth / innerHeight, 0.1, 400);
 camera.position.set(0, 20, 40);
 
-const hemi = new THREE.HemisphereLight(0xbfe3ff, 0x5a7a4a, 1.1);
+const hemi = new THREE.HemisphereLight(0xcfe8ff, 0x6a8a56, 0.85);
 scene.add(hemi);
-const sun = new THREE.DirectionalLight(0xfff2d8, 2.0);
+const sun = new THREE.DirectionalLight(0xfff2d8, 2.3);
 sun.castShadow = true;
 const shadowRes = IS_TOUCH ? 1024 : 2048;
 sun.shadow.mapSize.set(shadowRes, shadowRes);
-sun.shadow.camera.left = -55;
-sun.shadow.camera.right = 55;
-sun.shadow.camera.top = 55;
-sun.shadow.camera.bottom = -55;
+sun.shadow.camera.left = -38;
+sun.shadow.camera.right = 38;
+sun.shadow.camera.top = 38;
+sun.shadow.camera.bottom = -38;
 sun.shadow.camera.near = 1;
-sun.shadow.camera.far = 160;
-sun.shadow.bias = -0.0002;
-sun.shadow.normalBias = 0.03;
+sun.shadow.camera.far = 130;
+sun.shadow.bias = -0.0004;
+sun.shadow.normalBias = 0.045;
 scene.add(sun);
 scene.add(sun.target);
+// luz de preenchimento fria (da volume nas faces na sombra, estilo shader)
+const fillLight = new THREE.DirectionalLight(0x88aaff, 0.55);
+fillLight.position.set(-30, 42, -24);
+scene.add(fillLight);
 
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
@@ -303,37 +307,51 @@ function pxNoise(ctx, n, cols) {
   }
 }
 const TEX = {
-  grass: pixelTex(128, (ctx, n) => {
-    pxNoise(ctx, n, ['#4d8f3f', '#4d8f3f', '#559a46', '#468539', '#5fa24c', '#3f7a34', '#6aae52', '#428237', '#579948', '#4a8a3c']);
+  grass: pixelTex(256, (ctx, n) => {
     const u = n / 16;
-    for (let i = 0; i < 1664; i++) {
+    pxNoise(ctx, n, ['#4d8f3f', '#4d8f3f', '#559a46', '#468539', '#5fa24c', '#3f7a34', '#6aae52', '#428237', '#579948', '#4a8a3c']);
+    // manchas grandes de tom (variedade de campo, menos sensacao de repeticao)
+    for (let i = 0; i < 60; i++) {
+      ctx.fillStyle = ['#3c7a31', '#63a848', '#6fb554', '#417f36'][Math.floor(Math.random() * 4)];
+      ctx.globalAlpha = 0.25;
+      ctx.beginPath();
+      ctx.arc(Math.random() * n, Math.random() * n, n * (0.06 + Math.random() * 0.16), 0, 6.28);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    for (let i = 0; i < 5200; i++) {
       ctx.fillStyle = Math.random() < 0.5 ? '#79bb5e' : '#386e2e';
       ctx.fillRect(Math.floor(Math.random() * n), Math.floor(Math.random() * n), 1, 2 * u);
     }
-    for (let i = 0; i < 200; i++) {
+    for (let i = 0; i < 700; i++) {
       const x = Math.floor(Math.random() * (n - 3 * u)), y = Math.floor(Math.random() * (n - 3 * u));
       ctx.fillStyle = Math.random() < 0.5 ? '#2f662a' : '#83c465';
       ctx.fillRect(x, y, 2 * u, u);
       ctx.fillRect(x + u, y - u, u, 2 * u);
     }
-    for (let i = 0; i < 90; i++) {
+    for (let i = 0; i < 260; i++) {
       ctx.fillStyle = Math.random() < 0.6 ? '#e8e07a' : '#f2f2e0';
       ctx.fillRect(Math.floor(Math.random() * n), Math.floor(Math.random() * n), u, u);
     }
-    // quebra de tiling: manchas suaves claras/escuras + grao fino de baixa opacidade
-    for (let i = 0; i < 26; i++) {
+    // pontinhos de terra
+    for (let i = 0; i < 160; i++) {
+      ctx.fillStyle = Math.random() < 0.5 ? '#8a7a54' : '#6e6044';
+      ctx.fillRect(Math.floor(Math.random() * n), Math.floor(Math.random() * n), u, u * 2);
+    }
+    // quebra de tiling: manchas suaves + grao fino
+    for (let i = 0; i < 40; i++) {
       const g = Math.random() < 0.5 ? 255 : 0;
-      ctx.fillStyle = 'rgba(' + g + ',' + g + ',' + g + ',0.05)';
+      ctx.fillStyle = 'rgba(' + g + ',' + g + ',' + g + ',0.045)';
       ctx.beginPath();
-      ctx.arc(Math.random() * n, Math.random() * n, n * (0.12 + Math.random() * 0.2), 0, 6.28);
+      ctx.arc(Math.random() * n, Math.random() * n, n * (0.1 + Math.random() * 0.22), 0, 6.28);
       ctx.fill();
     }
-    for (let i = 0; i < 1400; i++) {
+    for (let i = 0; i < 5200; i++) {
       const g = 140 + Math.floor(Math.random() * 115);
-      ctx.fillStyle = 'rgba(' + g + ',' + g + ',' + g + ',0.10)';
+      ctx.fillStyle = 'rgba(' + g + ',' + g + ',' + g + ',0.08)';
       ctx.fillRect(Math.floor(Math.random() * n), Math.floor(Math.random() * n), 1, 1);
     }
-  }, 170),
+  }, 120),
   // lâminas de grama com alpha (para a grama de verdade estilo Minecraft)
   grassBlade: pixelTex(64, (ctx, n) => {
     const u = n / 16;
@@ -2017,26 +2035,37 @@ function buildGrassAndRocks() {
   })();
   const tuftM = new THREE.MeshLambertMaterial({ map: TEX.grassBlade, alphaTest: 0.5, side: THREE.DoubleSide });
   addWind(tuftM, 0.14);
-  const tufts = new THREE.InstancedMesh(tuftG, tuftM, 3000);
+  const tufts = new THREE.InstancedMesh(tuftG, tuftM, 7200);
   const rockG = new THREE.DodecahedronGeometry(0.7, 0);
   const rockM = mat(0x8b8d90, { map: TEX.rock });
   const rocks = new THREE.InstancedMesh(rockG, rockM, 400);
   const dummy = new THREE.Object3D();
   let ti = 0, guard = 0;
-  while (ti < 3000 && guard < 32000) {
+  const grassOk = (x, z) => pathFactor(x, z) <= 0.25
+    && Math.hypot(x - POND.x, z - POND.z) >= POND.r + 1
+    && Math.hypot(x - ARENA.x, z - ARENA.z) >= 19
+    && Math.hypot(x - VILLAGE.x, z - VILLAGE.z) >= VILLAGE.r - 6;
+  const gtint = [0xffffff, 0xe6ffd8, 0xd2f2be, 0xf2ffe0].map((c) => new THREE.Color(c));
+  while (ti < 7200 && guard < 90000) {
     guard++;
     const x = rand(-500, 500), z = rand(-500, 500);
-    if (pathFactor(x, z) > 0.25) continue;
-    if (Math.hypot(x - POND.x, z - POND.z) < POND.r + 1) continue;
-    if (Math.hypot(x - ARENA.x, z - ARENA.z) < 19) continue;
-    const gy = vnoise(x * 0.14, z * 0.14) * 0.35 * (1 - Math.min(1, pathFactor(x, z)));
-    dummy.position.set(x, gy - 0.06, z);
-    dummy.scale.setScalar(rand(0.7, 1.7));
-    dummy.rotation.y = hash(x, z) * 6.28;
-    dummy.updateMatrix();
-    tufts.setMatrixAt(ti++, dummy.matrix);
+    if (!grassOk(x, z)) continue;
+    // tufo: varias lâminas juntas (grama densa estilo Minecraft)
+    for (let j = 0; j < 6 && ti < 7200; j++) {
+      const bx = x + rand(-1.5, 1.5), bz = z + rand(-1.5, 1.5);
+      if (!grassOk(bx, bz)) continue;
+      const gy = vnoise(bx * 0.14, bz * 0.14) * 0.35 * (1 - Math.min(1, pathFactor(bx, bz)));
+      dummy.position.set(bx, gy - 0.06, bz);
+      dummy.scale.set(rand(0.7, 1.6), rand(0.75, 2.0), rand(0.7, 1.6));
+      dummy.rotation.y = hash(bx, bz) * 6.28;
+      dummy.updateMatrix();
+      tufts.setMatrixAt(ti, dummy.matrix);
+      tufts.setColorAt(ti, gtint[Math.floor(hash(bx, bz) * gtint.length) % gtint.length]);
+      ti++;
+    }
   }
   tufts.count = ti;
+  if (tufts.instanceColor) tufts.instanceColor.needsUpdate = true;
   for (let i = 0; i < 400; i++) {
     let x = 0, z = 0, ok = false, g2 = 0;
     while (!ok && g2 < 60) {
@@ -4029,6 +4058,7 @@ document.getElementById('btn-save').onclick = () => { saveGame(); toast('Jogo sa
 document.getElementById('btn-mute').onclick = (e) => {
   muted = !muted;
   e.target.textContent = 'Som: ' + (muted ? 'OFF' : 'ON');
+  if (rainSrc && rainGain) { try { rainGain.gain.value = muted ? 0 : 0.05; } catch (err) {} }
 };
 document.getElementById('btn-max').onclick = (e) => {
   const lvls = Math.max(0, 15 - player.level);
@@ -6422,6 +6452,7 @@ function animate() {
   updateParticles(dt);
   for (const mx of activeMixers) mx.update(dt);
   shakeAmt = Math.max(0, shakeAmt - dt * 2.4);
+  if (titleFxOn) tickTitleFx(dt);
 
   if (state === 'world') {
     encounterCool = Math.max(0, encounterCool - dt);
@@ -6560,9 +6591,171 @@ buildNpcs();
 buildMonsters();
 updateHud();
 
+// ---------- Tempestade do menu inicial (chuva + raios + dragao) ----------
+const titleScreenEl = document.getElementById('title-screen');
+const tfxCanvas = document.getElementById('title-fx');
+const tfx = tfxCanvas ? tfxCanvas.getContext('2d') : null;
+let titleFxOn = true;
+function tfxResize() { if (tfxCanvas) { tfxCanvas.width = innerWidth; tfxCanvas.height = innerHeight; } }
+tfxResize();
+addEventListener('resize', tfxResize);
+const rainDrops = [];
+for (let i = 0; i < 150; i++) rainDrops.push({ x: Math.random(), y: Math.random(), l: 0.02 + Math.random() * 0.05, s: 0.9 + Math.random() * 0.7 });
+let tfxBolt = null, tfxNextBolt = 2.2, tfxFlash = 0, tfxTime = 0;
+let rainSrc = null, rainGain = null;
+function ensureRainSound() {
+  if (muted || rainSrc) return;
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const ac = audioCtx;
+    if (ac.state === 'suspended') ac.resume();
+    const buf = ac.createBuffer(1, ac.sampleRate * 2.5, ac.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    rainSrc = ac.createBufferSource();
+    rainSrc.buffer = buf;
+    rainSrc.loop = true;
+    const f = ac.createBiquadFilter();
+    f.type = 'bandpass';
+    f.frequency.value = 3200;
+    f.Q.value = 0.6;
+    rainGain = ac.createGain();
+    rainGain.gain.value = 0.05;
+    rainSrc.connect(f); f.connect(rainGain); rainGain.connect(ac.destination);
+    rainSrc.start();
+  } catch (e) { rainSrc = null; }
+}
+['pointerdown', 'keydown', 'touchstart'].forEach((ev) => addEventListener(ev, ensureRainSound));
+function titleThunder() {
+  if (muted) return;
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const ac = audioCtx;
+    if (ac.state === 'suspended') ac.resume();
+    const dur = 1.7;
+    const buf = ac.createBuffer(1, ac.sampleRate * dur, ac.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) {
+      const t = i / d.length;
+      d[i] = (Math.random() * 2 - 1) * Math.pow(1 - t, 2.1) * (0.6 + 0.4 * Math.sin(t * 42));
+    }
+    const src = ac.createBufferSource();
+    src.buffer = buf;
+    const f = ac.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.setValueAtTime(420, ac.currentTime);
+    f.frequency.exponentialRampToValueAtTime(60, ac.currentTime + dur);
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.5, ac.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + dur);
+    src.connect(f); f.connect(g); g.connect(ac.destination);
+    src.start();
+  } catch (e) {}
+}
+function drawTitleDragon(g, x, y, sc, flap, lit) {
+  g.save();
+  g.translate(x, y);
+  g.scale(sc, sc);
+  g.fillStyle = lit ? '#2c3242' : '#171b28';
+  const w = Math.sin(flap);
+  for (const side of [-1, 1]) {
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.quadraticCurveTo(side * 52, -62 - w * 36, side * 104, -16 - w * 46);
+    g.quadraticCurveTo(side * 68, -4 - w * 14, side * 28, 6);
+    g.closePath();
+    g.fill();
+  }
+  g.beginPath();
+  g.ellipse(0, 4, 30, 10, 0, 0, 6.28);
+  g.fill();
+  g.beginPath();
+  g.moveTo(-26, 2);
+  g.quadraticCurveTo(-70, 10 - w * 10, -98, -10 - w * 20);
+  g.quadraticCurveTo(-64, 14, -24, 12);
+  g.closePath();
+  g.fill();
+  g.beginPath();
+  g.ellipse(30, -4, 12, 7, 0.25, 0, 6.28);
+  g.fill();
+  g.beginPath();
+  g.moveTo(24, -12);
+  g.lineTo(30, -22);
+  g.lineTo(34, -12);
+  g.closePath();
+  g.fill();
+  g.fillStyle = lit ? '#ffd76a' : '#ff9a3a';
+  g.beginPath();
+  g.arc(37, -6, 1.8, 0, 6.28);
+  g.fill();
+  g.restore();
+}
+function tickTitleFx(dt) {
+  if (!tfx || !titleFxOn) return;
+  tfxTime += dt;
+  const W = tfxCanvas.width, H = tfxCanvas.height;
+  // chuva
+  tfx.clearRect(0, 0, W, H);
+  tfx.strokeStyle = 'rgba(170, 200, 255, 0.34)';
+  tfx.lineWidth = 1.4;
+  tfx.beginPath();
+  for (const d of rainDrops) {
+    d.y += dt * d.s * 1.5;
+    d.x += dt * 0.06 * d.s;
+    if (d.y > 1.05) { d.y = -0.08; d.x = Math.random() * 1.1 - 0.05; }
+    const px = d.x * W, py = d.y * H, len = d.l * H;
+    tfx.moveTo(px, py);
+    tfx.lineTo(px - len * 0.16, py + len);
+  }
+  tfx.stroke();
+  // raios
+  tfxNextBolt -= dt;
+  if (tfxNextBolt <= 0) {
+    tfxNextBolt = 3.5 + Math.random() * 5.5;
+    tfxFlash = 1;
+    const pts = [];
+    let bx = (0.15 + Math.random() * 0.7) * W, by = 0;
+    while (by < H * 0.62) {
+      pts.push([bx, by]);
+      by += H * (0.04 + Math.random() * 0.06);
+      bx += (Math.random() - 0.5) * W * 0.07;
+    }
+    tfxBolt = pts;
+    setTimeout(titleThunder, 250 + Math.random() * 500);
+  }
+  if (tfxFlash > 0) {
+    tfxFlash -= dt * 2.2;
+    const f = Math.max(0, tfxFlash);
+    tfx.fillStyle = 'rgba(190, 210, 255,' + (f * 0.16).toFixed(3) + ')';
+    tfx.fillRect(0, 0, W, H);
+    if (tfxBolt && f > 0.45) {
+      tfx.strokeStyle = 'rgba(230, 240, 255,' + Math.min(1, (f - 0.45) * 4).toFixed(3) + ')';
+      tfx.lineWidth = 2.6;
+      tfx.beginPath();
+      tfxBolt.forEach((pt, i) => (i ? tfx.lineTo(pt[0], pt[1]) : tfx.moveTo(pt[0], pt[1])));
+      tfx.stroke();
+      tfx.strokeStyle = 'rgba(150, 180, 255, 0.25)';
+      tfx.lineWidth = 6;
+      tfx.stroke();
+    }
+  }
+  // dragao voando na tempestade (cruza o ceu, sem se aproximar)
+  const t = tfxTime;
+  const dx = ((t * 0.055) % 1.25) * (W + 320) - 160;
+  const dy = H * (0.16 + Math.sin(t * 0.4) * 0.05);
+  const ds = (0.85 + Math.sin(t * 0.4 + 1.2) * 0.18) * (W / 800);
+  drawTitleDragon(tfx, dx, dy, ds, t * 5.2, tfxFlash > 0.55);
+}
+function stopTitleFx() {
+  titleFxOn = false;
+  if (rainSrc) { try { rainSrc.stop(); } catch (e) {} rainSrc = null; }
+  if (tfxCanvas) tfxCanvas.style.opacity = 0;
+}
+
 document.getElementById('btn-continue').disabled = !hasSave();
 document.getElementById('btn-new').onclick = () => {
   sfx.select();
+  stopTitleFx();
   document.getElementById('title-screen').classList.add('hidden');
   document.getElementById('hud').classList.remove('hidden');
   state = 'world';
@@ -6577,6 +6770,7 @@ document.getElementById('btn-new').onclick = () => {
 document.getElementById('btn-continue').onclick = () => {
   sfx.select();
   if (loadGame()) {
+    stopTitleFx();
     document.getElementById('title-screen').classList.add('hidden');
     document.getElementById('hud').classList.remove('hidden');
     state = 'world';

@@ -303,3 +303,39 @@ clique em Novo Jogo. Toda atualizacao precisa passar nele antes do push (copia d
  (triangulo acima do osso Neck = elmo) -> bodyList=armorParts, helmList=helmetParts.
  Futuros capacetes = itens separados usando helmetParts.
 12. Validado: teste de fumaca PASSA nos dois cenarios.
+
+
+## PENDENTES DO DONO (reportados a noite, prints vem amanha - NAO corrigir sem autorizacao)
+1. Golem e Ciclope INVISIVEIS de novo - e o dono quer MODELAGENS COM ANIMACAO pra eles
+ (investigar o bind de novo; possivel regrecao ou cache).
+2. Espada ainda bugada (posicao/desenho - ver prints de amanha).
+3. Cabeca do player fica MUITO PEQUENA sem capacete (o squire tem cabeca menor q o knight;
+ considerar escala da cabeca ou outro modelo).
+4. Animacao de bater (melee) estranha: pega a espada de um jeito estranho e bate estranho
+ (ajustar pose/desembainhar/golpe).
+5. Animacao das magias esta legal, mas deixar o movimento mais FLUIDO (curvas/easing).
+6. Grama nova: "nao tem quase nada no mapa, muito simples" (aumentar densidade/variedade mais).
+
+## v3.9 - Grafico + UI + Menu de Tempestade (o que o dono pediu pra fazer agora)
+1. Chao repintado: TEX.grass 128->256px, manchas grandes de tom, pontinhos de terra,
+ flores e grao fino (quebra de tiling), repeat 170->120.
+2. Grama: 3000 -> 7200 laminas em TUFOS (6 por tufo, cluster de raio 1.5), altura variada
+ (0.75-2.0), variacao de tom por instancia (instanceColor), exclusao leve na vila.
+3. Luz/sombras: hemi 1.1->0.85 (ceu/chaos novos), sol 2.0->2.3, sombra APERTADA no player
+ (frustum 55->38, far 160->130 = sombra mais nitida no mesmo mapSize), bias -0.0004,
+ normalBias 0.045, e DirectionalLight de preenchimento azulada 0.55 (volume nas sombras,
+ feel de shader). Nao muda custo no mobile (sem shadow map extra).
+4. Botoes TODOS estilizados (global button): pedra escura com bisel (inset light/shadow),
+ borda #0e1322, hover dourado com glow, press fisico. Mobile buttons redondos 58px.
+5. Barras HP/MP/EN/XP/HP-inimigo: moldura escura + brilho interno + ICONES (coracao/estrela/
+ raio/espadas) + gloss no fill (inset shadows).
+6. Painéis (status/menu/loja/dialog/inimigo): gradiente + borda dourada sutil + inner glow;
+ titulos com fonte Cinzel (Google Fonts, fallback serif).
+7. MENU INICIAL = TEMPESTADE: ceu de chuva animado (CSS), canvas #title-fx com 150 gotas de
+ chuva, RAIOS (jagged bolt + flash do ceu, a cada 3.5-9s) com TROVAO sintetizado (noise
+ burst + lowpass sweep), chuva em loop (noise + bandpass, comeca no 1o toque), e DRAGAO 2D
+ desenhado em canvas (asas batendo, olhos laranja que acendem no relampago) cruzando o ceu
+ em direcao a camera sem se aproximar (pulsos de escala). Nome AETHERIA com Cinzel
+ Decorative, gradiente ouro metalico + glow pulsante, ornamento e divisoria.
+8. Tudo para ao comecar o jogo (stopTitleFx nos 2 botoes). Mute desliga a chuva.
+9. Teste de fumaca: PASSA nos dois cenarios.
