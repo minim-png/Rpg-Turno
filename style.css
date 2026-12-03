@@ -738,3 +738,18 @@ button:active:not(:disabled) { transform: translateY(1px); filter: brightness(0.
   border: 2px solid #4a7aa0;
   color: #9fd4ea;
 }
+
+/* Modo construcao: botoes de acao (pegar/girar/copiar) */
+#build-hud .bb-btns { display: inline-flex; gap: 6px; margin-left: 10px; vertical-align: middle; }
+#build-hud .bb-btns button {
+  background: linear-gradient(180deg, #2c4a66, #1a2c40);
+  border: 1px solid #4a7aa0;
+  color: #cfe8ff;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 13px;
+  padding: 4px 9px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+#build-hud .bb-btns button:active { filter: brightness(1.35); }

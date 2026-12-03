@@ -1579,9 +1579,10 @@ function makeSlimeKing() {
   const mGold = toon(0xd8a83a);
   const mGlow = (c) => new THREE.MeshBasicMaterial({ color: c });
 
-  // corpo cubico translucido (o idle anim escala com base 1.15/0.9/1.15)
-  const body = new THREE.Mesh(new THREE.BoxGeometry(2.5, 2.35, 2.5), mBody);
-  body.position.y = 1.25;
+  // corpo GOSMA redondo (icosaedro facetado: silhueta redonda, cara cubica — pedido do dono)
+  const body = new THREE.Mesh(new THREE.IcosahedronGeometry(1.35, 1), mBody);
+  body.scale.set(1, 0.92, 1);
+  body.position.y = 1.22;
   // nucleo vermelho pulsante dentro da gelatina
   const core = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.62, 0.62), mGlow(0xff3b2f));
   core.position.set(0, 0.15, 0.55);
@@ -1592,20 +1593,20 @@ function makeSlimeKing() {
   // rosto medonho: olhos acesos + sobrancelhas bravas + boca larga com dentes
   [-1, 1].forEach((s) => {
     const eye = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.16, 0.06), mGlow(0xffb43a));
-    eye.position.set(0.52 * s, 0.42, 1.24);
+    eye.position.set(0.52 * s, 0.42, 1.18);
     body.add(eye);
     const brow = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.09, 0.07), mGoo);
-    brow.position.set(0.52 * s, 0.66, 1.24);
+    brow.position.set(0.52 * s, 0.66, 1.18);
     brow.rotation.z = -0.45 * s;
     body.add(brow);
   });
   const mouth = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.22, 0.07), mGlow(0x12080a));
-  mouth.position.set(0, -0.42, 1.24);
+  mouth.position.set(0, -0.42, 1.17);
   body.add(mouth);
   for (let i = 0; i < 5; i++) {
     const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.17, 4), new THREE.MeshLambertMaterial({ color: 0xe8e4d8 }));
     tooth.rotation.x = Math.PI;
-    tooth.position.set(-0.4 + i * 0.2, -0.54, 1.26);
+    tooth.position.set(-0.4 + i * 0.2, -0.54, 1.19);
     body.add(tooth);
   }
 
@@ -1625,25 +1626,25 @@ function makeSlimeKing() {
   const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), mGlow(0xff3b2f));
   gem.position.set(0, 0.52, 0);
   crown.add(midSpike, gem);
-  crown.position.y = 1.42;
+  crown.position.y = 1.38;
   crown.rotation.z = 0.12;
   body.add(crown);
 
   // ombreiras de armadura cravadas na gelatina (medieval)
   [-1, 1].forEach((s) => {
     const pad = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.5, 0.9), mIron);
-    pad.position.set(1.32 * s, 0.72, -0.1);
+    pad.position.set(1.2 * s, 0.62, -0.1);
     pad.rotation.z = -0.28 * s;
     body.add(pad);
     const rivet = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1), mGold);
-    rivet.position.set(1.52 * s, 0.9, -0.1);
+    rivet.position.set(1.38 * s, 0.8, -0.1);
     body.add(rivet);
   });
 
   // espada antiga fincada no topo (trofeu de rei morto-vivo)
   const stuck = buildSwordModel();
   stuck.scale.setScalar(1.5);
-  stuck.position.set(-0.55, 1.6, 0.35);
+  stuck.position.set(-0.5, 1.5, 0.3);
   stuck.rotation.set(0.5, 0, 2.6);
   body.add(stuck);
 
@@ -2015,6 +2016,8 @@ for (let i = 0; i < 8; i++) {
   const a = (i / 8) * Math.PI * 2 + 0.35;
   houseSpots.push([Math.round(Math.sin(a) * 26), VILLAGE.z + Math.round(Math.cos(a) * 26)]);
 }
+// vila ampliada: anel interno de casas (becos entre elas), longe da estrada x=0
+[[12, 89], [-11, 100], [17, 63], [-17, 60], [-20, 72], [21, 84]].forEach(([hx, hz]) => houseSpots.push([hx, hz]));
 
 function treeSpotOk(x, z) {
   if (pathFactor(x, z) > 0.12) return false;
@@ -3566,6 +3569,8 @@ async function scatterGltf(url, placements, opts = {}) {
   return done;
 }
 // Coloca UM GLB estatico (casa, moinho etc.) com escala por altura alvo.
+const BUILD_ITEMS = []; // registro pro MODO CONSTRUCAO (mover/girar/salvar no proprio jogo)
+
 async function placeGltf(url, x, z, targetH, rotY = 0, opts = {}) {
   try {
     const gltf = await loadGltfCached(url);
@@ -3586,6 +3591,11 @@ async function placeGltf(url, x, z, targetH, rotY = 0, opts = {}) {
     if (opts.camBlocker) camBlockers.push(holder);
     if (opts.collide) colliders.push({ x, z, hw: size.x * sc * 0.55, hd: size.z * sc * 0.55, rot: rotY });
     else if (opts.r) colliders.push({ x, z, r: opts.r });
+    if (opts.collide || opts.r || opts.camBlocker) {
+      const item = { name: url.split('/').pop().replace('.glb', ''), url, x, z, rotY, targetH, holder, moved: false };
+      item.collider = (opts.collide || opts.r) ? colliders[colliders.length - 1] : null;
+      BUILD_ITEMS.push(item);
+    }
     return holder;
   } catch (e) { console.error('[props] place falhou', url, e); }
   return null;
@@ -3602,7 +3612,11 @@ function buildPropsGlb() {
   placeGltf('models/market.glb', VILLAGE.x - 6, VILLAGE.z + 5, 2.6, 2.27, { r: 0.8 });
   placeGltf('models/bench.glb', VILLAGE.x + 4, VILLAGE.z + 8, 0.75, -2.68, { r: 0.4 });
   placeGltf('models/bench.glb', VILLAGE.x - 4, VILLAGE.z + 8, 0.75, 2.68, { r: 0.4 });
-  placeGltf('models/cart.glb', VILLAGE.x + 11, VILLAGE.z + 9, 1.6, -2.26, { r: 0.7 });
+  placeGltf('models/cart.glb', VILLAGE.x + 19, VILLAGE.z + 12, 1.6, -2.13, { r: 0.7 });
+  // lojas nos portoes (entrada norte e leste) — comerciante recebendo gente da estrada
+  placeGltf('models/market.glb', VILLAGE.x - 6, VILLAGE.z + 32, 2.6, 2.5, { r: 0.8 });
+  placeGltf('models/market.glb', VILLAGE.x + 7, VILLAGE.z + 31, 2.6, -2.19, { r: 0.8 });
+  placeGltf('models/market.glb', VILLAGE.x + 31, VILLAGE.z + 2, 2.6, -2.68, { r: 0.8 });
   // FAZENDA: moinho/estabulo FORA do nucleo (celeiro, silo, plantacao e fardos ja ocupam o centro)
   placeGltf('models/mill.glb', FARM.x + 26, FARM.z - 14, 9.5, -1.08, { collide: true, camBlocker: true });
   placeGltf('models/stable.glb', FARM.x - 24, FARM.z + 18, 6.0, 2.21, { collide: true, camBlocker: true });
@@ -3874,6 +3888,12 @@ function onKeyPress(k) {
     if (k === 'm') openBigmap();
     if (k === 'e') tryInteract();
     if (k === 'g') toggleBuildMode(); // modo construtor
+    if (buildMode) {
+      if (k === 'f') buildPick();
+      else if (k === 'r') buildRotate(-1);
+      else if (k === 't') buildRotate(1);
+      else if (k === 'c') buildCopyPositions();
+    }
   }
 }
 
@@ -3988,6 +4008,11 @@ function drawMinimap() {
     const h = Math.max(3, Math.abs(cz(s[1]) - cz(s[3])));
     mmCtx.fillRect(x, z, w, h);
   }
+  mmCtx.strokeStyle = '#9a958c';
+  mmCtx.lineWidth = Math.max(2, 3 * S);
+  mmCtx.beginPath();
+  mmCtx.arc(cx(VILLAGE.x), cz(VILLAGE.z), 36 * S, 0, 7);
+  mmCtx.stroke();
   mmCtx.fillStyle = '#3f86c9';
   mmCtx.beginPath();
   mmCtx.arc(cx(POND.x), cz(POND.z), POND.r * S, 0, 7);
@@ -4042,6 +4067,9 @@ function drawBigmap() {
     const h = Math.max(4, Math.abs(cz(st[1]) - cz(st[3])));
     c.fillRect(x, z, w, h);
   }
+  c.strokeStyle = '#9a958c';
+  c.lineWidth = 4;
+  c.beginPath(); c.arc(cx(VILLAGE.x), cz(VILLAGE.z), 36 * S, 0, 7); c.stroke();
   c.fillStyle = '#3f86c9';
   c.beginPath(); c.arc(cx(POND.x), cz(POND.z), POND.r * S, 0, 7); c.fill();
   c.fillStyle = '#b5b0a4';
@@ -5347,20 +5375,28 @@ async function golemThrow() {
   });
   const handPos2 = hand ? hand.getWorldPosition(new THREE.Vector3()) : handPos;
   await tween(0.25, (k) => rock.position.lerp(handPos2, easeInOut(k)));
-  await sleep(280); // pausa de mira: leitura do arremesso antes do swing
-  // 4) swing e solta
+  await sleep(220); // pausa de mira: leitura do arremesso antes do swing
+  // 4) swing e solta — pedra sai da mao a 70% do swing (sincronizado)
   const armB = gltfBone(model, 'Arm_R');
   const swingFrom = armB ? armB.rotation.x : -2.7;
-  await tween(0.32, (k) => { if (armB) armB.rotation.x = swingFrom + (0.7 - swingFrom) * easeOut(k); });
   const to = playerModel.position.clone().add(new THREE.Vector3(0, 1.2, 0));
-  const arcFrom = rock.position.clone();
-  const ctrl = arcFrom.clone().lerp(to, 0.5).add(new THREE.Vector3(0, 3.4, 0));
-  await tween(0.8, (k) => {
-    const a = arcFrom.clone().lerp(ctrl, k);
-    const b = ctrl.clone().lerp(to, k);
-    rock.position.copy(a.lerp(b, k));
-    rock.rotation.x += 0.22;
-    rock.rotation.z += 0.13;
+  await new Promise((done) => {
+    let released = false;
+    tween(0.55, (k) => {
+      if (armB) armB.rotation.x = swingFrom + (0.7 - swingFrom) * easeOut(k);
+      if (!released && k >= 0.7) {
+        released = true;
+        const arcFrom = rock.position.clone();
+        const ctrl = arcFrom.clone().lerp(to, 0.5).add(new THREE.Vector3(0, 3.4, 0));
+        tween(0.7, (k2) => {
+          const a = arcFrom.clone().lerp(ctrl, k2);
+          const b = ctrl.clone().lerp(to, k2);
+          rock.position.copy(a.lerp(b, k2));
+          rock.rotation.x += 0.2;
+          rock.rotation.z += 0.12;
+        }).then(done);
+      }
+    });
   });
   scene.remove(rock);
   const ground = playerModel.position.clone().add(new THREE.Vector3(0, 0.3, 0));
@@ -5925,20 +5961,28 @@ async function trollBoulder() {
   });
   const handPos2 = hand ? hand.getWorldPosition(new THREE.Vector3()) : handPos;
   await tween(0.25, (k) => rock.position.lerp(handPos2, easeInOut(k)));
-  await sleep(280); // pausa de mira: o jogador le o arremesso antes do swing
-  // 4) swing e solta
+  await sleep(220); // pausa de mira: o jogador le o arremesso antes do swing
+  // 4) swing e solta — a pedra sai da mao a 70% do swing (braco e pedra no mesmo ritmo)
   const armB = gltfBone(m, 'Arm_L');
   const swingFrom = armB ? armB.rotation.x : -2.75;
-  await tween(0.32, (k) => { if (armB) armB.rotation.x = swingFrom + (0.75 - swingFrom) * easeOut(k); });
   const to = playerModel.position.clone().add(new THREE.Vector3(0, 1.2, 0));
-  const arcFrom = rock.position.clone();
-  const ctrl = arcFrom.clone().lerp(to, 0.5).add(new THREE.Vector3(0, 3.6, 0));
-  await tween(0.85, (k) => {
-    const a = arcFrom.clone().lerp(ctrl, k);
-    const b = ctrl.clone().lerp(to, k);
-    rock.position.copy(a.lerp(b, k));
-    rock.rotation.x += 0.21;
-    rock.rotation.z += 0.12;
+  await new Promise((done) => {
+    let released = false;
+    tween(0.55, (k) => {
+      if (armB) armB.rotation.x = swingFrom + (0.75 - swingFrom) * easeOut(k);
+      if (!released && k >= 0.7) {
+        released = true;
+        const arcFrom = rock.position.clone();
+        const ctrl = arcFrom.clone().lerp(to, 0.5).add(new THREE.Vector3(0, 3.6, 0));
+        tween(0.75, (k2) => {
+          const a = arcFrom.clone().lerp(ctrl, k2);
+          const b = ctrl.clone().lerp(to, k2);
+          rock.position.copy(a.lerp(b, k2));
+          rock.rotation.x += 0.19;
+          rock.rotation.z += 0.11;
+        }).then(done);
+      }
+    });
   });
   scene.remove(rock);
   spawnBurst(to, { count: 30, color: 0x9a9084, speed: 6, size: 0.42, life: 0.6, gravity: 7 });
@@ -6879,7 +6923,66 @@ let fpsAvg = 60, adaptTimer = 0;
 // O dono liga, anda ate o lugar errado, manda print — e a gente corrige no ponto exato.
 let buildMode = false;
 let buildGrid = null;
+let buildCarry = false, buildSel = null, buildRing = null;
 const buildHud = document.getElementById('build-hud');
+const buildInfo = document.getElementById('build-info');
+function buildNearest() {
+  const p = playerModel.position;
+  let best = null, bd = 30;
+  for (const it of BUILD_ITEMS) {
+    const d = Math.hypot(it.holder.position.x - p.x, it.holder.position.z - p.z);
+    if (d < bd) { bd = d; best = it; }
+  }
+  return best;
+}
+function applyBuildItem(it) {
+  it.holder.position.set(it.x, terrainY(it.x, it.z), it.z);
+  it.holder.rotation.y = it.rotY;
+  if (it.collider) { it.collider.x = it.x; it.collider.z = it.z; it.collider.rot = it.rotY; }
+}
+function buildPick() {
+  if (buildCarry && buildSel) {
+    buildCarry = false;
+    saveBuildOverrides();
+    toast('Solto! ' + buildSel.name + ' em x=' + buildSel.x + ' z=' + buildSel.z + ' rot=' + Math.round(buildSel.rotY * 180 / Math.PI) + '\u00b0', 3000);
+    return;
+  }
+  buildSel = buildNearest();
+  if (buildSel) { buildCarry = true; toast('Levantou: ' + buildSel.name + ' \u2014 ande ate o lugar e aperte F/botao de novo pra soltar', 3200); }
+  else toast('Nenhuma construcao num raio de 30m', 2200);
+}
+function buildRotate(dir) {
+  if (!buildSel) buildSel = buildNearest();
+  if (!buildSel) { toast('Chegue perto de uma construcao (30m)', 2200); return; }
+  buildSel.rotY += dir * Math.PI / 12; // 15 graus por toque
+  buildSel.moved = true;
+  applyBuildItem(buildSel);
+  saveBuildOverrides();
+}
+function buildCopyPositions() {
+  const lines = BUILD_ITEMS.filter((it) => it.moved).map((it) => it.name + ' x=' + it.x + ' z=' + it.z + ' rot=' + it.rotY.toFixed(2));
+  if (!lines.length) { toast('Nada movido ainda \u2014 pegue algo com F primeiro', 2400); return; }
+  const txt = 'AETHERIA-BUILD v1 | ' + lines.join(' | ');
+  try { navigator.clipboard.writeText(txt); } catch (e) {}
+  toast('Copiado! Cola e me manda: ' + txt, 6000);
+}
+function saveBuildOverrides() {
+  try {
+    localStorage.setItem('aetheriaBuild', JSON.stringify(BUILD_ITEMS.filter((it) => it.moved).map((it) => ({ n: it.name, x: it.x, z: it.z, r: it.rotY }))));
+  } catch (e) {}
+}
+function loadBuildOverrides(attempt) {
+  attempt = attempt || 0;
+  let data = [];
+  try { data = JSON.parse(localStorage.getItem('aetheriaBuild') || '[]'); } catch (e) { return; }
+  if (!data.length) return;
+  let applied = 0;
+  for (const d of data) {
+    const it = BUILD_ITEMS.find((i2) => i2.name === d.n && !i2.moved);
+    if (it) { it.x = d.x; it.z = d.z; it.rotY = d.r; it.moved = true; applyBuildItem(it); applied++; }
+  }
+  if (applied < data.length && attempt < 30) setTimeout(() => loadBuildOverrides(attempt + 1), 600);
+}
 function toggleBuildMode() {
   buildMode = !buildMode;
   if (buildMode && !buildGrid) {
@@ -6891,8 +6994,16 @@ function toggleBuildMode() {
     scene.add(buildGrid);
   }
   if (buildGrid) buildGrid.visible = buildMode;
+  if (buildMode && !buildRing) {
+    buildRing = new THREE.Mesh(new THREE.RingGeometry(2.7, 3.2, 26), new THREE.MeshBasicMaterial({ color: 0xffd75a, transparent: true, opacity: 0.75, side: THREE.DoubleSide, depthWrite: false }));
+    buildRing.rotation.x = -Math.PI / 2;
+    buildRing.visible = false;
+    scene.add(buildRing);
+  }
+  if (buildRing) buildRing.visible = false;
+  if (!buildMode && buildCarry) buildCarry = false; // desligou o modo: solta o que estava carregando
   if (buildHud) buildHud.classList.toggle('hidden', !buildMode);
-  if (buildMode && typeof toast === 'function') toast('Modo construtor LIGADO \u2014 mande print com as coordenadas!', 3400);
+  if (buildMode && typeof toast === 'function') toast('MODO CONSTRUCAO! F pega e solta, R/T gira 15\u00b0, C copia as posicoes pra me mandar', 4200);
 }
 function updateBuildHud() {
   if (!buildMode || !buildHud) return;
@@ -6907,8 +7018,32 @@ function updateBuildHud() {
     const d = Math.hypot(p.x - c.x, p.z - c.z);
     if (d < best[1]) best = [nm, d];
   }
-  buildHud.textContent = '\u{1F4D0} x: ' + Math.round(p.x) + '   z: ' + Math.round(p.z) +
-    '   |   perto de: ' + best[0] + ' (' + Math.round(best[1]) + 'm)';
+  let extra = '';
+  if (buildCarry && buildSel) {
+    const ry = playerModel.rotation.y;
+    buildSel.moved = true;
+    buildSel.x = Math.round(p.x + Math.sin(ry) * 5);
+    buildSel.z = Math.round(p.z + Math.cos(ry) * 5);
+    applyBuildItem(buildSel);
+    extra = ' | \\u{1F4CD} levando: ' + buildSel.name + ' x=' + buildSel.x + ' z=' + buildSel.z +
+      ' rot=' + Math.round(buildSel.rotY * 180 / Math.PI) + '\\u00b0 (F solta)';
+  } else if (buildSel) {
+    const d = Math.hypot(buildSel.holder.position.x - p.x, buildSel.holder.position.z - p.z);
+    if (d > 34) buildSel = null;
+    else extra = ' | ' + buildSel.name + ' (F pega, R/T gira)';
+  }
+  if (!extra) {
+    const n = buildNearest();
+    if (n) extra = ' | construcao perto: ' + n.name;
+  }
+  if (buildInfo) buildInfo.textContent = '\\u{1F4D0} x: ' + Math.round(p.x) + '   z: ' + Math.round(p.z) +
+    '   |   perto de: ' + best[0] + ' (' + Math.round(best[1]) + 'm)' + extra;
+  if (buildRing) {
+    if (buildSel) {
+      buildRing.visible = true;
+      buildRing.position.set(buildSel.holder.position.x, terrainY(buildSel.holder.position.x, buildSel.holder.position.z) + 0.15, buildSel.holder.position.z);
+    } else buildRing.visible = false;
+  }
 }
 
 let mmThrottle = 0;
@@ -7064,8 +7199,115 @@ if (mbBuild) mbBuild.addEventListener('pointerdown', (e) => {
   unlockAudio();
   toggleBuildMode();
 });
+const bbPick = document.getElementById('bb-pick');
+const bbRotl = document.getElementById('bb-rotl');
+const bbRotr = document.getElementById('bb-rotr');
+const bbCopy = document.getElementById('bb-copy');
+if (bbPick) bbPick.addEventListener('pointerdown', (e) => { e.preventDefault(); buildPick(); });
+if (bbRotl) bbRotl.addEventListener('pointerdown', (e) => { e.preventDefault(); buildRotate(-1); });
+if (bbRotr) bbRotr.addEventListener('pointerdown', (e) => { e.preventDefault(); buildRotate(1); });
+if (bbCopy) bbCopy.addEventListener('pointerdown', (e) => { e.preventDefault(); buildCopyPositions(); });
+setTimeout(() => loadBuildOverrides(), 1500); // aplica posicoes salvas no celular do dono
 
 dialogEl.addEventListener('click', () => { if (state === 'dialog') advanceDialog(); });
+
+// ---------- Muralha da vila (estilo AoT: muralha alta, 4 portoes, torres de esquina) ----------
+function buildVillageWall() {
+  const R = 36, H = 9, TH = 2.6, SEG = 60;
+  const VZ = VILLAGE.z;
+  const gates = [Math.PI / 2, -Math.PI / 2, -0.111, 2.763]; // N, S, Oeste (z~93), Leste (z~76)
+  const wallM = mat(0x8f887a);
+  const darkM = mat(0x6e675c);
+  const geos = [];
+  for (let i = 0; i < SEG; i++) {
+    const am = ((i + 0.5) / SEG) * Math.PI * 2;
+    let nearGate = false;
+    for (const ga of gates) {
+      let d = Math.abs(am - ga); d = Math.min(d, Math.PI * 2 - d);
+      if (d < 6.5 / R) { nearGate = true; break; }
+    }
+    if (nearGate) continue;
+    const x = Math.cos(am) * R, z = VZ + Math.sin(am) * R;
+    const len = 2 * Math.PI * R / SEG + 0.4;
+    const ry = -(am + Math.PI / 2);
+    const g = new THREE.BoxGeometry(len, H, TH);
+    g.rotateY(ry);
+    g.translate(x, H / 2, z);
+    geos.push(g);
+    for (const s of [-1, 1]) { // ameias no topo
+      const da = (s * (len / 2 - 1.1)) / R;
+      const mg = new THREE.BoxGeometry(1.4, 1.15, TH);
+      mg.rotateY(ry);
+      mg.translate(Math.cos(am + da) * R, H + 0.57, VZ + Math.sin(am + da) * R);
+      geos.push(mg);
+    }
+    colliders.push({ x, z, hw: len / 2 + 0.2, hd: TH / 2 + 0.2, rot: ry });
+  }
+  const wallMesh = new THREE.Mesh(mergeGeometries(geos), wallM);
+  wallMesh.castShadow = wallMesh.receiveShadow = true;
+  scene.add(wallMesh);
+  // torres de portao + verga sobre o vao
+  const gateM = mat(0x7a7368);
+  for (const ga of gates) {
+    const lx = Math.cos(ga) * R, lz = VZ + Math.sin(ga) * R;
+    for (const s of [-1, 1]) {
+      const pa = ga + s * (7.5 / R);
+      const px = Math.cos(pa) * R, pz = VZ + Math.sin(pa) * R;
+      const pil = new THREE.Mesh(new THREE.BoxGeometry(3.2, H + 4, 3.2), gateM);
+      pil.position.set(px, (H + 4) / 2, pz);
+      pil.castShadow = pil.receiveShadow = true;
+      scene.add(pil);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(4.1, 0.9, 4.1), darkM);
+      cap.position.set(px, H + 4.4, pz);
+      cap.castShadow = true;
+      scene.add(cap);
+      colliders.push({ x: px, z: pz, hw: 1.85, hd: 1.85, rot: 0 });
+    }
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(13, 1.5, 2.2), darkM);
+    beam.position.set(lx, H + 1.6, lz);
+    beam.rotation.y = -ga;
+    beam.castShadow = true;
+    scene.add(beam);
+  }
+  // 4 torres de esquina com telhado
+  const twM = mat(0x857e70);
+  for (let k = 0; k < 4; k++) {
+    const a = Math.PI / 4 + k * Math.PI / 2;
+    const tx = Math.cos(a) * (R + 0.8), tz = VZ + Math.sin(a) * (R + 0.8);
+    const tw = new THREE.Mesh(new THREE.CylinderGeometry(3.1, 3.5, 12.5, 10), twM);
+    tw.position.set(tx, 6.25, tz);
+    tw.castShadow = tw.receiveShadow = true;
+    scene.add(tw);
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(4.1, 2.6, 10), darkM);
+    roof.position.set(tx, 13.8, tz);
+    roof.castShadow = true;
+    scene.add(roof);
+    colliders.push({ x: tx, z: tz, r: 3.5 });
+  }
+}
+
+// ---------- Decoracao interna da vila ampliada (becos, arvores, matos) ----------
+function buildVillageDeco() {
+  // becos de terra circulos colados no chao
+  const alleys = [[0, 96, 7], [-9, 102, 5], [10, 100, 5], [0, 60, 6], [13, 76, 5], [-14, 76, 5], [26, 80, 5], [-26, 84, 5], [16, 97, 4], [-22, 92, 4]];
+  const geos = [];
+  for (const [x, z, r] of alleys) {
+    const g = new THREE.CircleGeometry(r, 16);
+    g.rotateX(-Math.PI / 2);
+    g.translate(x, terrainY(x, z) + 0.045, z);
+    geos.push(g);
+  }
+  const alleysMesh = new THREE.Mesh(mergeGeometries(geos), new THREE.MeshLambertMaterial({ color: 0xc2a06e }));
+  alleysMesh.receiveShadow = true;
+  scene.add(alleysMesh);
+  // arvores dentro da muralha (cantos e becos)
+  const vTrees = [[-28, 64, 0.75, 1], [27, 99, 0.7, 2], [-25, 96, 0.65, 0], [30, 68, 0.7, 3], [-9, 108, 0.6, 1], [12, 107, 0.65, 2]];
+  scatterGltf('models/tree1.glb', vTrees, { wind: 0.02, sink: 0.1 });
+  vTrees.forEach(([x, z]) => colliders.push({ x, z, r: 0.5 }));
+  // matos/baixos espalhados
+  const vBush = [[-24, 88, 1.1, 0.5], [24, 88, 1.2, 2.1], [-8, 58, 1, 1.2], [8, 58, 1.1, 3], [-28, 76, 1.2, 0.8], [28, 84, 1, 2], [-16, 56, 1, 1], [18, 106, 1.1, 2.4], [-26, 100, 1.2, 0.3], [12, 54, 1, 1.7]];
+  scatterGltf('models/bush.glb', vBush, { wind: 0.03, sink: 0.08, shadow: false });
+}
 
 // ---------- Boot ----------
 buildGround();
@@ -7078,6 +7320,8 @@ buildSignposts();
 buildLanterns();
 buildProps();
 buildFireflies();
+buildVillageWall();
+buildVillageDeco();
 houseSpots.forEach(([hx, hz], hi) => makeHouse(hx, hz, Math.atan2(-hx, VILLAGE.z - hz), hi % 2));
 buildVillageProps();
 buildPropsGlb();

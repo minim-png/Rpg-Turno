@@ -582,3 +582,46 @@ CAUSAS RAIZ ACHADAS (aprendizado: testar clone/cache!):
 - Dono conferir: rei slime VISIVEL (e se curte o modelo medieval), pedra fluida, braco
   esquerdo do ciclope, fachadas da vila (se alguma casa do anel ainda parecer virada,
   e flip de 180 graus — com modo construtor fica facil confirmar).
+
+## v3.14 — MODO CONSTRUCAO interativo + VILA MURALHADA (estilo AoT) + pedra sincronizada + rei redondo
+
+### Pedra x braco: sincronizados de verdade
+- Antes o swing terminava e SO DEPOIS a pedra voava (braco "bem mais rapido que a pedra").
+- Agora a pedra SOLTA DA MAO a 70% do swing (tween aninhado): braco e pedra andam juntos.
+  Swing 0.32->0.55s nos dois (golem e ciclope), voo 0.7-0.75s, pausa de mira 280->220ms.
+
+### Rei Slime redondo
+- Corpo Box 2.5 -> IcosahedronGeometry(1.35, detail 1) achatado (scale y 0.92): silhueta
+  redonda de gosma com faces cubicas (estilo aprovado). Rosto/coroa/ombreiras/espada
+  reposicionados na curva. Prova headless: geometria Icosahedron, 29 meshes, bbox ok.
+
+### MODO CONSTRUCAO (G ou botao 90) — o dono posiciona as casas DENTRO do jogo
+- Todo placeGltf com collide/r/camBlocker registra um BUILD_ITEM (32 itens: casas, inn,
+  barracks, markets, benches, cart, mill, stable, gazebo, barrels, crates...).
+- Perto de uma construcao (30m): F (ou botao 📍) PEGA — ela segue o player a 5m na frente,
+  snaped em 1m no chao; F de novo SOLTA. R/T (ou botões ↺↻) giram 15 graus por toque.
+- Colisao atualizada junto (x/z/rot do collider).
+- 📋 copiar (tecla C): gera codigo "AETHERIA-BUILD v1 | house1 x=.. z=.. rot=.." e copia
+  pro clipboard — o dono cola e manda pro Vibe, que HARDCODA no game.js.
+- Salvamento automatico em localStorage (aetheriaBuild): aplicado no boot com retry
+  (as colocacoes sao async) — a vila fica do jeito dele entre sessoes no aparelho.
+- HUD do modo construtor agora mostra item selecionado/carregado + botões touch.
+
+### VILA AMPLIADA — muralha estilo Attack on Titan
+- Muralha de pedra R=36 em volta da vila (H=9): 60 segmentos MERGEADOS em 1 mesh
+  (1 draw call), ameias no topo, colisores rotacionados por segmento.
+- 4 PORTOES (norte/sul/leste/oeste) alinhados com as estradas existentes (PATHS):
+  torres de portao (pilar + capitel) + verga por cima do vao (~12m de passagem).
+- 4 torres de esquina com telhado cone.
+- O player agora SPAWN do lado de fora do portao norte (0,118) e ENTRA pela muralha.
+- 6 casas novas no anel interno (r~15): (12,89) (-11,100) (17,63) (-17,60) (-20,72) (21,84)
+  — todas pela formula do anel (porta pro centro). Carroca movida pro beco leste.
+- 3 lojas (market.glb) nas entradas dos portoes norte/leste.
+- Becos de terra (circulos colados no terreno, mergeados), 6 arvores e 10 matos dentro
+  da muralha (com vento, scatterGltf).
+- Minimapa e mapa grande desenham o anel da muralha.
+
+### Pendente (proximo turno)
+- Dono testar modo construcao e MANDAR O CODIGO copiado — posicoes viram fixas no codigo.
+- Confirmar se muralha/portoes/casas internas ficaram no lugar certo (modo construtor
+  mostra x,z de tudo).
