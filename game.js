@@ -1121,11 +1121,16 @@ async function castPose(model, specs) {
 
 async function castRestore(model, bones) {
   if (!bones || !bones.length) return;
-  await tween(0.28, (k) => {
-    for (const pb of bones) {
-      pb.bone.rotation.x = pb.to.x + (pb.from.x - pb.to.x) * k;
-      pb.bone.rotation.y = pb.to.y + (pb.from.y - pb.to.y) * k;
-      pb.bone.rotation.z = pb.to.z + (pb.from.z - pb.to.z) * k;
+  // FIX do "braco levanta super rapido no fim": parte da rotacao ATUAL do osso
+  // (que pode ter sido sobrescrita por outro tween, ex. o swing) ate o repouso.
+  const cur = bones.map((pb) => pb.bone.rotation.clone());
+  await tween(0.3, (k) => {
+    const e = k * k * (3 - 2 * k); // smoothstep: chegada suave
+    for (let i = 0; i < bones.length; i++) {
+      const pb = bones[i], c = cur[i];
+      pb.bone.rotation.x = c.x + (pb.from.x - c.x) * e;
+      pb.bone.rotation.y = c.y + (pb.from.y - c.y) * e;
+      pb.bone.rotation.z = c.z + (pb.from.z - c.z) * e;
     }
   });
   setGltfClip(model, /idle/i);
@@ -1941,7 +1946,7 @@ function terrainY(x, z) {
   const pd = pathFactor(x, z);
   const dp = Math.hypot(x - POND.x, z - POND.z);
   const da = Math.hypot(x - ARENA.x, z - ARENA.z);
-  const flat = da < 17 ? Math.max(0, (da - 6) / 11) : 1; // arena achatada (mesmo fator do buildGround)
+  const flat = da < 18 ? 0 : da < 26 ? (da - 18) / 8 : 1; // arena achatada (mesmo fator do buildGround)
   return n * 0.35 * (1 - pd) * (dp > POND.r ? 1 : 0.15) * flat;
 }
 
@@ -1956,6 +1961,7 @@ function buildGround() {
   const cPath = new THREE.Color(0xc9a96e);
   const cSand = new THREE.Color(0xd9c48c);
   const cBed = new THREE.Color(0x8a7350);
+  const cArenaSpace = new THREE.Color(0x46527a);
   const tmp = new THREE.Color();
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i);
@@ -1973,14 +1979,15 @@ function buildGround() {
     const pd = pathFactor(x, z);
     if (pd > 0) tmp.lerp(cPath, pd * 0.9);
     const da = Math.hypot(x - ARENA.x, z - ARENA.z);
-    if (da < 19) tmp.lerp(new THREE.Color(0x6b7d9e), Math.min(1, (19 - da) / 5));
+    // arena espacial: chao azulado em volta (nada de grama verde dentro da cupula)
+    if (da < 46) tmp.lerp(cArenaSpace, da < 28 ? 1 : 1 - (da - 28) / 18);
     const dp = Math.hypot(x - POND.x, z - POND.z);
     if (dp < POND.r + 1.6) {
       if (dp < POND.r - 0.4) tmp.copy(cBed);
       else tmp.lerp(cSand, 0.85);
     }
     colors[i * 3] = tmp.r; colors[i * 3 + 1] = tmp.g; colors[i * 3 + 2] = tmp.b;
-    const flat = da < 17 ? Math.max(0, (da - 6) / 11) : 1;
+    const flat = da < 18 ? 0 : da < 26 ? (da - 18) / 8 : 1;
     pos.setY(i, n * 0.35 * (1 - pd) * (dp > POND.r ? 1 : 0.15) * flat);
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
@@ -2010,7 +2017,7 @@ for (let i = 0; i < 8; i++) {
 
 function treeSpotOk(x, z) {
   if (pathFactor(x, z) > 0.12) return false;
-  if (Math.hypot(x - ARENA.x, z - ARENA.z) < 20) return false; // arena limpa
+  if (Math.hypot(x - ARENA.x, z - ARENA.z) < 46) return false; // arena espacial limpa
   if (Math.hypot(x - POND.x, z - POND.z) < POND.r + 2.4) return false;
   if (Math.hypot(x - SPAWN.x, z - SPAWN.z) < 6) return false;
   if (Math.hypot(x - RUINS.x, z - RUINS.z) < 14) return false;
@@ -2094,7 +2101,7 @@ function buildTrees() {
 function buildGrassAndRocks() {
   const grassOk2 = (x, z) => pathFactor(x, z) <= 0.25
     && Math.hypot(x - POND.x, z - POND.z) >= POND.r + 1
-    && Math.hypot(x - ARENA.x, z - ARENA.z) >= 20.5
+    && Math.hypot(x - ARENA.x, z - ARENA.z) >= 46
     && Math.hypot(x - VILLAGE.x, z - VILLAGE.z) >= VILLAGE.r - 6;
   // VEGETACAO GLB do dono: grama real, grama alta, arbustos, fernas, pedras.
   // Tudo mergeado por material (pouquissimos draw calls) e com vento.
@@ -2193,7 +2200,7 @@ function buildGrassAndRocks() {
     const x = rand(-500, 500), z = rand(-500, 500);
     if (pathFactor(x, z) > 0.15) continue;
     if (Math.hypot(x - POND.x, z - POND.z) < POND.r + 1.5) continue;
-    if (Math.hypot(x - ARENA.x, z - ARENA.z) < 19) continue;
+    if (Math.hypot(x - ARENA.x, z - ARENA.z) < 46) continue;
     dummy.position.set(x, 0.26, z);
     dummy.scale.setScalar(rand(0.7, 1.3));
     dummy.rotation.set(0, 0, 0);
@@ -2217,6 +2224,7 @@ function buildGrassAndRocks() {
     if (pathFactor(x, z) > 0.12) continue;
     if (Math.hypot(x - POND.x, z - POND.z) < POND.r + 2) continue;
     if (Math.hypot(x - VILLAGE.x, z - VILLAGE.z) < VILLAGE.r - 4) continue;
+    if (Math.hypot(x - ARENA.x, z - ARENA.z) < 46) continue; // arena espacial limpa
     dummy.position.set(x, 0.3, z);
     dummy.scale.set(rand(0.8, 1.6), rand(0.6, 1.1), rand(0.8, 1.6));
     dummy.rotation.set(0, hash(x, z) * 6.28, 0);
@@ -2344,11 +2352,14 @@ function buildArena() {
     const inner = i < 8;
     const a = (i / (inner ? 8 : 6)) * Math.PI * 2 + (inner ? 0 : 0.5);
     const r = inner ? 14.2 : 16.4;
-    const c = new THREE.Mesh(new THREE.OctahedronGeometry(inner ? rand(0.5, 0.9) : rand(0.9, 1.5), 0), inner ? crystalM : crystalM2);
-    const baseY = rand(1.1, 2.1);
+    const cr = inner ? rand(0.5, 0.9) : rand(0.9, 1.5);
+    const sy = rand(1.2, 2.0);
+    const c = new THREE.Mesh(new THREE.OctahedronGeometry(cr, 0), inner ? crystalM : crystalM2);
+    // FIX "cristais enterrados": a base fica sempre ACIMA da ponta inferior
+    const baseY = cr * sy + rand(0.5, 1.6);
     c.position.set(Math.cos(a) * r, baseY, Math.sin(a) * r);
     c.rotation.y = rand(0, 3);
-    c.scale.y = rand(1.2, 2.0);
+    c.scale.y = sy;
     c.castShadow = true;
     c.userData.baseY = baseY;
     arenaCrystals.push(c);
@@ -2362,7 +2373,7 @@ function buildArena() {
   g.add(cl1, cl2);
   const sky = new THREE.Mesh(
     new THREE.SphereGeometry(60, 24, 16),
-    new THREE.MeshBasicMaterial({ color: 0x121a30, side: THREE.BackSide })
+    new THREE.MeshBasicMaterial({ color: 0x121a30, side: THREE.BackSide, fog: false })
   );
   const starCount = 800;
   const starPos = new Float32Array(starCount * 3);
@@ -2374,13 +2385,13 @@ function buildArena() {
   starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
   const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({
     color: 0xcfe4ff, size: 0.35, map: particleSprite, transparent: true, opacity: 0.9,
-    depthWrite: false,
+    depthWrite: false, fog: false,
   }));
   // lua + halo (fundo espacial)
-  const moon = new THREE.Mesh(new THREE.SphereGeometry(3.6, 18, 14), new THREE.MeshBasicMaterial({ color: 0xdfe8f2 }));
+  const moon = new THREE.Mesh(new THREE.SphereGeometry(3.6, 18, 14), new THREE.MeshBasicMaterial({ color: 0xdfe8f2, fog: false }));
   moon.position.set(20, 30, -38);
   const halo = new THREE.Mesh(new THREE.CircleGeometry(6.2, 24), new THREE.MeshBasicMaterial({
-    color: 0x9fc0e8, transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending, depthWrite: false,
+    color: 0x9fc0e8, transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
   }));
   halo.position.set(20, 30, -37.8);
   halo.lookAt(0, 6, 13.5);
@@ -2445,6 +2456,7 @@ function buildFireflies() {
     guard++;
     const x = rand(-480, 480), z = rand(-480, 480);
     if (pathFactor(x, z) > 0.3) continue;
+    if (Math.hypot(x - ARENA.x, z - ARENA.z) < 46) continue; // sem vaga-lume no espaco
     if (Math.hypot(x - SPAWN.x, z - SPAWN.z) < 8) continue;
     if (Math.hypot(x - POND.x, z - POND.z) < POND.r) continue;
     fireflyBase[i * 3] = x; fireflyBase[i * 3 + 1] = rand(0.5, 2.6); fireflyBase[i * 3 + 2] = z;
@@ -2530,7 +2542,7 @@ function buildSignposts() {
   mk(112, 70, -0.9, ['→ Acampamento Goblin e Montanhas Rochosas', 'Território perigoso. Lobos e goblins à espreita.']);
   mk(-104, 86, 1.5, ['← Fazenda, Cemitério e Pântano Sombrio', 'Dizem que um Lich ronda as névoas do pântano...']);
   mk(-16, 34, 2.6, ['↑ Ruínas Antigas ao norte', '↓ Pradaria do Rei Slime ao sul', 'Um Guardião de Pedra dorme entre as colunas...']);
-  mk(146, -72, -0.5, ['→ Torre de Vigia', 'Nordeste: Montanhas Rochosas. Um Cíclope das Pedras vive lá.']);
+  mk(146, -72, -0.5, ['→ Nordeste', 'Montanhas Rochosas. Um Cíclope das Pedras vive lá.']);
   mk(-262, 146, 2.2, ['→ Cemitério abandonado', 'Além: o Pântano Sombrio. Espectros e algo pior na névoa.']);
   mk(128, 96, 0.4, ['→ Acampamento Goblin', '↓ Pradaria do Rei Slime ao sul']);
 }
@@ -2594,8 +2606,8 @@ function buildPOIs() {
   buildFarm();
   buildGraveyard();
   buildGoblinCamp();
-  buildMine();
-  buildWatchtower();
+  // Mina e Torre de Vigia REMOVIDAS pelo dono: construcoes de pedra sem utilidade
+  // atrapalhando a estrada do Ciclope (a mina ficava em MINE 330,-280 c/ sawmill do lado).
 }
 
 function buildFarm() {
@@ -2605,58 +2617,8 @@ function buildFarm() {
   const redD = mat(0x93331f);
   const whiteM = mat(0xe8e2d4);
 
-  const barn = new THREE.Group();
-  const bBody = new THREE.Mesh(new THREE.BoxGeometry(8, 4.2, 6), redM);
-  bBody.position.y = 2.1;
-  barn.add(bBody);
-  const roofL = new THREE.Mesh(new THREE.BoxGeometry(5.85, 0.3, 6.6), redD);
-  roofL.position.set(-2.52, 5.44, 0);
-  roofL.rotation.z = 0.55;
-  const roofR = roofL.clone();
-  roofR.position.x = 2.52;
-  roofR.rotation.z = -0.55;
-  barn.add(roofL, roofR);
-  const ridge = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.35, 6.8), redD);
-  ridge.position.y = 6.95;
-  barn.add(ridge);
-  const gableShape = new THREE.Shape();
-  gableShape.moveTo(-4, 0);
-  gableShape.lineTo(4, 0);
-  gableShape.lineTo(0, 2.7);
-  gableShape.closePath();
-  const gableGeo = new THREE.ShapeGeometry(gableShape);
-  const gableM = new THREE.MeshLambertMaterial({ color: 0x93331f, side: THREE.DoubleSide });
-  const gableF = new THREE.Mesh(gableGeo, gableM);
-  gableF.position.set(0, 4.2, 3.02);
-  const gableB = new THREE.Mesh(gableGeo, gableM);
-  gableB.position.set(0, 4.2, -3.02);
-  gableB.rotation.y = Math.PI;
-  barn.add(gableF, gableB);
-  const door = new THREE.Mesh(new THREE.BoxGeometry(2.6, 3.2, 0.15), woodD);
-  door.position.set(0, 1.6, 3.05);
-  barn.add(door);
-  const trim1 = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.22, 0.18), whiteM);
-  trim1.position.set(-1.1, 3.0, 3.12);
-  trim1.rotation.z = 0.55;
-  const trim2 = trim1.clone();
-  trim2.position.x = 1.1;
-  trim2.rotation.z = -0.55;
-  barn.add(trim1, trim2);
-  const loft = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.1, 0.15), woodD);
-  loft.position.set(0, 3.9, 3.02);
-  barn.add(loft);
-  barn.position.set(FARM.x - 4, 0, FARM.z - 6);
-  barn.rotation.y = 0.35;
-  g.add(barn);
-  colliders.push({ x: barn.position.x, z: barn.position.z, r: 5.4 });
-
-  const silo = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.7, 7.5, 12), mat(0xc9c2b4));
-  silo.position.set(FARM.x + 5, 3.75, FARM.z - 7);
-  const siloCap = new THREE.Mesh(new THREE.SphereGeometry(1.75, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), redD);
-  siloCap.position.set(FARM.x + 5, 7.5, FARM.z - 7);
-  g.add(silo, siloCap);
-  colliders.push({ x: FARM.x + 5, z: FARM.z - 7, r: 2.0 });
-
+  // Celeiro + silo PROCEDURAIS antigos REMOVIDOS (as construcoes novas do dono,
+  // moinho e estabulo GLB, substituem tudo — nada velho por cima do novo)
   const field = new THREE.Mesh(new THREE.BoxGeometry(12, 0.12, 9), mat(0x6e5233));
   field.position.set(FARM.x + 2, 0.06, FARM.z + 5);
   field.receiveShadow = true;
@@ -3237,6 +3199,7 @@ function buildDecor() {
     const x = rand(-500, 500), z = rand(-500, 500);
     if (Math.hypot(x - VILLAGE.x, z - VILLAGE.z) < VILLAGE.r - 4) continue;
     if (Math.hypot(x - POND.x, z - POND.z) < POND.r + 1.5) continue;
+    if (Math.hypot(x - ARENA.x, z - ARENA.z) < 46) continue;
     if (pathFactor(x, z) > 0.1) continue;
     const n = 2 + Math.floor(Math.random() * 3);
     for (let i = 0; i < n; i++) {
@@ -3253,6 +3216,7 @@ function buildDecor() {
   for (let i = 0; i < 24; i++) {
     const x = rand(-460, 460), z = rand(-460, 460);
     if (Math.hypot(x - POND.x, z - POND.z) < POND.r + 2) continue;
+    if (Math.hypot(x - ARENA.x, z - ARENA.z) < 46) continue;
     if (pathFactor(x, z) > 0.12) continue;
     const stump = new THREE.Mesh(stumpG, stumpM);
     stump.position.set(x, 0.2, z);
@@ -3606,7 +3570,9 @@ async function placeGltf(url, x, z, targetH, rotY = 0, opts = {}) {
   try {
     const gltf = await loadGltfCached(url);
     const m = SkeletonUtils.clone(gltf.scene); // NUNCA reusar a cena cacheada direto
-    const box = new THREE.Box3().setFromObject(m);
+    // bbox com SKINNING na CPU: modelos cuja pose do esqueleto difere da bind pose
+    // (mago: 6.99 skinnado vs 1.94 na geometria) estouravam a escala = GIGANTE.
+    const box = computeGltfBox(m);
     const size = new THREE.Vector3(); box.getSize(size);
     const sc = targetH / Math.max(size.y, 0.001);
     const holder = new THREE.Group();
@@ -3641,10 +3607,8 @@ function buildPropsGlb() {
   placeGltf('models/mill.glb', FARM.x + 26, FARM.z - 14, 9.5, 0.5, { collide: true, camBlocker: true });
   placeGltf('models/stable.glb', FARM.x - 24, FARM.z + 18, 6.0, 1.6, { collide: true, camBlocker: true });
   // OUTROS
-  placeGltf('models/sawmill.glb', MINE.x - 14, MINE.z + 10, 6.0, 2.6, { collide: true });
   placeGltf('models/gazebo.glb', POND.x + POND.r + 5, POND.z + 4, 3.6, 0.8, { r: 1.2 });
-  // Cabana de pedra nos arredores das ruinas (LONGE do spawn do golem, que e RUINS.x/RUINS.z-3)
-  placeGltf('models/house3.glb', RUINS.x + 15, RUINS.z + 11, 3.4, 0.7, { collide: true });
+  // house3 (cabana ao lado das ruinas) REMOVIDA pelo dono: "pq tem uma casa ali????"
   // Mago Eldrin (NPC pra uso futuro): estatico, interativo na vila, ao lado do caminho
   placeGltf('models/mage.glb', VILLAGE.x + 5, VILLAGE.z - 8, 1.85, 2.8, {}).then((holder) => {
     if (!holder) return;
@@ -3909,6 +3873,7 @@ function onKeyPress(k) {
     if (k === 'escape') openMenu();
     if (k === 'm') openBigmap();
     if (k === 'e') tryInteract();
+    if (k === 'g') toggleBuildMode(); // modo construtor
   }
 }
 
@@ -4030,9 +3995,8 @@ function drawMinimap() {
   mmCtx.fillStyle = '#b5b0a4';
   mmCtx.fillRect(cx(RUINS.x) - 8, cz(RUINS.z) - 8, 16, 16);
   mmCtx.fillStyle = '#d8b35a';
-  [FARM, CAMP, MINE].forEach((p) => mmCtx.fillRect(cx(p.x) - 2, cz(p.z) - 2, 4, 4));
+  [FARM, CAMP].forEach((p) => mmCtx.fillRect(cx(p.x) - 2, cz(p.z) - 2, 4, 4));
   mmCtx.fillStyle = '#9a958c';
-  [TOWER].forEach((p) => mmCtx.fillRect(cx(p.x) - 2, cz(p.z) - 2, 4, 4));
   mmCtx.fillStyle = '#e8dcc0';
   for (const [hx, hz] of houseSpots) mmCtx.fillRect(cx(hx) - 3, cz(hz) - 3, 6, 6);
   mmCtx.fillStyle = '#ffd76a';
@@ -4083,9 +4047,7 @@ function drawBigmap() {
   c.fillStyle = '#b5b0a4';
   c.fillRect(cx(RUINS.x) - 11, cz(RUINS.z) - 11, 22, 22);
   c.fillStyle = '#d8b35a';
-  [FARM, CAMP, MINE].forEach((pt) => c.fillRect(cx(pt.x) - 5, cz(pt.z) - 5, 10, 10));
-  c.fillStyle = '#9a958c';
-  [TOWER].forEach((pt) => c.fillRect(cx(pt.x) - 5, cz(pt.z) - 5, 10, 10));
+  [FARM, CAMP].forEach((pt) => c.fillRect(cx(pt.x) - 5, cz(pt.z) - 5, 10, 10));
   c.fillStyle = '#e8dcc0';
   for (const [hx, hz] of houseSpots) c.fillRect(cx(hx) - 5, cz(hz) - 5, 10, 10);
   c.fillStyle = '#ffd76a';
@@ -5315,12 +5277,15 @@ async function dragonSwoop() {
 async function golemPunch() {
   const e = battle.enemy;
   setBattleMsg('O Guardião ergue o punho de pedra!');
-  setGltfClip(battle.enemyModel, /attack/i);
-  const arm = battle.enemyModel.userData.limbs ? battle.enemyModel.userData.limbs.armR : null;
-  if (arm) await tween(0.3, (k) => { arm.rotation.x = -2.2 * easeOut(k); });
-  await sleep(420); // windup do clipe Attack toca ANTES do avanco (sincronia)
-  await advance(battle.enemyModel, playerModel.position, 3.8, 0.25);
-  if (arm) tween(0.1, (k) => { arm.rotation.x = -2.2 + 2.8 * k; });
+  const m = battle.enemyModel;
+  // pose MANUAL (sem clipe Attack): o osso obedece o tween, entao o soco
+  // acontece EXATAMENTE junto com o dano (fim da dessincronia do clipe)
+  const wind = await castPose(m, { Arm_R: { x: -2.2, z: -0.3 }, Spine: { x: -0.18 } });
+  await sleep(140); // antecipacao legivel
+  await advance(m, playerModel.position, 3.8, 0.25);
+  const armB = gltfBone(m, 'Arm_R');
+  const swingFrom = armB ? armB.rotation.x : -2.2;
+  await tween(0.09, (k) => { if (armB) armB.rotation.x = swingFrom + (0.7 - swingFrom) * easeOut(k); });
   const hit = playerModel.position.clone().add(new THREE.Vector3(0, 1.4, 0));
   const dmg = Math.round(calcDamage(e.atk, effDef(), 1.25));
   hurtPlayer(dmg);
@@ -5328,7 +5293,9 @@ async function golemPunch() {
   spawnBurst(hit, { count: 24, color: 0xb0a898, speed: 5.5, size: 0.4, life: 0.5, gravity: 7 });
   addShake(0.9);
   popupAt(playerModel.position, '-' + dmg, '#ffb35a');
-  if (arm) await tween(0.35, (k) => { arm.rotation.x = 0.6 * (1 - k); });
+  if (armB) await tween(0.3, (k) => { armB.rotation.x = 0.7 * (1 - k); });
+  if (wind) await castRestore(m, wind);
+  else setGltfClip(m, /idle/i);
   await returnToSpot();
   await sleep(450);
 }
@@ -5735,11 +5702,13 @@ async function trollSmash() {
   const e = battle.enemy;
   setBattleMsg('O Ciclope avanca e desce o soco!');
   const m = battle.enemyModel;
-  setGltfClip(m, /attack|roar/i);
-  const arm = m.userData.limbs ? m.userData.limbs.armR : null;
-  if (arm) await tween(0.32, (k) => { arm.rotation.x = -2.4 * easeOut(k); });
+  // pose MANUAL (sem clipe): soco sincronizado com o dano
+  const wind = await castPose(m, { Arm_R: { x: -2.4, z: -0.3 }, Spine: { x: -0.2 } });
+  await sleep(140);
   await advance(m, playerModel.position, 3.8, 0.25);
-  if (arm) tween(0.1, (k) => { arm.rotation.x = -2.4 + 2.9 * k; });
+  const armB = gltfBone(m, 'Arm_R');
+  const swingFrom = armB ? armB.rotation.x : -2.4;
+  await tween(0.09, (k) => { if (armB) armB.rotation.x = swingFrom + (0.75 - swingFrom) * easeOut(k); });
   const hit = playerModel.position.clone().add(new THREE.Vector3(0, 1.4, 0));
   const dmg = Math.round(calcDamage(e.atk, effDef(), 1.3));
   hurtPlayer(dmg);
@@ -5747,7 +5716,9 @@ async function trollSmash() {
   spawnBurst(hit, { count: 26, color: 0x9a9084, speed: 5.5, size: 0.4, life: 0.55, gravity: 7 });
   addShake(1.0);
   popupAt(playerModel.position, '-' + dmg, '#ffb35a');
-  if (arm) await tween(0.35, (k) => { arm.rotation.x = 0.5 * (1 - k); });
+  if (armB) await tween(0.3, (k) => { armB.rotation.x = 0.75 * (1 - k); });
+  if (wind) await castRestore(m, wind);
+  else setGltfClip(m, /idle/i);
   await returnToSpot();
   await sleep(450);
 }
@@ -5901,9 +5872,12 @@ async function trollBoulder() {
   if (donor) donor.visible = false;
   // 1) agacha E a pedra cresce na terra AO MESMO TEMPO
   const posePromise = castPose(m, {
-    Thigh_R: { x: -0.85 }, Thigh_L: { x: -0.85 }, Shin_R: { x: 0.75 }, Shin_L: { x: 0.75 },
-    Spine: { x: 0.5 }, Arm_R: { x: -0.75, z: -0.3 }, Arm_L: { x: -0.75, z: 0.3 },
+    Thigh_R: { x: -0.7 }, Thigh_L: { x: -0.7 }, Shin_R: { x: 0.95 }, Shin_L: { x: 0.95 },
+    Spine: { x: 0.5 }, Arm_R: { x: -0.75, z: -0.3 },
   });
+  // FIX do "flutua do nada": ao dobrar as pernas o CORPO desce junto (raiz afunda)
+  const sinkFromY = m.position.y;
+  const sinkPromise = tween(0.45, (k) => { m.position.y = sinkFromY - 0.62 * k; });
   const dir = playerModel.position.clone().sub(m.position).setY(0).normalize();
   const formPos = m.position.clone().addScaledVector(dir, 2.1);
   formPos.y = terrainY(formPos.x, formPos.z) + 0.5;
@@ -5927,17 +5901,21 @@ async function trollBoulder() {
     ? hand.getWorldPosition(new THREE.Vector3())
     : m.position.clone().add(new THREE.Vector3(1.3, 3.8, 0.2));
   const raisePromise = pose ? castRestore(m, pose) : Promise.resolve();
+  const risePromise = tween(0.28, (k) => { m.position.y = sinkFromY - 0.62 * (1 - k); });
   const fromRock = rock.position.clone();
   await Promise.all([
     raisePromise,
+    risePromise,
     tween(0.28, (k) => {
       rock.position.lerpVectors(fromRock, handPos, k);
       rock.rotation.y += 0.12;
     }),
   ]);
+  m.position.y = sinkFromY;
   // 3) armado acima da cabeça
+  // so o braco que arremessa sobe (o do porrete fica em repouso)
   const windup = await castPose(m, {
-    Arm_R: { x: -2.75 }, Arm_L: { x: -2.75 }, Spine: { x: -0.25 },
+    Arm_R: { x: -2.75 }, Spine: { x: -0.25 },
   });
   const handPos2 = hand ? hand.getWorldPosition(new THREE.Vector3()) : handPos;
   await tween(0.12, (k) => rock.position.lerp(handPos2, k));
@@ -6884,6 +6862,42 @@ function updateAmbient() {
 const clock = new THREE.Clock();
 let fpsFrames = 0, fpsTime = 0;
 const fpsEl = document.getElementById('fps');
+// ---------- Modo construtor (G / botao 📐): mostra coordenadas exatas + grade ----------
+// O dono liga, anda ate o lugar errado, manda print — e a gente corrige no ponto exato.
+let buildMode = false;
+let buildGrid = null;
+const buildHud = document.getElementById('build-hud');
+function toggleBuildMode() {
+  buildMode = !buildMode;
+  if (buildMode && !buildGrid) {
+    buildGrid = new THREE.GridHelper(1080, 54, 0x9fd4ea, 0x3a5a7a); // celas de 20m
+    buildGrid.material.transparent = true;
+    buildGrid.material.opacity = 0.22;
+    buildGrid.material.depthWrite = false;
+    buildGrid.position.y = 0.06;
+    scene.add(buildGrid);
+  }
+  if (buildGrid) buildGrid.visible = buildMode;
+  if (buildHud) buildHud.classList.toggle('hidden', !buildMode);
+  if (buildMode && typeof toast === 'function') toast('Modo construtor LIGADO \u2014 mande print com as coordenadas!', 3400);
+}
+function updateBuildHud() {
+  if (!buildMode || !buildHud) return;
+  const p = playerModel.position;
+  const zones = [
+    ['Vila', VILLAGE], ['Fazenda', FARM], ['Ruinas', RUINS], ['Cemiterio', GRAVEYARD],
+    ['Acampamento goblin', CAMP], ['Lago', POND], ['Pantano', SWAMP], ['Floresta', DEEPFOREST],
+    ['Montanha do Ciclope', MOUNTAIN], ['Arena', ARENA], ['Fonte/Horse', HORSE_SPOT],
+  ];
+  let best = ['meio do mapa', 1e9];
+  for (const [nm, c] of zones) {
+    const d = Math.hypot(p.x - c.x, p.z - c.z);
+    if (d < best[1]) best = [nm, d];
+  }
+  buildHud.textContent = '\u{1F4D0} x: ' + Math.round(p.x) + '   z: ' + Math.round(p.z) +
+    '   |   perto de: ' + best[0] + ' (' + Math.round(best[1]) + 'm)';
+}
+
 function animate() {
   requestAnimationFrame(animate);
   const rawDt = clock.getDelta();
@@ -6921,6 +6935,7 @@ function animate() {
     drawMinimap();
   }
 
+  updateBuildHud();
   updateCamera(dt);
   renderer.render(scene, camera);
 }
@@ -7013,6 +7028,12 @@ if (mbMap) mbMap.addEventListener('pointerdown', (e) => {
   unlockAudio();
   if (state === 'map') closeBigmap();
   else openBigmap();
+});
+const mbBuild = document.getElementById('mb-build');
+if (mbBuild) mbBuild.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  unlockAudio();
+  toggleBuildMode();
 });
 
 dialogEl.addEventListener('click', () => { if (state === 'dialog') advanceDialog(); });

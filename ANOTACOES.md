@@ -459,3 +459,66 @@ CAUSAS RAIZ ACHADAS (aprendizado: testar clone/cache!):
    cresce junto; levanta E a pedra sobe pra mao junto; depois armado -> swing -> arco).
 9. Estrelas 460 -> 800 (fundo espacial da arena mais denso).
 10. Smoke test 2 cenarios: PASSOU (wrapper SkeletonUtils adicionado ao harness).
+
+---
+
+## 4a rodada — CORRECOES v3.13 (turno "arena continua bugada" + prints novas)
+
+### Causa raiz PROVADA do Mago gigante (prova matematica, teste headless three.js)
+- `placeGltf` media o bbox da GEOMETRIA (Box3.setFromObject): mage.glb geometria = 1.948 de altura.
+- Mas o RENDER real (skinning CPU, mesma formula do shader) = **6.99 de altura x 5.93 de largura**:
+  a pose AUTORADA do esqueleto (no Armature com scale 19.94) difere da bind pose.
+- Resultado: escala 0.95 aplicada num corpo que renderiza 6.99 → mago de ~6.6 no jogo = GIGANTE.
+- FIX: `placeGltf` agora usa `computeGltfBox(m)` (skinning na CPU, o mesmo do player/golem).
+  Fallback automatico pra setFromObject em modelos estaticos. Nao afeta moinho/estabulo/etc.
+
+### Arena espacial — por que "continua bugada" e o que mudou
+1. O chao ao redor so era pintado de azul ate r19 e a grama/vegetacao so era excluida
+   ate r20.5 — mas a cupula do espaco deixa visivel TUDO dentro de ~46m da camera.
+   Ou seja: gramado verde + arvores apareciam em volta do circulo azul (print do dono).
+   FIX: chao espacial (0x46527a) ate r28 com fade ate r46; vegetacao/arvores/flores/
+   cogumelos/tocos/vaga-lumes excluidos ate r46.
+2. Terreno subia por CIMA da plataforma no anel r8-17 (flat antigo so achatava de r6 pra
+   dentro). FIX: terreno 100% plano dentro de r18, rampa suave r18→r26 (terrainY + buildGround).
+3. Cristais "enterrados na terra": a ponta inferior (cr*sy ate 3.0) descia abaixo da base
+   (baseY 1.1-2.1). FIX: baseY = cr*sy + rand(0.5, 1.6) → sempre flutuando de verdade.
+4. Fog azul-claro (0x9fd4ea, near 60) atingia a cupula/estrelas/lua da arena.
+   FIX: fog:false no ceu, estrelas, lua e halo do espaco.
+
+### Animacoes Ciclope/Golem — 3 bugs de sincronia (prints + relato do dono)
+1. **"Avanca, bate, volta e AI a animacao acontece"**: golemPunch/trollSmash davam
+   `setGltfClip(/attack/)` (clipe com timing proprio, sobrescrevendo os ossos a cada frame)
+   E manipulavam o braco por tween ao mesmo tempo → o soco visual chegava depois do dano.
+   FIX: clipe removido dos golpes; pose 100% manual via castPose (windup 140ms → avanço →
+   swing 90ms → DANO no impacto exato → recuperacao → castRestore → volta pro lugar).
+2. **"Braço levanta super rápido no fim"**: castRestore interpolava de `to`→`from`, mas o
+   swing tinha DEIXADO o osso em outro angulo → snap instantaneo pro angulo do windup.
+   FIX: castRestore agora captura a rotacao ATUAL do osso e interpola atual→repouso
+   com smoothstep. Vale pra todos os usos (trollBoulder, golemThrow, golemCrystal).
+3. **"Flutua do nada no agachar"**: pernas dobravam mas a raiz ficava no lugar (corpo
+   "sentado no ar"). FIX: trollBoulder afunda a raiz -0.62 durante o agachar e sobe de
+   volta junto com a pedra (Promise.all). Braço do porrete não sobe mais no arremesso
+   (só o braço direito).
+4. "Delei na porrada": era o item 1 — resolvido junto.
+
+### Mapa — remocoes pedidas (nada de "casa ali????")
+- Torre de Vigia procedural (150,-80, em cima da estrada) → REMOVIDA (+ marcador do
+  minimapa/bigmap + placa retextada pra "→ Nordeste").
+- Mina procedural + sawmill.glb (330,-280 / 316,-270, par na estrada do Ciclope) → REMOVIDOS
+  (+ marcadores). Baús da mina/torre mantidos (loot no mato, sem construcao).
+- house3.glb ao lado das Ruinas (55,-289 — "OLHA O LOCAL DO GOLEM. PQ TEM UMA CASA ALI?")
+  → REMOVIDA.
+- Celeiro + silo PROCEDURAIS antigos da fazenda → REMOVIDOS; ficam moinho + estabulo GLB
+  do dono + plantacao/cercas/fardos/cocho. Nada velho por cima do novo.
+
+### NOVO: Modo Construtor (o "sistema de posição" pedido)
+- Tecla **G** (ou botão 📐 no mobile): liga grade de 20m no chão + HUD fixo com
+  `x, z` exatos do player e a região mais próxima + distância.
+- O dono anda até qualquer coisa errada, tira print com o HUD visível e manda —
+  correção no ponto exato, sem adivinhação.
+- Dica de teclas atualizada na tela de título.
+
+### Pendente (proximo turno)
+- Dono testar: arena (so circulo azul + cristais flutuando + estrelas), mago normal,
+  soco/pedra sincronizados, construcoes sumidas, modo construtor.
+- Pack tower-defense.zip ainda tem skeleton trio / orc brute / wyvern pra uso futuro.

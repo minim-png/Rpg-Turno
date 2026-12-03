@@ -715,3 +715,26 @@ button:active:not(:disabled) { transform: translateY(1px); filter: brightness(0.
 }
 #loading-pct { color: #ffd76a; font-weight: 800; font-size: 13px; }
 #loading-tip { color: #9fb4d8; font-size: 14px; letter-spacing: 0.5px; }
+
+/* ---------- Modo construtor (G / botao D0) ---------- */
+#build-hud {
+  position: fixed;
+  top: 52px;
+  left: 10px;
+  z-index: 30;
+  background: rgba(10, 14, 24, 0.82);
+  border: 1px solid #3a5a7a;
+  border-radius: 8px;
+  color: #9fd4ea;
+  font: 700 13px/1.35 'Cinzel', serif;
+  padding: 7px 11px;
+  letter-spacing: 0.4px;
+  pointer-events: none;
+  text-shadow: 0 1px 2px #000;
+}
+#build-hud.hidden { display: none; }
+#mb-build {
+  background: linear-gradient(180deg, #2c4a66, #1a2c40);
+  border: 2px solid #4a7aa0;
+  color: #9fd4ea;
+}
