@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
 // ---------- Core ----------
 const canvas = document.getElementById('game');
@@ -1317,7 +1318,7 @@ function makeGolem() {
   };
   new GLTFLoader().load('models/golem.glb', (gltf) => {
     try {
-      bindGltfModel(g, gltf, 3.8, { raw: true });
+      bindGltfModel(g, gltf, 3.2, { raw: true });
       if (!gltfCache['golem_ok']) {
         gltfCache['golem_ok'] = true;
         console.log('[modelos] golem.glb OK');
@@ -1920,7 +1921,7 @@ function makeTroll() {
   };
   new GLTFLoader().load('models/cyclop.glb', (gltf) => {
     try {
-      bindGltfModel(g, gltf, 4.1, { raw: true });
+      bindGltfModel(g, gltf, 3.6, { raw: true });
       if (!gltfCache['cyclop_ok']) {
         gltfCache['cyclop_ok'] = true;
         console.log('[modelos] cyclop.glb OK');
@@ -1972,7 +1973,7 @@ function buildGround() {
     const pd = pathFactor(x, z);
     if (pd > 0) tmp.lerp(cPath, pd * 0.9);
     const da = Math.hypot(x - ARENA.x, z - ARENA.z);
-    if (da < 17) tmp.lerp(new THREE.Color(0x6b7d9e), Math.min(1, (17 - da) / 5));
+    if (da < 19) tmp.lerp(new THREE.Color(0x6b7d9e), Math.min(1, (19 - da) / 5));
     const dp = Math.hypot(x - POND.x, z - POND.z);
     if (dp < POND.r + 1.6) {
       if (dp < POND.r - 0.4) tmp.copy(cBed);
@@ -2024,7 +2025,7 @@ function buildTrees() {
   // + vento nas copas. Arvores antigas de cones REMOVIDAS.
   const spots = [];
   let tries = 0;
-  while (spots.length < 340 && tries < 22000) {
+  while (spots.length < 240 && tries < 22000) {
     tries++;
     const x = rand(-500, 500), z = rand(-500, 500);
     if (!treeSpotOk(x, z)) continue;
@@ -2093,7 +2094,7 @@ function buildTrees() {
 function buildGrassAndRocks() {
   const grassOk2 = (x, z) => pathFactor(x, z) <= 0.25
     && Math.hypot(x - POND.x, z - POND.z) >= POND.r + 1
-    && Math.hypot(x - ARENA.x, z - ARENA.z) >= 19
+    && Math.hypot(x - ARENA.x, z - ARENA.z) >= 20.5
     && Math.hypot(x - VILLAGE.x, z - VILLAGE.z) >= VILLAGE.r - 6;
   // VEGETACAO GLB do dono: grama real, grama alta, arbustos, fernas, pedras.
   // Tudo mergeado por material (pouquissimos draw calls) e com vento.
@@ -2101,32 +2102,32 @@ function buildGrassAndRocks() {
   const grassSpots = [], tallSpots = [], bushSpots = [], bushFSpots = [], fernSpots = [], rockSpots = [], pebbleSpots = [];
   {
     let tries = 0;
-    while (grassSpots.length < 4600 && tries < 90000) {
+    while (grassSpots.length < 3200 && tries < 90000) {
       tries++;
       const x = rand(-500, 500), z = rand(-500, 500);
       if (!grassOk2(x, z)) continue;
       const rotY = hash(x, z) * 6.28;
       // tufos: um monte de grama junta
-      for (let j = 0; j < 3 && grassSpots.length < 4600; j++) {
+      for (let j = 0; j < 3 && grassSpots.length < 3200; j++) {
         const bx = x + rand(-1.2, 1.2), bz = z + rand(-1.2, 1.2);
         if (!grassOk2(bx, bz)) continue;
         grassSpots.push([bx, bz, rand(0.8, 1.5), rotY]);
       }
       const r = Math.random();
-      if (r < 0.16) tallSpots.push([x + rand(-2, 2), z + rand(-2, 2), rand(0.7, 1.2), rand(0, 6.28)]);
-      else if (r < 0.26) (r < 0.21 ? bushSpots : bushFSpots).push([x + rand(-3, 3), z + rand(-3, 3), rand(0.8, 1.6), rand(0, 6.28)]);
-      else if (r < 0.38) fernSpots.push([x + rand(-2.5, 2.5), z + rand(-2.5, 2.5), rand(0.16, 0.3), rand(0, 6.28)]);
-      else if (r < 0.46) rockSpots.push([x + rand(-3, 3), z + rand(-3, 3), rand(0.5, 1.15), rand(0, 6.28)]);
-      else if (r < 0.58) pebbleSpots.push([x + rand(-1.5, 1.5), z + rand(-1.5, 1.5), rand(0.8, 1.8), rand(0, 6.28)]);
+      if (r < 0.12) tallSpots.push([x + rand(-2, 2), z + rand(-2, 2), rand(0.7, 1.2), rand(0, 6.28)]);
+      else if (r < 0.20) (r < 0.15 ? bushSpots : bushFSpots).push([x + rand(-3, 3), z + rand(-3, 3), rand(0.8, 1.6), rand(0, 6.28)]);
+      else if (r < 0.30) fernSpots.push([x + rand(-2.5, 2.5), z + rand(-2.5, 2.5), rand(0.16, 0.3), rand(0, 6.28)]);
+      else if (r < 0.36) rockSpots.push([x + rand(-3, 3), z + rand(-3, 3), rand(0.45, 0.8), rand(0, 6.28)]);
+      else if (r < 0.44) pebbleSpots.push([x + rand(-1.5, 1.5), z + rand(-1.5, 1.5), rand(0.8, 1.8), rand(0, 6.28)]);
     }
   }
   rockSpots.forEach(([x, z]) => { if (Math.hypot(x - SPAWN.x, z - SPAWN.z) > 4) colliders.push({ x, z, r: 1.1 }); });
   scatterGltf('models/grass.glb', grassSpots, { wind: 0.05, sink: 0.04, shadow: false });
   scatterGltf('models/tallgrass.glb', tallSpots, { wind: 0.06, sink: 0.04, shadow: false });
-  scatterGltf('models/bush.glb', bushSpots, { wind: 0.03, sink: 0.1 });
-  scatterGltf('models/bush_flowers.glb', bushFSpots, { wind: 0.03, sink: 0.1 });
+  scatterGltf('models/bush.glb', bushSpots, { wind: 0.03, sink: 0.1, shadow: false });
+  scatterGltf('models/bush_flowers.glb', bushFSpots, { wind: 0.03, sink: 0.1, shadow: false });
   scatterGltf('models/fern.glb', fernSpots, { wind: 0.05, sink: 0.06, shadow: false });
-  scatterGltf('models/rock_big.glb', rockSpots, { sink: 0.12 });
+  scatterGltf('models/rock_big.glb', rockSpots, { sink: 0.16 });
   scatterGltf('models/pebble.glb', pebbleSpots, { sink: 0.05, shadow: false });
 
   if (false) {
@@ -2230,7 +2231,7 @@ function buildGrassAndRocks() {
 function makeHouse(x, z, rotY, variant = 0) {
   // CASAS GLB do dono (Kay Kit): 2 variantes grandes alternadas.
   placeGltf(variant === 0 ? 'models/house1.glb' : 'models/house2.glb', x, z, 7.0, rotY, { collide: true, camBlocker: true });
-  if (true) {
+  if (false) { // casa procedural ANTIGA desativada (duplicava as casas do dono)
   const g = new THREE.Group();
   const walls = new THREE.Mesh(new THREE.BoxGeometry(6, 3, 5), mat(0xe8dcc0, { map: TEX.wall }));
   walls.position.y = 1.5;
@@ -2322,10 +2323,10 @@ function buildRuins() {
 function buildArena() {
   const g = new THREE.Group();
   const platform = new THREE.Mesh(
-    new THREE.CylinderGeometry(15, 16.5, 1.2, 36),
+    new THREE.CylinderGeometry(17.2, 18.2, 1.4, 40),
     mat(0x6b7d9e)
   );
-  platform.position.y = -0.6;
+  platform.position.y = -0.62; // topo em +0.08: acima do terreno, sem z-fighting
   platform.receiveShadow = true;
   const ring = new THREE.Mesh(
     new THREE.TorusGeometry(13.4, 0.22, 8, 48),
@@ -2363,7 +2364,7 @@ function buildArena() {
     new THREE.SphereGeometry(60, 24, 16),
     new THREE.MeshBasicMaterial({ color: 0x121a30, side: THREE.BackSide })
   );
-  const starCount = 460;
+  const starCount = 800;
   const starPos = new Float32Array(starCount * 3);
   for (let i = 0; i < starCount; i++) {
     const v = new THREE.Vector3(rand(-1, 1), rand(0.08, 1), rand(-1, 1)).normalize().multiplyScalar(rand(46, 56));
@@ -3604,7 +3605,7 @@ async function scatterGltf(url, placements, opts = {}) {
 async function placeGltf(url, x, z, targetH, rotY = 0, opts = {}) {
   try {
     const gltf = await loadGltfCached(url);
-    const m = gltf.scene;
+    const m = SkeletonUtils.clone(gltf.scene); // NUNCA reusar a cena cacheada direto
     const box = new THREE.Box3().setFromObject(m);
     const size = new THREE.Vector3(); box.getSize(size);
     const sc = targetH / Math.max(size.y, 0.001);
@@ -3624,22 +3625,28 @@ async function placeGltf(url, x, z, targetH, rotY = 0, opts = {}) {
   return null;
 }
 // Props e construcoes dos packs 3D (Kay Kit) + Mago NPC
+// Mapa organizado: poco no centro da vila (0,80), estrada norte-sul em x=0,
+// casas no anel r26. Nada no meio do caminho, nada em cima de plantacao/celeiro.
 function buildPropsGlb() {
-  placeGltf('models/bell_tower.glb', VILLAGE.x + 13, VILLAGE.z + 2, 10, 0.4, { r: 2.2 });
-  placeGltf('models/inn.glb', VILLAGE.x - 24, VILLAGE.z + 14, 8.0, 2.4, { collide: true, camBlocker: true });
-  placeGltf('models/barracks.glb', VILLAGE.x + 18, VILLAGE.z - 12, 6.5, -2.2, { collide: true });
-  placeGltf('models/market.glb', VILLAGE.x + 5, VILLAGE.z + 10, 2.6, 0.3, { r: 0.8 });
-  placeGltf('models/market.glb', VILLAGE.x - 5, VILLAGE.z + 12, 2.6, -0.5, { r: 0.8 });
-  placeGltf('models/bench.glb', VILLAGE.x + 3, VILLAGE.z + 6, 0.75, 1.2, { r: 0.4 });
-  placeGltf('models/bench.glb', VILLAGE.x - 4, VILLAGE.z + 5, 0.75, -2.0, { r: 0.4 });
-  placeGltf('models/cart.glb', FARM.x + 8, FARM.z + 13, 1.6, 0.8, { r: 0.7 });
-  placeGltf('models/mill.glb', FARM.x + 17, FARM.z - 9, 9.5, 0.5, { collide: true, camBlocker: true });
-  placeGltf('models/stable.glb', FARM.x - 19, FARM.z + 5, 6.0, 1.6, { collide: true, camBlocker: true });
+  // VILA
+  placeGltf('models/bell_tower.glb', VILLAGE.x + 10, VILLAGE.z - 14, 10, 0.4, { r: 2.2 });
+  placeGltf('models/inn.glb', VILLAGE.x - 15, VILLAGE.z + 2, 8.0, 1.8, { collide: true, camBlocker: true });
+  placeGltf('models/barracks.glb', VILLAGE.x + 15, VILLAGE.z - 6, 6.5, -1.8, { collide: true, camBlocker: true });
+  placeGltf('models/market.glb', VILLAGE.x + 6, VILLAGE.z + 5, 2.6, 0.3, { r: 0.8 });
+  placeGltf('models/market.glb', VILLAGE.x - 6, VILLAGE.z + 5, 2.6, -0.6, { r: 0.8 });
+  placeGltf('models/bench.glb', VILLAGE.x + 4, VILLAGE.z + 8, 0.75, 1.2, { r: 0.4 });
+  placeGltf('models/bench.glb', VILLAGE.x - 4, VILLAGE.z + 8, 0.75, -1.9, { r: 0.4 });
+  placeGltf('models/cart.glb', VILLAGE.x + 11, VILLAGE.z + 9, 1.6, 0.8, { r: 0.7 });
+  // FAZENDA: moinho/estabulo FORA do nucleo (celeiro, silo, plantacao e fardos ja ocupam o centro)
+  placeGltf('models/mill.glb', FARM.x + 26, FARM.z - 14, 9.5, 0.5, { collide: true, camBlocker: true });
+  placeGltf('models/stable.glb', FARM.x - 24, FARM.z + 18, 6.0, 1.6, { collide: true, camBlocker: true });
+  // OUTROS
   placeGltf('models/sawmill.glb', MINE.x - 14, MINE.z + 10, 6.0, 2.6, { collide: true });
   placeGltf('models/gazebo.glb', POND.x + POND.r + 5, POND.z + 4, 3.6, 0.8, { r: 1.2 });
-  placeGltf('models/house3.glb', RUINS.x + 5, RUINS.z - 4, 3.4, 0.7, { collide: true });
-  // Mago Eldrin (NPC pra uso futuro): estatico, interativo na vila
-  placeGltf('models/mage.glb', VILLAGE.x + 3, VILLAGE.z + 3, 1.85, 2.6, {}).then((holder) => {
+  // Cabana de pedra nos arredores das ruinas (LONGE do spawn do golem, que e RUINS.x/RUINS.z-3)
+  placeGltf('models/house3.glb', RUINS.x + 15, RUINS.z + 11, 3.4, 0.7, { collide: true });
+  // Mago Eldrin (NPC pra uso futuro): estatico, interativo na vila, ao lado do caminho
+  placeGltf('models/mage.glb', VILLAGE.x + 5, VILLAGE.z - 8, 1.85, 2.8, {}).then((holder) => {
     if (!holder) return;
     const npc = {
       name: 'Mago Eldrin',
@@ -3650,7 +3657,7 @@ function buildPropsGlb() {
         'Volte mais tarde, o quanto antes. Aehuehue.',
       ]),
     };
-    interactables.push({ kind: 'npc', npc, x: VILLAGE.x + 3, z: VILLAGE.z + 3, label: 'Falar com o Mago', r: 2.6 });
+    interactables.push({ kind: 'npc', npc, x: VILLAGE.x + 5, z: VILLAGE.z - 8, label: 'Falar com o Mago', r: 2.6 });
   });
 }
 
@@ -5311,6 +5318,7 @@ async function golemPunch() {
   setGltfClip(battle.enemyModel, /attack/i);
   const arm = battle.enemyModel.userData.limbs ? battle.enemyModel.userData.limbs.armR : null;
   if (arm) await tween(0.3, (k) => { arm.rotation.x = -2.2 * easeOut(k); });
+  await sleep(420); // windup do clipe Attack toca ANTES do avanco (sincronia)
   await advance(battle.enemyModel, playerModel.position, 3.8, 0.25);
   if (arm) tween(0.1, (k) => { arm.rotation.x = -2.2 + 2.8 * k; });
   const hit = playerModel.position.clone().add(new THREE.Vector3(0, 1.4, 0));
@@ -5330,8 +5338,8 @@ async function golemThrow() {
   setBattleMsg('O Guardião arranca uma rocha do chão e arremessa!');
   const model = battle.enemyModel;
   const dir = playerModel.position.clone().sub(model.position).setY(0).normalize();
-  // 1) abaixa e finca o braço na terra
-  const pose = await castPose(model, {
+  // 1) abaixa E a pedra cresce na terra AO MESMO TEMPO
+  const posePromise = castPose(model, {
     Spine: { x: 0.5 }, Arm_R: { x: -0.95, z: -0.35 }, Forearm_R: { x: -0.45 },
   });
   const formPos = model.position.clone().addScaledVector(dir, 2.0);
@@ -5344,26 +5352,32 @@ async function golemThrow() {
   scene.add(rock);
   spawnBurst(formPos, { count: 14, color: 0xb0a898, speed: 2.6, size: 0.24, life: 0.5, gravity: 4 });
   sfx.select();
-  // 2) a rocha cresce enquanto ele a arranca do chão
-  await tween(0.5, (k) => {
+  const pose = await posePromise;
+  await tween(0.4, (k) => {
     rock.scale.setScalar(0.06 + k * 0.94);
     rock.rotation.set(k * 1.1, k * 1.6, 0);
     rock.position.y = formPos.y + k * 0.9;
   });
-  if (pose) await castRestore(model, pose);
-  // 3) ergue o braço com a rocha na mão
+  // 2) levanta E a rocha sobe pra mão AO MESMO TEMPO
   const hand = gltfBone(model, 'Hand_R');
   const handPos = hand
     ? hand.getWorldPosition(new THREE.Vector3())
     : model.position.clone().add(new THREE.Vector3(1.2, 3.4, 0.2));
+  const raisePromise = pose ? castRestore(model, pose) : Promise.resolve();
+  const fromRock = rock.position.clone();
+  await Promise.all([
+    raisePromise,
+    tween(0.28, (k) => {
+      rock.position.lerpVectors(fromRock, handPos, k);
+      rock.rotation.y += 0.12;
+    }),
+  ]);
+  // 3) armado acima da cabeça
   const windup = await castPose(model, {
     Arm_R: { x: -2.7 }, Forearm_R: { x: -0.7 }, Spine: { x: -0.2 },
   });
-  const fromRock = rock.position.clone();
-  await tween(0.22, (k) => {
-    rock.position.lerpVectors(fromRock, handPos, k);
-    rock.rotation.y += 0.12;
-  });
+  const handPos2 = hand ? hand.getWorldPosition(new THREE.Vector3()) : handPos;
+  await tween(0.12, (k) => rock.position.lerp(handPos2, k));
   // 4) swing e solta
   const armB = gltfBone(model, 'Arm_R');
   const swingFrom = armB ? armB.rotation.x : -2.7;
@@ -5885,8 +5899,8 @@ async function trollBoulder() {
   const rocks = m.userData.rocks || [];
   const donor = rocks.length ? rocks[0] : null;
   if (donor) donor.visible = false;
-  // 1) agacha pra arrancar a pedra
-  const pose = await castPose(m, {
+  // 1) agacha E a pedra cresce na terra AO MESMO TEMPO
+  const posePromise = castPose(m, {
     Thigh_R: { x: -0.85 }, Thigh_L: { x: -0.85 }, Shin_R: { x: 0.75 }, Shin_L: { x: 0.75 },
     Spine: { x: 0.5 }, Arm_R: { x: -0.75, z: -0.3 }, Arm_L: { x: -0.75, z: 0.3 },
   });
@@ -5901,26 +5915,32 @@ async function trollBoulder() {
   scene.add(rock);
   spawnBurst(formPos, { count: 12, color: 0x9a958c, speed: 2.4, size: 0.26, life: 0.5, gravity: 4 });
   sfx.select();
-  // 2) a pedra cresce nas mãos dele
-  await tween(0.5, (k) => {
+  const pose = await posePromise;
+  await tween(0.4, (k) => {
     rock.scale.setScalar(0.05 + k * 0.95);
     rock.rotation.set(k * 0.9, k * 1.3, 0);
     rock.position.y = formPos.y + k * 1.1;
   });
-  if (pose) await castRestore(m, pose);
-  // 3) ergue a pedra acima da cabeça (armado)
+  // 2) levanta E a pedra sobe pra mão AO MESMO TEMPO
   const hand = gltfBone(m, 'Hand_R');
   const handPos = hand
     ? hand.getWorldPosition(new THREE.Vector3())
     : m.position.clone().add(new THREE.Vector3(1.3, 3.8, 0.2));
+  const raisePromise = pose ? castRestore(m, pose) : Promise.resolve();
+  const fromRock = rock.position.clone();
+  await Promise.all([
+    raisePromise,
+    tween(0.28, (k) => {
+      rock.position.lerpVectors(fromRock, handPos, k);
+      rock.rotation.y += 0.12;
+    }),
+  ]);
+  // 3) armado acima da cabeça
   const windup = await castPose(m, {
     Arm_R: { x: -2.75 }, Arm_L: { x: -2.75 }, Spine: { x: -0.25 },
   });
-  const fromRock = rock.position.clone();
-  await tween(0.24, (k) => {
-    rock.position.lerpVectors(fromRock, handPos, k);
-    rock.rotation.y += 0.12;
-  });
+  const handPos2 = hand ? hand.getWorldPosition(new THREE.Vector3()) : handPos;
+  await tween(0.12, (k) => rock.position.lerp(handPos2, k));
   // 4) swing e solta
   const armB = gltfBone(m, 'Arm_R');
   const swingFrom = armB ? armB.rotation.x : -2.75;
@@ -7035,7 +7055,7 @@ for (let i = 0; i < 150; i++) rainDrops.push({ x: Math.random(), y: Math.random(
 let tfxBolt = null, tfxNextBolt = 2.2, tfxFlash = 0, tfxTime = 0;
 let rainSrc = null, rainGain = null;
 function ensureRainSound() {
-  if (muted || rainSrc) return;
+  if (muted || rainSrc || !titleFxOn) return; // sem isso a chuva do menu voltava DURANTE o jogo (chiado infinito)
   try {
     if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     const ac = audioCtx;

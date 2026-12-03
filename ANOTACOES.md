@@ -426,3 +426,36 @@ clique em Novo Jogo. Toda atualizacao precisa passar nele antes do push (copia d
     - MAGO ELDIN: NPC estatico interativo na vila (E pra conversar, dialogo de 3 linhas).
     - Ventinho nas plantas via addWind (merge geometry + onBeforeCompile).
 12. Loading: pode demorar mais (GLBs merged sao esperados pela tela de carregamento).
+
+### v3.12.1 - CORRECAO DA v3.12 (prints de 0943xx do dono)
+O dono reportou FPS 27-36, casas antigas nao substituidas, casas aleatorias/sobrepostas,
+mago gigante, chiado infinito, arena com grama e textura corrompida, casa em cima do
+lugar do golem, fazenda bagunçada, construcao de pedras estranha.
+CAUSAS RAIZ ACHADAS (aprendizado: testar clone/cache!):
+1. **loadGltfCached NAO clonava**: placeGltf reusava o MESMO gltf.scene pra TODOS os
+   placements -> re-parentava o objeto (so a ultima casa ficava no lugar certo, com
+   escala recalculada), e as casas antigas (procedural com `if (true)`!!!) continuavam
+   sendo construidas POR CIMA em todos os 8 spots. FIX: SkeletonUtils.clone(gltf.scene)
+   no placeGltf + casa procedural `if (false)`.
+2. **Chiado infinito**: ensureRainSound era ligado a pointerdown/keydown GLOBAIS e
+   recriava o loop de chuva do menu DEPOIS de stopTitleFx (rainSrc=null) -> chuva
+   infinita durante o jogo. FIX: gate `!titleFxOn`.
+3. **Golem "mago gigante"**: era o GOLEM a 3.8 de altura + a cabana house3 colocada
+   EM CIMA do spawn dele nas ruinas. FIX: golem 3.2 / ciclope 3.6 + house3 movida
+   pra (RUINS.x+15, RUINS.z+11).
+4. **Arena**: plataforma r15-16.5 com topo em y=0 DAVA Z-FIGHT com o terreno (textura
+   "corrompida" do print) e a grama do terreno aparecia nas bordas. FIX: plataforma
+   r17.2-18.2 com topo +0.08, cor azul do terreno ate r19, vegetacao excluida ate r20.5.
+5. **FPS**: vegetacao GLB pesada (3.5M verts, arbustos com sombra = 2x o custo).
+   FIX: grama 4600->3200, arvores 340->240, bushes/ferns/pebbles menos densos,
+   arbustos sem sombra, pedras menores (0.45-0.8) e mais enterradas.
+6. **Fazenda**: moinho/estabulo/carroca em cima do nucleo (celeiro/silo/plantacao/
+   fardos/cocho ja ocupados). FIX: moinho (-124,16), estabulo (-174,48), carroca pra vila.
+7. **Vila reorganizada**: bell tower (10,66), pousada (-15,82), quartel (15,74),
+   bancas (±6,85), bancos (±4,88), carroca (11,89), mago (5,72) - NADA na estrada x=0,
+   nada em cima do poco (0,80).
+8. **Sincronia dos golpes**: golemPunch agora espera 420ms de windup do clipe Attack
+   ANTES do avanco; golemThrow/trollBoulder refeitos com Promise.all (agacha E a pedra
+   cresce junto; levanta E a pedra sobe pra mao junto; depois armado -> swing -> arco).
+9. Estrelas 460 -> 800 (fundo espacial da arena mais denso).
+10. Smoke test 2 cenarios: PASSOU (wrapper SkeletonUtils adicionado ao harness).
