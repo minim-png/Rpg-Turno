@@ -936,3 +936,12 @@ Diagnostico pro dono (v3.19.1):
 **FASE 2 (vila = mapa separado com portões + transição fade)**: autorizada — será
 o foco EXCLUSIVO do próximo turno, com teste de cada transição (plano aprovado
 pelo dono: "com calma e testando cada transição antes de avançar").
+
+## v3.22 — FASE 2: VILA COMO REGIÃO SEPARADA (portões + fade, autorização: "Pode iniciar a fase 2")
+**Como funciona:** a vila continua no MESMO lugar do mapa (mesma grade de coordenadas — save, minimapa e modo construção intactos), mas agora é uma REGIÃO: fora dela, TUDO da vila descarrega (muralha, torres, casas, cercas, fogueira, becos, NPCs, colisores) = peso sai do mapa principal. Nos 4 portões (N/S/Leste/Oeste) tem barreira invisível + interactable: chega perto, aperta E → tela escurece (fade de 420ms, igual batalha) → troca de região → aparece do lado certo do portão 4,5m além da barreira → tela clareia + toast "Vila de Aetheria"/"Campos de Aetheria". Portão FECHADO dos dois lados: só entra/sai interagindo.
+- **Estado preservado no travel:** vida/mana/inventário/XP/missões/baús/monstros mortos/construções movidas — nada é tocado; o save agora guarda `region` (vila/mundo). Save ANTIGO sem região: deduz pela posição (dentro da muralha = vila). Novo jogo sempre começa no campo.
+- **NPCs da vila (7 + Mago):** invisíveis e NÃO PENSAM (zero updateEntities) fora da vila; Pescador Tom continua no lago (mundo). Mago Eldrin é async (GLB) — entra na região da vila no .then com visibilidade correta (bug pego no teste: ele nasceria visível no campo).
+- **Modo construção:** vila sempre visível no editor, independente da região (pode editar de qualquer lugar).
+- **Árvores:** exclusão ampliada para 6m além da muralha (nada colado nela, nada de colisor invisível fora da região).
+- **Testes:** suíte v322 nova com 39 provas (boot descarregado, barreira empurrando, entrar/sair com teleport do lado certo, labels Entrar/Sair, mago async, modo construção, interactables on/off) — TODAS PASSARAM; v317/v318/v319 seguem passando; smoke test OK.
+- **Fase 3 (futura):** dividir o resto do campo (floresta, pântano, montanha) em regiões — vai precisar de seeds determinísticos pro scatter (rand() muda a cada load).

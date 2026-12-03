@@ -2084,7 +2084,7 @@ function treeSpotOk(x, z) {
   if (Math.hypot(x - RUINS.x, z - RUINS.z) < 14) return false;
   for (const p of [FARM, GRAVEYARD, CAMP, MINE, TOWER, HORSE_SPOT]) if (Math.hypot(x - p.x, z - p.z) < 16) return false;
   for (const h of houseSpots) if (Math.hypot(x - h[0], z - h[1]) < 9) return false;
-  if (Math.hypot(x - VILLAGE.x, z - VILLAGE.z) < VILLAGE.r) return false;
+  if (Math.hypot(x - VILLAGE.x, z - VILLAGE.z) < VILLAGE.r + 6) return false; // FASE 2: nada colado na muralha
   return Math.abs(x) < 500 && Math.abs(z) < 500;
 }
 
@@ -3357,7 +3357,7 @@ function buildVillageProps() {
       const post = new THREE.Mesh(postG, postM);
       post.position.set(px, 0.5, pz);
       post.castShadow = true;
-      scene.add(post);
+      villageAdd(post);
       colliders.push({ x: px, z: pz, r: 0.3 });
       if (i < n) {
         const mx = x1 + (dx / n) * (i + 0.5), mz = z1 + (dz / n) * (i + 0.5);
@@ -3370,7 +3370,7 @@ function buildVillageProps() {
       rail.rotation.y = Math.atan2(dx, dz) + Math.PI / 2;
       rail.scale.x = len / 1.6;
       rail.castShadow = true;
-      scene.add(rail);
+      villageAdd(rail);
     }
   }
   fenceLine(16, 88, 16, 98);
@@ -3396,7 +3396,7 @@ function buildVillageProps() {
     g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
     g.position.set(x, 0, z);
     g.rotation.y = rot;
-    scene.add(g);
+    villageAdd(g);
     colliders.push({ x, z, r: 1.4 });
   }
   stall(-15, 70, 0.4, 0xc94a3a);
@@ -3426,7 +3426,7 @@ function buildVillageProps() {
   fireG.add(flame, campfireLight);
   fireG.position.set(-9, 0, 91);
   fireG.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-  scene.add(fireG);
+  villageAdd(fireG);
   colliders.push({ x: -9, z: 91, r: 0.8 });
 
   const scare = new THREE.Group();
@@ -3443,7 +3443,7 @@ function buildVillageProps() {
   scare.add(spost, scross, shead, shat, sshirt);
   scare.position.set(30, 0, 104);
   scare.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-  scene.add(scare);
+  villageAdd(scare);
   colliders.push({ x: 30, z: 104, r: 0.5 });
 
   const dockX = POND.x + POND.r - 1.2;
@@ -3960,7 +3960,11 @@ function buildPropsGlb() {
         'Volte mais tarde, o quanto antes. Aehuehue.',
       ]),
     };
-    interactables.push({ kind: 'npc', npc, x: VILLAGE.x + 5, z: VILLAGE.z - 8, label: 'Falar com o Mago', r: 2.6 });
+    // FASE 2: o mago carrega DEPOIS do boot (GLB async) — entra direto na regiao
+    // da vila: some fora dela e o interact nasce desligado se estivermos no mundo
+    villageAdd(holder);
+    holder.visible = curRegion === 'vila' || buildMode; // nasce na regiao certa (boot ja passou)
+    interactables.push({ kind: 'npc', npc, x: VILLAGE.x + 5, z: VILLAGE.z - 8, label: 'Falar com o Mago', r: 2.6, reg: 'vila', off: curRegion !== 'vila' });
   });
 }
 
@@ -6756,6 +6760,7 @@ function updateInteractHint() {
   nearestInteract = null;
   let best = 1e9;
   for (const it of interactables) {
+    if (it.off) continue; // FASE 2: regiao descarregada
     if (it.kind === 'chest' && it.chest.opened) continue;
     if (it.kind === 'golem' && it.monster && it.monster.dead) continue;
     const ix = it.kind === 'npc' ? it.npc.model.position.x : it.kind === 'horse' ? horseState.model.position.x : it.x;
@@ -6785,6 +6790,8 @@ function tryInteract() {
     it.npc.talk(it.npc);
   } else if (it.kind === 'sign') {
     openDialog('Placa', it.lines);
+  } else if (it.kind === 'gate') {
+    travelToVillage(curRegion !== 'vila'); // FASE 2: entrar/sair da vila
   } else if (it.kind === 'horse') {
     if (horseState.mounted) dismountHorse();
     else mountHorse();
@@ -6815,6 +6822,7 @@ function saveGame() {
     // v3.21 (ideia do dono): "se salvar e continuar mantem tudo, pq nao o modo
     // construcao?" — posicoes vao DENTRO do save do jogo.
     build: BUILD_ITEMS.filter((it) => it.moved).map((it) => ({ i: it.id, n: it.name, x: it.x, z: it.z, r: it.rotY })),
+    region: curRegion, // FASE 2: vila/mundo vai junto no save
   };
   localStorage.setItem(SAVE_KEY, JSON.stringify(data));
 }
@@ -6832,6 +6840,8 @@ function loadGame() {
     if (!inv.armors) inv.armors = [];
     Object.assign(flags, d.flags);
     playerModel.position.set(d.pos.x, 0, d.pos.z);
+    // FASE 2: restaura a regiao; save ANTIGO sem regiao = deduz (dentro da muralha = vila)
+    curRegion = (d.region === 'vila' || (!d.region && Math.hypot(d.pos.x - VILLAGE.x, d.pos.z - VILLAGE.z) < 35)) ? 'vila' : 'mundo';
     d.chests.forEach((opened, i) => {
       if (opened && chests[i]) {
         chests[i].opened = true;
@@ -6849,6 +6859,7 @@ function loadGame() {
       try { localStorage.setItem('aetheriaBuild', JSON.stringify(d.build)); } catch (e) {}
       loadBuildOverrides();
     }
+    applyRegion(); // FASE 2: liga/desliga a vila conforme a regiao restaurada
     updateHud();
     return true;
   } catch (e) {
@@ -6867,6 +6878,7 @@ function onLakePier(pos) {
 function collide(pos, radius) {
   const pier = onLakePier(pos);
   for (const c of colliders) {
+    if (c.off) continue; // FASE 2: regiao da vila descarregada
     if (c.pond && pier) continue;
     const dx = pos.x - c.x, dz = pos.z - c.z;
     if (c.hw !== undefined) {
@@ -6989,6 +7001,7 @@ function updatePlayer(dt) {
 function updateEntities(dt) {
   updateHorse(dt);
   for (const npc of npcs) {
+    if (npc.vreg === 'vila' && curRegion !== 'vila') continue; // FASE 2: fora da vila nem pensa
     npc.timer -= dt;
     if (npc.timer <= 0) {
       npc.timer = rand(1.5, 4);
@@ -7557,6 +7570,7 @@ function toggleBuildMode() {
   // v3.18: dentro do editor o visual entra em "modo leve" (sem sombra dinamica e
   // resolucao 0.85) — posicionar objeto nao precisa de sombra, precisa de FPS.
   if (typeof sun !== 'undefined' && sun) sun.castShadow = !buildMode;
+  applyRegion(); // FASE 2: editor mostra a vila inteira independente da regiao
   if (buildMode) renderer.setPixelRatio(Math.min(dynPix || 1, 0.85));
   else renderer.setPixelRatio(dynPix || 1);
   if (buildHud) buildHud.classList.toggle('hidden', !buildMode);
@@ -7891,7 +7905,7 @@ function buildVillageWall() {
   }
   const wallMesh = new THREE.Mesh(mergeGeometries(geos), wallM);
   wallMesh.castShadow = wallMesh.receiveShadow = true;
-  scene.add(wallMesh);
+  villageAdd(wallMesh);
   // torres de portao + verga sobre o vao
   const gateM = mat(0x7a7368);
   for (const ga of gates) {
@@ -7902,11 +7916,11 @@ function buildVillageWall() {
       const pil = new THREE.Mesh(new THREE.BoxGeometry(3.2, H + 4, 3.2), gateM);
       pil.position.set(px, (H + 4) / 2, pz);
       pil.castShadow = pil.receiveShadow = true;
-      scene.add(pil);
+      villageAdd(pil);
       const cap = new THREE.Mesh(new THREE.BoxGeometry(4.1, 0.9, 4.1), darkM);
       cap.position.set(px, H + 4.4, pz);
       cap.castShadow = true;
-      scene.add(cap);
+      villageAdd(cap);
       colliders.push({ x: px, z: pz, hw: 1.85, hd: 1.85, rot: 0 });
     }
     // FIX v3.15 (retangulos voando): a verga ficava com rotation.y=-ga -> apontava RADIAL
@@ -7916,7 +7930,7 @@ function buildVillageWall() {
     beam.position.set(lx, H + 0.75, lz);
     beam.rotation.y = -(ga + Math.PI / 2);
     beam.castShadow = true;
-    scene.add(beam);
+    villageAdd(beam);
   }
   // 4 torres de esquina com telhado
   const twM = mat(0x857e70);
@@ -7926,11 +7940,11 @@ function buildVillageWall() {
     const tw = new THREE.Mesh(new THREE.CylinderGeometry(3.1, 3.5, 12.5, 10), twM);
     tw.position.set(tx, 6.25, tz);
     tw.castShadow = tw.receiveShadow = true;
-    scene.add(tw);
+    villageAdd(tw);
     const roof = new THREE.Mesh(new THREE.ConeGeometry(4.1, 2.6, 10), darkM);
     roof.position.set(tx, 13.8, tz);
     roof.castShadow = true;
-    scene.add(roof);
+    villageAdd(roof);
     colliders.push({ x: tx, z: tz, r: 3.5 });
   }
 }
@@ -7948,7 +7962,7 @@ function buildVillageDeco() {
   }
   const alleysMesh = new THREE.Mesh(mergeGeometries(geos), new THREE.MeshLambertMaterial({ color: 0xc2a06e }));
   alleysMesh.receiveShadow = true;
-  scene.add(alleysMesh);
+  villageAdd(alleysMesh);
   // v3.21 (pedido do dono): vegetacao da vila MOVEVEL no modo construcao.
   // Antes era tudo mergiado em 1 mesh (imovel); agora cada arvore/arbusto/ferna/
   // mato e um item individual no BUILD_ITEMS. O material vem do cache compartilhado
@@ -7964,6 +7978,99 @@ function buildVillageDeco() {
   vFern.forEach(([x, z, sc, rot]) => placeGltf('models/fern.glb', x, z, 2.69 * sc, rot, { item: true, noShadow: true, name: 'fern_v' }));
   const vTall = [[-10, 96, 1.0, 0.4], [10, 92, 1.1, 3.3], [-22, 92, 0.9, 1.9], [20, 78, 1.0, 5.1], [-4, 110, 1.1, 2.6], [6, 56, 0.95, 4.4], [-16, 106, 1.0, 0.9], [24, 60, 1.05, 3.7]];
   vTall.forEach(([x, z, sc, rot]) => placeGltf('models/tallgrass.glb', x, z, 1.87 * sc, rot, { item: true, noShadow: true, name: 'tall_v' }));
+}
+
+// ======================================================================
+// FASE 2 (v3.22): VILA COMO REGIAO SEPARADA — estilo Ocarina of Time.
+// Fora da vila TUDO dela some (muralha, casas, NPCs, colisores) = o peso
+// sai do mapa principal (perf). MESMA grade de coordenadas: save, minimapa
+// e modo construcao intactos. Portoes FECHADOS: so entra/sai interagindo,
+// com fade escuro. Nada de cair no vazio: o teleport e sempre do lado
+// certo do portao mais proximo, 4.5m alem da barreira.
+// ======================================================================
+const villageStatics = []; // meshes estaticos da vila (muralha, torres, becos, cercas, fogueira)
+let curRegion = 'mundo';   // 'mundo' | 'vila'
+const gateList = [];       // interactables dos 4 portoes
+const VILLAGE_GATES = [Math.PI / 2, -Math.PI / 2, -0.111, 2.763]; // N, S, Oeste, Leste (idem buildVillageWall)
+const GATE_R = 36;         // raio da muralha
+function villageAdd(o) { scene.add(o); villageStatics.push(o); }
+
+function applyRegion() {
+  // no MODO CONSTRUCAO a vila fica sempre visivel (editar de longe tb vale)
+  const inV = curRegion === 'vila' || (typeof buildMode !== 'undefined' && buildMode);
+  for (const o of villageStatics) o.visible = inV;
+  for (const c of colliders) if (c.reg === 'vila') c.off = !inV;
+  for (const it of interactables) if (it.reg === 'vila') it.off = !inV;
+  for (const it of gateList) it.label = inV ? 'Sair da vila' : 'Entrar na vila';
+  for (const b of BUILD_ITEMS) {
+    if (!b.holder) continue;
+    if (Math.hypot(b.holder.position.x - VILLAGE.x, b.holder.position.z - VILLAGE.z) < 44) {
+      b.vreg = 'vila';
+      b.holder.visible = inV;
+      if (b.collider) b.collider.off = !inV;
+      if (b.interact) b.interact.off = !inV;
+    } else b.vreg = 'mundo';
+  }
+  for (const npc of npcs) {
+    if (npc.vreg !== 'vila') continue;
+    npc.model.visible = inV;
+  }
+}
+
+function initVillageGates() {
+  for (const ga of VILLAGE_GATES) {
+    const gx = Math.cos(ga) * GATE_R, gz = VILLAGE.z + Math.sin(ga) * GATE_R;
+    // barreira invisivel no vao: portao FECHADO dos dois lados; so interagindo passa
+    colliders.push({ x: gx, z: gz, hw: 6.4, hd: 0.9, rot: -(ga + Math.PI / 2), reg: 'gate' });
+    const it = { kind: 'gate', x: gx, z: gz, label: 'Entrar na vila', r: 4.2, reg: 'gate', ga };
+    interactables.push(it);
+    gateList.push(it);
+  }
+}
+
+function initVillageRegion() {
+  initVillageGates();
+  for (const c of colliders) {
+    if (c.reg) continue;
+    if (Math.hypot(c.x - VILLAGE.x, c.z - VILLAGE.z) < 44) c.reg = 'vila';
+  }
+  for (const it of interactables) {
+    if (it.reg) continue;
+    const ix = it.kind === 'npc' ? it.npc.home.x : it.x;
+    const iz = it.kind === 'npc' ? it.npc.home.z : it.z;
+    if (Math.hypot(ix - VILLAGE.x, iz - VILLAGE.z) < 44) it.reg = 'vila';
+  }
+  for (const npc of npcs) {
+    npc.vreg = Math.hypot(npc.home.x - VILLAGE.x, npc.home.z - VILLAGE.z) < 44 ? 'vila' : 'mundo';
+  }
+  applyRegion();
+}
+
+let travelLock = false;
+async function travelToVillage(inside) {
+  if (travelLock || state !== 'world') return;
+  travelLock = true;
+  state = 'travel'; // congela updates (igual 'map'/'menu')
+  sfx.select();
+  await fadeOut(420);
+  curRegion = inside ? 'vila' : 'mundo';
+  applyRegion();
+  // aparece do lado certo do portao mais proximo
+  let bg = null, bd = 1e9;
+  for (const it of gateList) {
+    const d = Math.hypot(playerModel.position.x - it.x, playerModel.position.z - it.z);
+    if (d < bd) { bd = d; bg = it; }
+  }
+  if (bg) {
+    const rr = inside ? GATE_R - 4.5 : GATE_R + 4.5;
+    playerModel.position.set(Math.cos(bg.ga) * rr, 0, VILLAGE.z + Math.sin(bg.ga) * rr);
+  }
+  updateHud();
+  await sleep(60);
+  fadeIn(450);
+  state = 'world';
+  travelLock = false;
+  toast(inside ? 'Vila de Aetheria' : 'Campos de Aetheria', 1700);
 }
 
 // ---------- Boot ----------
@@ -7994,6 +8101,7 @@ buildChests();
 buildNpcs();
 buildMonsters();
 updateHud();
+initVillageRegion(); // FASE 2: portoes + tag vila + vila comeca descarregada
 
 // ---------- Tempestade do menu inicial (chuva + raios + dragao) ----------
 const titleScreenEl = document.getElementById('title-screen');
@@ -8162,6 +8270,8 @@ document.getElementById('btn-new').onclick = () => {
   stopTitleFx();
   document.getElementById('title-screen').classList.add('hidden');
   document.getElementById('hud').classList.remove('hidden');
+  curRegion = 'mundo'; // FASE 2: novo jogo comeca sempre no campo
+  applyRegion();
   state = 'world';
   if (modelStatus) setTimeout(() => toast(modelStatus, 4500), 1200);
   setTimeout(() => openDialog('Aetheria', [
