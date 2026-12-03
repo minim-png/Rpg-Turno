@@ -705,3 +705,45 @@ CAUSAS RAIZ ACHADAS (aprendizado: testar clone/cache!):
 - Selecao (buildNearest) e soltar item usam o FOCO da camera, nao o player.
 - Prova no harness (three real): foco inicia no player OK; pan WASD moveu 13.7m OK; camera
   segue o foco OK; selecao pelo foco achou a pousada OK; soltar no cursor (5,95) exato OK; sair OK.
+
+
+## v3.17 — goblin maior + variante sincronizada + raycast no build + camera gira + otimizacao + varredura de arquivos
+
+### 1. Goblins pequenos demais (dono: "kkkkkkkk")
+- Escala base 1.1 -> 1.65 e lobo-montado 1.5 -> 2.2 (makeGoblin).
+
+### 2. Goblin na batalha aparece COM lobo quando o do mundo NAO tem
+- Causa raiz: makeGoblin sorteava a variante com Math.random() A CADA chamada — a
+  batalha recria o modelo (MONSTER_FACTORIES) e sorteara de novo.
+- Fix: a variante fica registrada em model.userData.goblinVariant no spawn; startBattle
+  le a variante do monstro do MUNDO (goblinVariantReq) e a factory usa ela. Provo no
+  harness: 6 spawns registraram variantes 0/1/2 e o pipeline mundo->batalha esta no codigo.
+
+### 3. Modo construcao: "o objeto duplica, nao pega"
+- Causa: pegar usava o item MAIS PERTO do foco por distancia. Carregando A e apertando
+  sobre B parecido: soltava A (parecia duplicar) e re-pegava A (distancia 0).
+- Fix: buildPickTarget() com RAYCAST da camera ate o ponto de foco — pega o objeto que
+  esta DEBAIXO do cursor azul; se nao acerta nada, cai no nearest. Provo no harness:
+  raio acertou a pousada exata; foco vazio -> fallback nearest OK.
+
+### 4. Modo construcao: "nao consigo virar a camera"
+- A pinca multiplicava o zoom toda hora (erro acumulado) e o giro por dx com 2 dedos
+  nao funcionava direito.
+- Fix: pinca ZOOM absoluta (referencia do pointerdown), gesto de TWIST (girar os 2 dedos
+  = rodar a camera), pan com 2 dedos juntos, e BOTOES "cam" no build-hud (gira 22.5 graus
+  por toque — garantia de que da pra virar sempre).
+
+### 5. Vila lenta (FPS)
+- Sombra: PCFSoft -> PCF simples no touch; mapa de sombra atualiza a cada 2 frames no
+  touch (metade do custo do shadow pass); pixelRatio touch 1.25 -> 1.1 (a resolucao
+  adaptativa ja existente continua agindo por cima).
+- Props pequenos (5 markets, 2 benches, cart, gazebo) sem castShadow (nao muda nada visual).
+
+### 6. Varredura de arquivos
+- models/house3.glb e models/sawmill.glb -> models/nao_usados/ (nao sao usados no mapa;
+  mantidos pq sao do dono). models/PENDENTE.txt vazio removido (workflow import-pending
+  le o link do chat, nao desse arquivo).
+- prints/pending/*.bin (86MB, downloads pixeldrain ja extraidos) apagados da maquina
+  local (nunca subiram pro git). pack1/pack2 e tower-defense.zip MANTIDOS (modelos futuros).
+- models/INVENTARIO.md criado: cada GLB -> onde e usado no jogo. NUNCA renomear os usados
+  (quebra o codigo e as posicoes do dono).

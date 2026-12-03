@@ -7,10 +7,10 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 const canvas = document.getElementById('game');
 const IS_TOUCH = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, IS_TOUCH ? 1.25 : 1.75));
+renderer.setPixelRatio(Math.min(devicePixelRatio, IS_TOUCH ? 1.1 : 1.75));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = IS_TOUCH ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; // v3.17: PCF simples no touch (mais leve)
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.12;
@@ -1443,9 +1443,11 @@ function makeKraken() {
   return g;
 }
 
+let goblinVariantReq = null; // v3.17: variante pedida (batalha usa a MESMA variante do mundo)
 function makeGoblin(color = 0x6aa84f) {
   const g = new THREE.Group();
-  const variant = Math.floor(Math.random() * 3);
+  const variant = goblinVariantReq !== null ? goblinVariantReq : Math.floor(Math.random() * 3);
+  g.userData.goblinVariant = variant; // registro pra sincronizar mundo <-> batalha
   const legacy = new THREE.Group();
   loadGltfCached('models/goblins.glb').then((gltf) => {
     const names = ['Goblin_Bomber', 'Goblin_Spear', 'Goblin_WolfRider'];
@@ -1457,7 +1459,7 @@ function makeGoblin(color = 0x6aa84f) {
     const box = new THREE.Box3().setFromObject(clone);
     const size = new THREE.Vector3();
     box.getSize(size);
-    const sc = (variant === 2 ? 1.5 : 1.1) / Math.max(size.y, 0.001);
+    const sc = (variant === 2 ? 2.2 : 1.65) / Math.max(size.y, 0.001);
     clone.scale.setScalar(sc);
     const holder = new THREE.Group();
     holder.add(clone);
@@ -3584,7 +3586,7 @@ async function placeGltf(url, x, z, targetH, rotY = 0, opts = {}) {
     const size = new THREE.Vector3(); box.getSize(size);
     const sc = targetH / Math.max(size.y, 0.001);
     const holder = new THREE.Group();
-    m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    m.traverse((o) => { if (o.isMesh) { o.castShadow = !opts.noShadow; o.receiveShadow = true; } });
     m.scale.setScalar(sc);
     m.position.y = -box.min.y * sc;
     holder.add(m);
@@ -3611,20 +3613,20 @@ function buildPropsGlb() {
   placeGltf('models/bell_tower.glb', VILLAGE.x + 10, VILLAGE.z - 14, 10, -0.62, { r: 2.2 }); // v3.13.2: face +Z pro poco
   placeGltf('models/inn.glb', VILLAGE.x - 15, VILLAGE.z + 2, 8.0, 1.7, { collide: true, camBlocker: true });
   placeGltf('models/barracks.glb', VILLAGE.x + 15, VILLAGE.z - 6, 6.5, -1.19, { collide: true, camBlocker: true });
-  placeGltf('models/market.glb', VILLAGE.x + 6, VILLAGE.z + 5, 2.6, -2.27, { r: 0.8 });
-  placeGltf('models/market.glb', VILLAGE.x - 6, VILLAGE.z + 5, 2.6, 2.27, { r: 0.8 });
-  placeGltf('models/bench.glb', VILLAGE.x + 4, VILLAGE.z + 8, 0.75, -2.68, { r: 0.4 });
-  placeGltf('models/bench.glb', VILLAGE.x - 4, VILLAGE.z + 8, 0.75, 2.68, { r: 0.4 });
-  placeGltf('models/cart.glb', VILLAGE.x + 19, VILLAGE.z + 12, 1.6, -2.13, { r: 0.7 });
+  placeGltf('models/market.glb', VILLAGE.x + 6, VILLAGE.z + 5, 2.6, -2.27, { r: 0.8, noShadow: true });
+  placeGltf('models/market.glb', VILLAGE.x - 6, VILLAGE.z + 5, 2.6, 2.27, { r: 0.8, noShadow: true });
+  placeGltf('models/bench.glb', VILLAGE.x + 4, VILLAGE.z + 8, 0.75, -2.68, { r: 0.4, noShadow: true });
+  placeGltf('models/bench.glb', VILLAGE.x - 4, VILLAGE.z + 8, 0.75, 2.68, { r: 0.4, noShadow: true });
+  placeGltf('models/cart.glb', VILLAGE.x + 19, VILLAGE.z + 12, 1.6, -2.13, { r: 0.7, noShadow: true });
   // lojas nos portoes (entrada norte e leste) — comerciante recebendo gente da estrada
-  placeGltf('models/market.glb', VILLAGE.x - 6, VILLAGE.z + 32, 2.6, 2.5, { r: 0.8 });
-  placeGltf('models/market.glb', VILLAGE.x + 7, VILLAGE.z + 31, 2.6, -2.19, { r: 0.8 });
-  placeGltf('models/market.glb', VILLAGE.x + 31, VILLAGE.z + 2, 2.6, -2.68, { r: 0.8 });
+  placeGltf('models/market.glb', VILLAGE.x - 6, VILLAGE.z + 32, 2.6, 2.5, { r: 0.8, noShadow: true });
+  placeGltf('models/market.glb', VILLAGE.x + 7, VILLAGE.z + 31, 2.6, -2.19, { r: 0.8, noShadow: true });
+  placeGltf('models/market.glb', VILLAGE.x + 31, VILLAGE.z + 2, 2.6, -2.68, { r: 0.8, noShadow: true });
   // FAZENDA: moinho/estabulo FORA do nucleo (celeiro, silo, plantacao e fardos ja ocupam o centro)
   placeGltf('models/mill.glb', FARM.x + 26, FARM.z - 14, 9.5, -1.08, { collide: true, camBlocker: true });
   placeGltf('models/stable.glb', FARM.x - 24, FARM.z + 18, 6.0, 2.21, { collide: true, camBlocker: true });
   // OUTROS
-  placeGltf('models/gazebo.glb', POND.x + POND.r + 5, POND.z + 4, 3.6, 0.8, { r: 1.2 });
+  placeGltf('models/gazebo.glb', POND.x + POND.r + 5, POND.z + 4, 3.6, 0.8, { r: 1.2, noShadow: true });
   // house3 (cabana ao lado das ruinas) REMOVIDA pelo dono: "pq tem uma casa ali????"
   // Mago Eldrin (NPC pra uso futuro): estatico, interativo na vila, ao lado do caminho
   placeGltf('models/mage.glb', VILLAGE.x + 5, VILLAGE.z - 8, 1.85, 2.8, {}).then((holder) => {
@@ -4391,7 +4393,10 @@ async function startBattle(monsterRef) {
   playerModel.rotation.set(0, Math.PI / 2, 0);
   setGltfClip(playerModel, /idle/i);
   if (battle.enemyModel) scene.remove(battle.enemyModel);
+  // v3.17: batalha espelha a variante do goblin que o dono viu no mundo (antes: random de novo)
+  goblinVariantReq = monsterRef.model && monsterRef.model.userData.goblinVariant != null ? monsterRef.model.userData.goblinVariant : null;
   battle.enemyModel = MONSTER_FACTORIES[monsterRef.type](type.color);
+  goblinVariantReq = null;
   battle.enemyModel.scale.setScalar(type.modelScale || 1);
   battle.enemyModel.position.set(ARENA.x + 4.5, 8, ARENA.z);
   battle.enemyModel.rotation.set(0, -Math.PI / 2, 0);
@@ -6947,6 +6952,7 @@ const PIX_CAP = IS_TOUCH ? 1.25 : 1.75;
 const PIX_MIN = 0.55;
 let dynPix = Math.min(devicePixelRatio || 1, PIX_CAP);
 let fpsAvg = 60, adaptTimer = 0;
+let gFrameN = 0; // v3.17: contador de frames pro shadow-skip
 // ---------- Modo construtor (G / botao 📐): mostra coordenadas exatas + grade ----------
 // O dono liga, anda ate o lugar errado, manda print — e a gente corrige no ponto exato.
 let buildMode = false;
@@ -6970,6 +6976,27 @@ function buildNearest() {
   }
   return best;
 }
+// v3.17: pega o objeto que esta DEBAIXO do cursor azul (raycast camera->foco) em vez
+// do mais perto por distancia. Antes: carregando A e apertando sobre B parecido, ele
+// soltava A (parecia duplicar) e re-pegava A (distancia 0) em vez de B.
+const buildRay = new THREE.Raycaster();
+function buildPickTarget() {
+  const fp = buildFocusPt();
+  const dir = new THREE.Vector3(fp.x - camera.position.x, 1.6 - camera.position.y, fp.z - camera.position.z).normalize();
+  buildRay.set(camera.position, dir);
+  buildRay.far = 400;
+  const holders = [];
+  for (const it of BUILD_ITEMS) if (it.holder) holders.push(it.holder);
+  const hits = buildRay.intersectObjects(holders, true);
+  for (const h of hits) {
+    let o = h.object;
+    while (o) {
+      for (const it of BUILD_ITEMS) if (it.holder === o) return it;
+      o = o.parent;
+    }
+  }
+  return null;
+}
 function applyBuildItem(it) {
   it.holder.position.set(it.x, terrainY(it.x, it.z), it.z);
   it.holder.rotation.y = it.rotY;
@@ -6982,7 +7009,7 @@ function buildPick() {
     toast('Solto! ' + buildSel.name + ' em x=' + buildSel.x + ' z=' + buildSel.z + ' rot=' + Math.round(buildSel.rotY * 180 / Math.PI) + '\u00b0', 3000);
     return;
   }
-  buildSel = buildNearest();
+  buildSel = buildPickTarget() || buildNearest();
   if (buildSel) { buildCarry = true; toast('Levantou: ' + buildSel.name + ' \u2014 ande ate o lugar e aperte F/botao de novo pra soltar', 3200); }
   else toast('Nenhuma construcao num raio de 30m', 2200);
 }
@@ -7177,6 +7204,13 @@ function animate() {
 
   updateBuildHud();
   updateCamera(dt);
+  // v3.17: no touch o mapa de sombra atualiza a cada 2 frames (metade do custo do
+  // shadow pass, o olho nao percebe sombra a 30Hz)
+  gFrameN++;
+  if (IS_TOUCH) {
+    renderer.shadowMap.autoUpdate = false;
+    renderer.shadowMap.needsUpdate = (gFrameN & 1) === 0;
+  }
   renderer.render(scene, camera);
 }
 
@@ -7223,7 +7257,7 @@ if (joyZone) {
 }
 
 const camPointers = new Map();
-let pinchD0 = 0, pinchDist0 = 0;
+let pinchD0 = 0, pinchDist0 = 0, twistLast = null, pinchLast = 0, panLast = null;
 canvas.addEventListener('pointerdown', (e) => {
   if (state !== 'world') return;
   canvas.setPointerCapture(e.pointerId);
@@ -7231,7 +7265,10 @@ canvas.addEventListener('pointerdown', (e) => {
   if (camPointers.size === 2) {
     const [a, b] = [...camPointers.values()];
     pinchD0 = Math.hypot(a.x - b.x, a.y - b.y);
-    pinchDist0 = camDist;
+    pinchDist0 = buildMode ? buildCam.dist : camDist; // v3.17: no build a pinca controla o zoom do buildCam
+    twistLast = Math.atan2(b.y - a.y, b.x - a.x);
+    pinchLast = pinchD0;
+    panLast = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
   }
 });
 canvas.addEventListener('pointermove', (e) => {
@@ -7249,10 +7286,30 @@ canvas.addEventListener('pointermove', (e) => {
       buildCam.fx = clamp(buildCam.fx + (-rx * dx + fx * dy) * s, -520, 520);
       buildCam.fz = clamp(buildCam.fz + (-rz * dx + fz * dy) * s, -520, 520);
     } else if (camPointers.size === 2) {
+      // v3.17: pinca ZOOM absoluta (antes multiplicava toda hora = disparada), TWIST
+      // (girar os 2 dedos) roda a camera e arrastar os 2 juntos da pan. Fix do
+      // "nao consigo virar a camera".
       const [a, b] = [...camPointers.values()];
       const d = Math.hypot(a.x - b.x, a.y - b.y);
-      if (pinchD0 > 4) buildCam.dist = clamp(buildCam.dist * (pinchD0 / d), 9, 70);
-      buildCam.yaw -= dx * 0.002; // arrastar com 2 dedos gira a camera
+      if (pinchD0 > 4 && d > 4) buildCam.dist = clamp(pinchDist0 * (pinchD0 / d), 9, 70);
+      const ang = Math.atan2(b.y - a.y, b.x - a.x);
+      if (twistLast !== null) {
+        let da = ang - twistLast;
+        if (da > Math.PI) da -= Math.PI * 2;
+        if (da < -Math.PI) da += Math.PI * 2;
+        buildCam.yaw -= da;
+      }
+      twistLast = ang;
+      if (panLast) {
+        const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+        const pdx = mx - panLast.x, pdy = my - panLast.y;
+        const s = buildCam.dist * 0.0013;
+        const fx = -Math.sin(buildCam.yaw), fz = -Math.cos(buildCam.yaw);
+        const rx = Math.cos(buildCam.yaw), rz = -Math.sin(buildCam.yaw);
+        buildCam.fx = clamp(buildCam.fx + (-rx * pdx + fx * pdy) * s, -520, 520);
+        buildCam.fz = clamp(buildCam.fz + (-rz * pdx + fz * pdy) * s, -520, 520);
+        panLast = { x: mx, y: my };
+      }
     }
     return;
   }
@@ -7266,7 +7323,7 @@ canvas.addEventListener('pointermove', (e) => {
   }
 });
 const endCamPointer = (e) => {
-  if (camPointers.delete(e.pointerId)) pinchD0 = 0;
+  if (camPointers.delete(e.pointerId)) { pinchD0 = 0; twistLast = null; panLast = null; }
 };
 canvas.addEventListener('pointerup', endCamPointer);
 canvas.addEventListener('pointercancel', endCamPointer);
@@ -7303,6 +7360,10 @@ if (bbRotr) bbRotr.addEventListener('pointerdown', (e) => { e.preventDefault(); 
 if (bbCopy) bbCopy.addEventListener('pointerdown', (e) => { e.preventDefault(); buildCopyPositions(); });
 const bbExit = document.getElementById('bb-exit');
 if (bbExit) bbExit.addEventListener('pointerdown', (e) => { e.preventDefault(); unlockAudio(); toggleBuildMode(); });
+const bbCaml = document.getElementById('bb-caml');
+const bbCamr = document.getElementById('bb-camr');
+if (bbCaml) bbCaml.addEventListener('pointerdown', (e) => { e.preventDefault(); buildCam.yaw += Math.PI / 8; });
+if (bbCamr) bbCamr.addEventListener('pointerdown', (e) => { e.preventDefault(); buildCam.yaw -= Math.PI / 8; });
 setTimeout(() => loadBuildOverrides(), 1500); // aplica posicoes salvas no celular do dono
 
 dialogEl.addEventListener('click', () => { if (state === 'dialog') advanceDialog(); });
