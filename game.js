@@ -6876,7 +6876,8 @@ function collide(pos, radius) {
 
 let touchVec = null;
 let moveLatch = false; // v3.19: histerese do joystick (fim do flicker walk<->idle)
-let dbgMove = ''; // v3.19.1: diagnostico do "piscando" (clipe + mag) na linha do FPS
+let dbgMove = '';
+let playerMovedNow = false; // v3.20: sombra acompanha o player em movimento (frame a frame) // v3.19.1: diagnostico do "piscando" (clipe + mag) na linha do FPS
 function updatePlayer(dt) {
   const mv = new THREE.Vector3();
   if (buildMode && state === 'world') {
@@ -6949,6 +6950,7 @@ function updatePlayer(dt) {
     playerModel.position.y = terrainY(playerModel.position.x, playerModel.position.z) + 0.02;
     dbgMove = (playerModel.userData.gltfCur ? playerModel.userData.gltfCur.name : '-')
       + ' m' + mag.toFixed(2) + (moving ? ' ANDA' : ' PARA');
+    playerMovedNow = moving;
   } else if (limbs) {
     walkTime += moving ? dt * (keys['shift'] ? 13 : 9) * (0.5 + 0.5 * mag) : 0;
     const swing = moving ? Math.sin(walkTime) * 0.55 : 0;
@@ -7279,6 +7281,25 @@ function updateAmbient() {
 const clock = new THREE.Clock();
 let fpsFrames = 0, fpsTime = 0;
 const fpsEl = document.getElementById('fps');
+// v3.20: TOQUE no contador de FPS cicla o modo de isolamento visual:
+// 0 normal | 1 sem sombras | 2 sem armadura graft | 3 sem espada
+// Se a vibracao para num modo, o culpado esta identificado na hora.
+let dbgIso = 0;
+let dbgIsoTxt = '';
+function applyIsoMode() {
+  if (typeof sun !== 'undefined' && sun) sun.castShadow = (dbgIso !== 1) && !buildMode;
+  if (dbgIso === 2) {
+    (playerModel.userData.armorParts || []).forEach((a) => { a.visible = false; });
+    (playerModel.userData.helmetParts || []).forEach((h) => { h.visible = false; });
+  } else if (typeof applyArmorVisual === 'function') {
+    applyArmorVisual(playerModel, player.equip.armor); // restaura estado do equipamento
+  }
+  const sw = playerModel.userData.swordBack;
+  if (sw) sw.visible = dbgIso !== 3;
+  dbgIsoTxt = ['', ' [SEM-SOMBRA]', ' [SEM-ARMADURA]', ' [SEM-ESPADA]'][dbgIso] || '';
+  if (typeof toast === 'function') toast(dbgIsoTxt ? 'Isolamento:' + dbgIsoTxt : 'Isolamento: normal', 2200);
+}
+if (fpsEl) fpsEl.addEventListener('pointerdown', () => { dbgIso = (dbgIso + 1) % 4; applyIsoMode(); });
 // v3.13.2: resolucao adaptativa — se o FPS fica cronicamente baixo, o pixelRatio
 // desce aos poucos (nunca abaixo de 0.55) e sobe de volta quando sobra folga.
 const PIX_CAP = IS_TOUCH ? 1.1 : 1.75; // v3.18: cap do touch acompanha o inicial (1.1)
@@ -7291,6 +7312,60 @@ let gFrameN = 0; // v3.17: contador de frames pro shadow-skip
 let buildMode = false;
 let buildGrid = null;
 let buildCarry = false, buildSel = null, buildRing = null;
+// ============ v3.20 FASE 1: MARCADORES NUMERADOS ============
+// No modo construcao cada construcao/objeto ganha um feixe de luz + numero flutuante
+// (visivel ATRAVES das coisas) = todo mundo sabe exatamente o que e o que e onde esta.
+// Cores: ciano = posicao padrao | ambar = posicao movida (pelo dono/override).
+const buildMarkerGroup = new THREE.Group();
+buildMarkerGroup.visible = false;
+scene.add(buildMarkerGroup);
+let buildMarkers = [];
+function buildMarkerTex(n, color) {
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 96;
+  const c = cv.getContext('2d');
+  c.fillStyle = 'rgba(10,16,28,0.85)';
+  c.beginPath(); c.arc(48, 48, 42, 0, Math.PI * 2); c.fill();
+  c.lineWidth = 6; c.strokeStyle = color;
+  c.beginPath(); c.arc(48, 48, 38, 0, Math.PI * 2); c.stroke();
+  c.fillStyle = '#ffffff'; c.font = 'bold 46px monospace';
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillText(String(n), 48, 51);
+  return new THREE.CanvasTexture(cv);
+}
+function rebuildBuildMarkers() {
+  for (const m of buildMarkers) {
+    buildMarkerGroup.remove(m.spr); buildMarkerGroup.remove(m.beam);
+    if (m.spr.material.map) m.spr.material.map.dispose();
+    m.spr.material.dispose(); m.beam.geometry.dispose(); m.beam.material.dispose();
+  }
+  buildMarkers = [];
+  BUILD_ITEMS.forEach((it, i) => {
+    const col = it.moved ? 0xffd75a : 0x7fe3ff;
+    const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: buildMarkerTex(i + 1, it.moved ? '#ffd75a' : '#7fe3ff'), depthTest: false, transparent: true }));
+    spr.scale.set(2.4, 2.4, 1); spr.renderOrder = 999;
+    const beam = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.07, 0.07, 8, 6),
+      new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.38, depthWrite: false })
+    );
+    beam.renderOrder = 998;
+    buildMarkerGroup.add(spr); buildMarkerGroup.add(beam);
+    buildMarkers.push({ it, spr, beam });
+  });
+  syncBuildMarkers();
+  console.log('[mapa] BUILD_ITEMS (' + BUILD_ITEMS.length + '):');
+  BUILD_ITEMS.forEach((it, i) => console.log('  #' + (i + 1) + ' ' + it.name
+    + ' x=' + Math.round(it.x) + ' z=' + Math.round(it.z) + ' rot=' + it.rotY.toFixed(2)
+    + (it.moved ? ' [movida]' : '')));
+}
+function syncBuildMarkers() {
+  for (const m of buildMarkers) {
+    if (!m.it.holder) { m.spr.visible = false; m.beam.visible = false; continue; }
+    m.spr.visible = true; m.beam.visible = true;
+    m.spr.position.set(m.it.holder.position.x, 9.4, m.it.holder.position.z);
+    m.beam.position.set(m.it.holder.position.x, 4.0, m.it.holder.position.z);
+  }
+}
 // v3.16: MODO CONSTRUCAO com CAMERA LIVRE (pedido do dono) — quem navega e a camera,
 // arrastando o dedo; o player fica parado. buildFocus e o "cursor" de selecao.
 const buildCam = { fx: SPAWN.x, fz: SPAWN.z, yaw: 0, dist: 26, pitch: 0.72 };
@@ -7393,6 +7468,9 @@ function loadBuildOverrides(attempt) {
 }
 function toggleBuildMode() {
   buildMode = !buildMode;
+  // v3.20 FASE 1: marcadores numerados ligados/desligados junto com o modo
+  if (buildMode) { rebuildBuildMarkers(); buildMarkerGroup.visible = true; }
+  else buildMarkerGroup.visible = false;
   if (buildMode && !buildGrid) {
     buildGrid = new THREE.GridHelper(1080, 54, 0x9fd4ea, 0x3a5a7a); // celas de 20m
     buildGrid.material.transparent = true;
@@ -7475,6 +7553,7 @@ function updateBuildHud() {
   }
   if (buildInfo) buildInfo.textContent = '📐 x: ' + Math.round(p.x) + '   z: ' + Math.round(p.z) +
     '   |   perto de: ' + best[0] + ' (' + Math.round(best[1]) + 'm)' + extra;
+  syncBuildMarkers(); // v3.20: marcador acompanha o objeto sendo carregado
   if (buildRing) {
     if (buildSel) {
       buildRing.visible = true;
@@ -7501,7 +7580,7 @@ function animate() {
     if (fpsTime >= 0.5) {
       const fps = fpsFrames / fpsTime;
       // v3.19.1: dono consegue VER se o clipe oscila (logic) ou fica fixo (visual)
-      fpsEl.textContent = Math.min(120, Math.round(fps)) + ' FPS' + (dbgMove ? ' | ' + dbgMove : '');
+      fpsEl.textContent = Math.min(120, Math.round(fps)) + ' FPS' + (dbgMove ? ' | ' + dbgMove : '') + (dbgIsoTxt || '');
       fpsAvg = fpsAvg * 0.6 + fps * 0.4;
       adaptTimer += fpsTime;
       if (adaptTimer >= 2) {
@@ -7551,10 +7630,12 @@ function animate() {
   gFrameN++;
   if (IS_TOUCH) {
     renderer.shadowMap.autoUpdate = false;
-    // v3.19.2: alem do ritmo 1-em-2, atualiza NA HORA quando o sol anda um degrau
-    // (sem isso a sombra ficava 1 frame defasada do sol = vibracao ao andar)
-    renderer.shadowMap.needsUpdate = shadowDirty || ((gFrameN & 1) === 0);
+    // v3.19.2: atualiza NA HORA quando o sol anda um degrau
+    // v3.20: e TODO frame enquanto o player anda (a sombra do proprio player
+    // defasada 1 frame = vibracao embaixo dos pes; parado volta pro ritmo economico)
+    renderer.shadowMap.needsUpdate = shadowDirty || playerMovedNow || ((gFrameN & 1) === 0);
     shadowDirty = false;
+    playerMovedNow = false;
   }
   renderer.render(scene, camera);
 }

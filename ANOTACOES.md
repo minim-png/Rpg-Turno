@@ -889,3 +889,21 @@ Diagnostico pro dono (v3.19.1):
 - Sol em DEGRAUS discretos de 4 unidades (snap); no frame do degrau o shadow pass e forcado (`shadowDirty`) → zero mismatch sol/sombra, custo medio igual ou menor
 - Pes do player +0.02 acima do chao (sola nunca coplanar com o plano y=0, evita z-fight)
 - Removido modelStatus duplicado no catch do player (2o assign tinha escape literal)
+
+## v3.20 — Rodada 3 anti-vibracao + FASE 1 (marcadores de mapa)
+
+**Vibracao (dono: "player vibrando muito" apos o snap)**:
+- Sombra agora atualiza TODO FRAME enquanto o player anda (touch). A sombra do proprio
+  player defasada 1 frame do corpo = vibracao embaixo dos pes — ultimo candidato mecanico
+  de sombra. Parado volta pro ritmo economico (1-em-2) pra nao gastar FPS.
+- NOVO: TOQUE no contador de FPS cicla o ISOLAMENTO VISUAL:
+  normal -> [SEM-SOMBRA] -> [SEM-ARMADURA] -> [SEM-ESPADA] -> normal.
+  Se a vibracao PARAR num modo, o culpado ta identificado na hora (o modo aparece escrito
+  na propria linha do FPS). Evidencia direto do celular do dono, sem adivinhacao.
+
+**FASE 1 aprovada — marcadores numerados (modo construcao)**:
+- Cada construcao/objeto (BUILD_ITEMS) ganha feixe de luz + numero flutuante visivel
+  ATRAVES dos objetos (depthTest off)
+- Ciano = posicao padrao | Ambar = posicao movida (override/save)
+- Ao entrar no modo construcao, o console loga a tabela completa: #, nome, x, z, rot
+- Marcador acompanha o objeto carregado em tempo real
