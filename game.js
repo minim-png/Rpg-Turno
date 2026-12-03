@@ -2020,13 +2020,59 @@ function buildWater() {
   colliders.push({ x: POND.x, z: POND.z, r: POND.r + 0.2, pond: true });
 }
 
-const houseSpots = [];
-for (let i = 0; i < 8; i++) {
-  const a = (i / 8) * Math.PI * 2 + 0.35;
-  houseSpots.push([Math.round(Math.sin(a) * 26), VILLAGE.z + Math.round(Math.cos(a) * 26)]);
-}
-// vila ampliada: anel interno de casas (becos entre elas), longe da estrada x=0
-[[12, 89], [-11, 100], [17, 63], [-17, 60], [-20, 72], [21, 84]].forEach(([hx, hz]) => houseSpots.push([hx, hz]));
+// ======================================================================
+// PLANO DE MAPA (v3.18) — o mapa INTEIRO declarado num lugar so.
+// Zonas -> layout automatico (anel / pontos exatos). Nada aleatorio, nada
+// espalhado pelo codigo: pra mover/organizar, mexe AQUI (ou usa o modo
+// construcao dentro do jogo, que aplica as posicoes do dono por cima).
+// IMPORTANTE: a ORDEM de registro das construcoes NAO muda — o modo
+// construcao e as posicoes do dono (BUILD_DEFAULTS) dependem dela.
+// ======================================================================
+// Layout ANEL: n itens igualmente espacados num circulo de raio r.
+const ringPts = (cx, cz, r, n, a0 = 0) => {
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const a = a0 + (i / n) * Math.PI * 2;
+    out.push([Math.round(cx + Math.sin(a) * r), Math.round(cz + Math.cos(a) * r)]);
+  }
+  return out;
+};
+
+const MAP_PLAN = {
+  // ---------- VILA (0, 80): poco no centro, casas em anel de frente pro centro ----------
+  casasAnel: { centro: VILLAGE, r: 26, n: 8, a0: 0.35 },
+  casasInternas: [[12, 89], [-11, 100], [17, 63], [-17, 60], [-20, 72], [21, 84]], // becos
+  // Construcoes da vila (dx/dz relativos ao centro da vila) — ORDEM FIXA:
+  construcoesVila: [
+    { model: 'bell_tower', dx: 10, dz: -14, h: 10, rot: -0.62, r: 2.2, note: 'torre do sino, face +Z pro poco' },
+    { model: 'inn', dx: -15, dz: 2, h: 8.0, rot: 1.7, collide: true, camBlocker: true },
+    { model: 'barracks', dx: 15, dz: -6, h: 6.5, rot: -1.19, collide: true, camBlocker: true },
+    { model: 'market', dx: 6, dz: 5, h: 2.6, rot: -2.27, r: 0.8, noShadow: true, note: 'banca do centro (lado L)' },
+    { model: 'market', dx: -6, dz: 5, h: 2.6, rot: 2.27, r: 0.8, noShadow: true, note: 'banca do centro (lado O)' },
+    { model: 'bench', dx: 4, dz: 8, h: 0.75, rot: -2.68, r: 0.4, noShadow: true },
+    { model: 'bench', dx: -4, dz: 8, h: 0.75, rot: 2.68, r: 0.4, noShadow: true },
+    { model: 'cart', dx: 19, dz: 12, h: 1.6, rot: -2.13, r: 0.7, noShadow: true },
+    // lojas nos portoes (entrada norte e leste) — comerciante recebendo gente da estrada
+    { model: 'market', dx: -6, dz: 32, h: 2.6, rot: 2.5, r: 0.8, noShadow: true },
+    { model: 'market', dx: 7, dz: 31, h: 2.6, rot: -2.19, r: 0.8, noShadow: true },
+    { model: 'market', dx: 31, dz: 2, h: 2.6, rot: -2.68, r: 0.8, noShadow: true },
+  ],
+  // ---------- FAZENDA: moinho/estabulo FORA do nucleo (celeiro, silo, plantacao e fardos ja ocupam o centro) ----------
+  construcoesFazenda: [
+    { model: 'mill', dx: 26, dz: -14, h: 9.5, rot: -1.08, collide: true, camBlocker: true },
+    { model: 'stable', dx: -24, dz: 18, h: 6.0, rot: 2.21, collide: true, camBlocker: true },
+  ],
+  // ---------- LAGOA ----------
+  construcoesLagoa: [
+    { model: 'gazebo', dx: POND.r + 5, dz: 4, h: 3.6, rot: 0.8, r: 1.2, noShadow: true },
+  ],
+  // ---------- cargas da vila: 2 barris + 2 caixotes ----------
+  cargasVila: [[8, 74], [14, 70], [-13, 76], [-19, 72]],
+};
+
+const houseSpots = ringPts(MAP_PLAN.casasAnel.centro.x, MAP_PLAN.casasAnel.centro.z,
+  MAP_PLAN.casasAnel.r, MAP_PLAN.casasAnel.n, MAP_PLAN.casasAnel.a0);
+MAP_PLAN.casasInternas.forEach(([hx, hz]) => houseSpots.push([hx, hz]));
 
 function treeSpotOk(x, z) {
   if (pathFactor(x, z) > 0.12) return false;
@@ -2584,7 +2630,7 @@ function buildLanterns() {
 function buildProps() {
   const woodM = mat(0x7a5230);
   const darkM = mat(0x4a3524);
-  const spots = [[8, 74], [14, 70], [-13, 76], [-19, 72]];
+  const spots = MAP_PLAN.cargasVila; // v3.18: vem do PLANO DE MAPA
   spots.forEach(([x, z], i) => {
     // v3.16 (dono: "barris separados dos aneis"): os aneis/bordas agora sao FILHOS do
     // holder do GLB — movem e giram juntos no modo construcao. Fallbacks invisiveis
@@ -3577,6 +3623,12 @@ async function scatterGltf(url, placements, opts = {}) {
 const BUILD_ITEMS = []; // registro pro MODO CONSTRUCAO (mover/girar/salvar no proprio jogo)
 
 async function placeGltf(url, x, z, targetH, rotY = 0, opts = {}) {
+  // v3.18: registro do BUILD_ITEM na HORA DA CHAMADA (sincrono). A ordem do array
+  // passa a ser a ordem do codigo, sempre igual em qualquer dispositivo — os
+  // BUILD_DEFAULTS do dono sempre caem na construcao certa.
+  const wantsItem = !!(opts.collide || opts.r || opts.camBlocker);
+  const item = wantsItem ? { name: url.split('/').pop().replace('.glb', ''), url, x, z, rotY, targetH, holder: null, moved: false, collider: null } : null;
+  if (item) BUILD_ITEMS.push(item);
   try {
     const gltf = await loadGltfCached(url);
     const m = SkeletonUtils.clone(gltf.scene); // NUNCA reusar a cena cacheada direto
@@ -3596,10 +3648,9 @@ async function placeGltf(url, x, z, targetH, rotY = 0, opts = {}) {
     if (opts.camBlocker) camBlockers.push(holder);
     if (opts.collide) colliders.push({ x, z, hw: size.x * sc * 0.55, hd: size.z * sc * 0.55, rot: rotY });
     else if (opts.r) colliders.push({ x, z, r: opts.r });
-    if (opts.collide || opts.r || opts.camBlocker) {
-      const item = { name: url.split('/').pop().replace('.glb', ''), url, x, z, rotY, targetH, holder, moved: false };
+    if (item) {
+      item.holder = holder;
       item.collider = (opts.collide || opts.r) ? colliders[colliders.length - 1] : null;
-      BUILD_ITEMS.push(item);
     }
     return holder;
   } catch (e) { console.error('[props] place falhou', url, e); }
@@ -3609,25 +3660,13 @@ async function placeGltf(url, x, z, targetH, rotY = 0, opts = {}) {
 // Mapa organizado: poco no centro da vila (0,80), estrada norte-sul em x=0,
 // casas no anel r26. Nada no meio do caminho, nada em cima de plantacao/celeiro.
 function buildPropsGlb() {
-  // VILA
-  placeGltf('models/bell_tower.glb', VILLAGE.x + 10, VILLAGE.z - 14, 10, -0.62, { r: 2.2 }); // v3.13.2: face +Z pro poco
-  placeGltf('models/inn.glb', VILLAGE.x - 15, VILLAGE.z + 2, 8.0, 1.7, { collide: true, camBlocker: true });
-  placeGltf('models/barracks.glb', VILLAGE.x + 15, VILLAGE.z - 6, 6.5, -1.19, { collide: true, camBlocker: true });
-  placeGltf('models/market.glb', VILLAGE.x + 6, VILLAGE.z + 5, 2.6, -2.27, { r: 0.8, noShadow: true });
-  placeGltf('models/market.glb', VILLAGE.x - 6, VILLAGE.z + 5, 2.6, 2.27, { r: 0.8, noShadow: true });
-  placeGltf('models/bench.glb', VILLAGE.x + 4, VILLAGE.z + 8, 0.75, -2.68, { r: 0.4, noShadow: true });
-  placeGltf('models/bench.glb', VILLAGE.x - 4, VILLAGE.z + 8, 0.75, 2.68, { r: 0.4, noShadow: true });
-  placeGltf('models/cart.glb', VILLAGE.x + 19, VILLAGE.z + 12, 1.6, -2.13, { r: 0.7, noShadow: true });
-  // lojas nos portoes (entrada norte e leste) — comerciante recebendo gente da estrada
-  placeGltf('models/market.glb', VILLAGE.x - 6, VILLAGE.z + 32, 2.6, 2.5, { r: 0.8, noShadow: true });
-  placeGltf('models/market.glb', VILLAGE.x + 7, VILLAGE.z + 31, 2.6, -2.19, { r: 0.8, noShadow: true });
-  placeGltf('models/market.glb', VILLAGE.x + 31, VILLAGE.z + 2, 2.6, -2.68, { r: 0.8, noShadow: true });
-  // FAZENDA: moinho/estabulo FORA do nucleo (celeiro, silo, plantacao e fardos ja ocupam o centro)
-  placeGltf('models/mill.glb', FARM.x + 26, FARM.z - 14, 9.5, -1.08, { collide: true, camBlocker: true });
-  placeGltf('models/stable.glb', FARM.x - 24, FARM.z + 18, 6.0, 2.21, { collide: true, camBlocker: true });
-  // OUTROS
-  placeGltf('models/gazebo.glb', POND.x + POND.r + 5, POND.z + 4, 3.6, 0.8, { r: 1.2, noShadow: true });
-  // house3 (cabana ao lado das ruinas) REMOVIDA pelo dono: "pq tem uma casa ali????"
+  // v3.18: TUDO vem do PLANO DE MAPA (MAP_PLAN) — mesmas posicoes e MESMA ordem de
+  // antes, so que declarativo. Pra mover construcao: MAP_PLAN (codigo) ou o modo
+  // construcao dentro do jogo (salva por cima).
+  const put = (c, x, z) => placeGltf('models/' + c.model + '.glb', x, z, c.h, c.rot, c);
+  for (const c of MAP_PLAN.construcoesVila) put(c, VILLAGE.x + c.dx, VILLAGE.z + c.dz);
+  for (const c of MAP_PLAN.construcoesFazenda) put(c, FARM.x + c.dx, FARM.z + c.dz);
+  for (const c of MAP_PLAN.construcoesLagoa) put(c, POND.x + c.dx, POND.z + c.dz);
   // Mago Eldrin (NPC pra uso futuro): estatico, interativo na vila, ao lado do caminho
   placeGltf('models/mage.glb', VILLAGE.x + 5, VILLAGE.z - 8, 1.85, 2.8, {}).then((holder) => {
     if (!holder) return;
@@ -6948,7 +6987,7 @@ let fpsFrames = 0, fpsTime = 0;
 const fpsEl = document.getElementById('fps');
 // v3.13.2: resolucao adaptativa — se o FPS fica cronicamente baixo, o pixelRatio
 // desce aos poucos (nunca abaixo de 0.55) e sobe de volta quando sobra folga.
-const PIX_CAP = IS_TOUCH ? 1.25 : 1.75;
+const PIX_CAP = IS_TOUCH ? 1.1 : 1.75; // v3.18: cap do touch acompanha o inicial (1.1)
 const PIX_MIN = 0.55;
 let dynPix = Math.min(devicePixelRatio || 1, PIX_CAP);
 let fpsAvg = 60, adaptTimer = 0;
@@ -6971,6 +7010,7 @@ function buildNearest() {
   const p = buildFocusPt();
   let best = null, bd = 30;
   for (const it of BUILD_ITEMS) {
+    if (!it.holder) continue; // ainda carregando
     const d = Math.hypot(it.holder.position.x - p.x, it.holder.position.z - p.z);
     if (d < bd) { bd = d; best = it; }
   }
@@ -6998,6 +7038,7 @@ function buildPickTarget() {
   return null;
 }
 function applyBuildItem(it) {
+  if (!it || !it.holder) return; // item ainda carregando: o retry do loadBuildOverrides volta
   it.holder.position.set(it.x, terrainY(it.x, it.z), it.z);
   it.holder.rotation.y = it.rotY;
   if (it.collider) { it.collider.x = it.x; it.collider.z = it.z; it.collider.rot = it.rotY; }
@@ -7087,6 +7128,11 @@ function toggleBuildMode() {
     buildCam.dist = 26;
   }
   if (!buildMode && buildCarry) buildCarry = false; // desligou o modo: solta o que estava carregando
+  // v3.18: dentro do editor o visual entra em "modo leve" (sem sombra dinamica e
+  // resolucao 0.85) — posicionar objeto nao precisa de sombra, precisa de FPS.
+  if (typeof sun !== 'undefined' && sun) sun.castShadow = !buildMode;
+  if (buildMode) renderer.setPixelRatio(Math.min(dynPix || 1, 0.85));
+  else renderer.setPixelRatio(dynPix || 1);
   if (buildHud) buildHud.classList.toggle('hidden', !buildMode);
   document.body.classList.toggle('buildcam', buildMode); // esconde joystick/barras/botoes (só HUD de construcao)
   if (buildMode && typeof toast === 'function') toast('MODO CONSTRUCAO! Arrasta pra navegar, pinça pra zoom. 📍 pega/solta, ↺↻ gira, 📋 copia. ✕ sai', 5000);
@@ -7191,9 +7237,10 @@ function animate() {
     player.en = Math.min(player.maxEn, player.en + dt * 3.5);
     if (Math.floor(player.en) !== beforeEn) updateHud();
     updatePlayer(dt);
-    updateEntities(dt);
-    updateInteractHint();
-    if (mmThrottle <= 0) { drawMinimap(); mmThrottle = 0.12; }
+    // v3.18: no MODO CONSTRUCAO o mundo congela (monstros/particulas/interacao/minimapa
+    // nao atualizam) — o processamento todo sobra pra camera/edicao = FPS alto no editor
+    if (!buildMode) { updateEntities(dt); updateInteractHint(); }
+    if (!buildMode && mmThrottle <= 0) { drawMinimap(); mmThrottle = 0.12; }
   } else if (state === 'battle') {
     updateEntities(dt);
     updateBattleIdle();

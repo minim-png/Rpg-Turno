@@ -747,3 +747,41 @@ CAUSAS RAIZ ACHADAS (aprendizado: testar clone/cache!):
   local (nunca subiram pro git). pack1/pack2 e tower-defense.zip MANTIDOS (modelos futuros).
 - models/INVENTARIO.md criado: cada GLB -> onde e usado no jogo. NUNCA renomear os usados
   (quebra o codigo e as posicoes do dono).
+
+
+## v3.18 — PLANO DE MAPA (mapa declarativo) + FPS no modo construcao
+
+### 1. PLANO DE MAPA (escolha do dono pra "construcao do mapa complicada")
+- Novo bloco MAP_PLAN no topo do game.js: o mapa INTEIRO declarado num lugar so —
+  zonas (vila/fazenda/lagoa) com layout AUTOMATICO: anel de casas (ringPts: n casas
+  igualmente espacadas, viradas pro poco), listas de becos, bancas/barris por pontos.
+- buildPropsGlb/houseSpots/buildProps agora LEEM do MAP_PLAN (mesmas posicoes e mesma
+  ordem de antes — nada visual mudou, provado no harness: 32/32 itens, defaults do
+  dono aplicados 7/7 nas MESMAS coordenadas).
+- Pra organizar o mapa agora: mexe no MAP_PLAN (codigo) ou usa o modo construcao.
+
+### 2. BUG REAL achado e consertado: ordem de registro das construcoes era sorteada
+- placeGltf registrava o BUILD_ITEM DEPOIS do await do GLB — a ordem do array dependia
+  de qual arquivo terminava de carregar primeiro (podia VARIAR por dispositivo!). Os
+  BUILD_DEFAULTS do dono podiam cair em outra banca/casa em outro celular.
+- Fix: registro SINCRONO na hora da chamada (holder null ate carregar) + guards em
+  buildNearest/applyBuildItem. Prova: casas alternam house1/house2 deterministicamente.
+
+### 3. FPS no modo construcao (dor do dono)
+- No editor o MUNDO CONGELA: monstros/particulas/interacao/minimapa nao atualizam
+  (if (!buildMode) no animate) — processamento todo vai pra camera/edicao.
+- Sem sombras dinamicas dentro do editor (sun.castShadow=false, volta ao sair) +
+  resolucao 0.85 dentro do editor + PIX_CAP do touch alinhado em 1.1.
+- Prova no harness: sombra liga/desliga, monstros congelam no editor e voltam a andar
+  ao sair (timer decrementa de novo).
+
+### 4. ANOTADO (AGUARDANDO AUTORIZACAO do dono — "e ja anota ai")
+- [BUG] Player piscando/flicando quando anda. Investigacao: setGltfClip NAO reinicia
+  clipe ja ativo (descartado). Suspeitos: (a) joystick oscilando perto do deadzone faz
+  "moving" alternar walk<->idle com fade de 0.22s = pisca — corrigir com HISTERese
+  (entrar andando com mag>0.25, sair so com mag<0.12); (b) material da armadura graft
+  (clone do knight) com transparent/alpha causando flicker de ordenacao contra o corpo.
+- [BUG] Espada ainda torta nas costas. Causa provavel: o mount copia chest.quaternion
+  (rotation LOCAL do osso) — se o esqueleto tem rotacao herdada do pai, a orientacao
+  final sai errada. Fix planejado: usar chest.getWorldQuaternion() depois de
+  updateMatrixWorld(true) e ajustar offset pra lombar/costas.
