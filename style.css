@@ -754,3 +754,9 @@ button:active:not(:disabled) { transform: translateY(1px); filter: brightness(0.
   touch-action: manipulation;
 }
 #build-hud .bb-btns button:active { filter: brightness(1.35); }
+
+/* v3.16: modo construcao = HUD limpo (só controles de construcao + FPS) */
+body.buildcam #status, body.buildcam #topright, body.buildcam #objective,
+body.buildcam #joystick, body.buildcam #mobile-buttons { display: none !important; }
+#build-hud .bb-btns button:active { filter: brightness(1.35); }
+#build-hud .bb-btns #bb-exit { border-color: #c05a4a; color: #ffb0a0; }

@@ -1975,11 +1975,8 @@ function buildGround() {
   // buildPaths (1 draw call) pra manter a navegacao do mapa.
   const geo = new THREE.PlaneGeometry(1080, 1080, 1, 1);
   geo.rotateX(-Math.PI / 2);
-  const tex = TEX.grass.clone();
-  tex.needsUpdate = true;
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(96, 96); // celula de ~11m
-  const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: tex }));
+  // v3.16 (dono): "um unico bloco pintado de verde, grande, que pega o mapa todo. Sem textura"
+  const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: 0x4d8f3f }));
   mesh.receiveShadow = true;
   scene.add(mesh);
 }
@@ -2587,29 +2584,25 @@ function buildProps() {
   const darkM = mat(0x4a3524);
   const spots = [[8, 74], [14, 70], [-13, 76], [-19, 72]];
   spots.forEach(([x, z], i) => {
+    // v3.16 (dono: "barris separados dos aneis"): os aneis/bordas agora sao FILHOS do
+    // holder do GLB — movem e giram juntos no modo construcao. Fallbacks invisiveis
+    // removidos (o GLB e quem aparece) e o colisor duplicado tambem (placeGltf ja cria).
     if (i < 2) {
-      placeGltf('models/barrel.glb', x, z, 1.05, hash(x, z) * 6.28, { r: 0.6 });
-      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.38, 0.95, 10), woodM);
-      barrel.visible = false;
-      barrel.position.set(x, 0.48, z);
-      barrel.castShadow = true;
-      const ringT = new THREE.TorusGeometry(0.42, 0.035, 6, 14);
-      const r1 = new THREE.Mesh(ringT, darkM); r1.rotation.x = Math.PI / 2; r1.position.set(x, 0.25, z);
-      const r2 = new THREE.Mesh(ringT, darkM); r2.rotation.x = Math.PI / 2; r2.position.set(x, 0.72, z);
-      scene.add(barrel, r1, r2);
+      placeGltf('models/barrel.glb', x, z, 1.05, hash(x, z) * 6.28, { r: 0.6 }).then((holder) => {
+        if (!holder) return;
+        const ringT = new THREE.TorusGeometry(0.42, 0.035, 6, 14);
+        const r1 = new THREE.Mesh(ringT, darkM); r1.rotation.x = Math.PI / 2; r1.position.y = 0.25;
+        const r2 = new THREE.Mesh(ringT, darkM); r2.rotation.x = Math.PI / 2; r2.position.y = 0.72;
+        holder.add(r1, r2);
+      });
     } else {
-      placeGltf('models/crate.glb', x, z, 0.95, hash(x, z) * 6.28, { r: 0.6 });
-      const crate = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.85, 0.85), woodM);
-      crate.visible = false;
-      crate.position.set(x, 0.43, z);
-      crate.rotation.y = hash(x, z) * 1.2;
-      crate.castShadow = true;
-      const edge = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.1, 0.9), darkM);
-      edge.position.set(x, 0.82, z);
-      edge.rotation.y = crate.rotation.y;
-      scene.add(crate, edge);
+      placeGltf('models/crate.glb', x, z, 0.95, hash(x, z) * 6.28, { r: 0.6 }).then((holder) => {
+        if (!holder) return;
+        const edge = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.1, 0.9), darkM);
+        edge.position.y = 0.82;
+        holder.add(edge);
+      });
     }
-    colliders.push({ x, z, r: 0.6 });
   });
 }
 
@@ -6570,11 +6563,15 @@ function collide(pos, radius) {
 let touchVec = null;
 function updatePlayer(dt) {
   const mv = new THREE.Vector3();
+  if (buildMode && state === 'world') {
+    // v3.16: modo construcao = player PARADO (quem navega e a camera livre); WASD move o foco
+  } else {
   if (keys['w'] || keys['arrowup']) mv.z -= 1;
   if (keys['s'] || keys['arrowdown']) mv.z += 1;
   if (keys['a'] || keys['arrowleft']) mv.x -= 1;
   if (keys['d'] || keys['arrowright']) mv.x += 1;
   if (touchVec) { mv.x += touchVec.x; mv.z += touchVec.y; }
+  }
   if (mv.lengthSq() > 0.0001) {
     const cs = Math.cos(camYaw), sn = Math.sin(camYaw);
     const nx = mv.x * cs + mv.z * sn;
@@ -6848,6 +6845,16 @@ function updateCamera(dt) {
     const t = performance.now() * 0.001;
     desired = new THREE.Vector3(ARENA.x + Math.sin(t * 0.25) * 1.4, 6.8, ARENA.z + 13.5);
     look = new THREE.Vector3(ARENA.x, 1.6, ARENA.z);
+  } else if (buildMode && state === 'world') {
+    // v3.16: CAMERA LIVRE do modo construcao (orbita o foco, nao depende do player)
+    const bc = buildCam;
+    look = new THREE.Vector3(bc.fx, 1.2, bc.fz);
+    const cp = Math.cos(bc.pitch);
+    desired = new THREE.Vector3(
+      bc.fx + Math.sin(bc.yaw) * cp * bc.dist,
+      1.2 + Math.sin(bc.pitch) * bc.dist,
+      bc.fz + Math.cos(bc.yaw) * cp * bc.dist
+    );
   } else {
     look = playerModel.position.clone().add(new THREE.Vector3(0, 1.4, 0));
     desired = camWorldPos(playerModel.position);
@@ -6871,7 +6878,7 @@ function updateCamera(dt) {
     camera.position.x += rand(-1, 1) * 0.35 * shakeAmt;
     camera.position.y += rand(-1, 1) * 0.25 * shakeAmt;
   }
-  const focus = state === 'battle' ? ARENA : playerModel.position;
+  const focus = state === 'battle' ? ARENA : (buildMode && state === 'world' ? new THREE.Vector3(buildCam.fx, 0, buildCam.fz) : playerModel.position);
   sun.position.set(focus.x + 22, 32, focus.z + 14);
   sun.target.position.set(focus.x, 0, focus.z);
   if (skyDome) skyDome.position.copy(camera.position);
@@ -6945,10 +6952,17 @@ let fpsAvg = 60, adaptTimer = 0;
 let buildMode = false;
 let buildGrid = null;
 let buildCarry = false, buildSel = null, buildRing = null;
+// v3.16: MODO CONSTRUCAO com CAMERA LIVRE (pedido do dono) — quem navega e a camera,
+// arrastando o dedo; o player fica parado. buildFocus e o "cursor" de selecao.
+const buildCam = { fx: SPAWN.x, fz: SPAWN.z, yaw: 0, dist: 26, pitch: 0.72 };
+let buildCursor = null;
+function buildFocusPt() {
+  return buildMode ? new THREE.Vector3(buildCam.fx, 0, buildCam.fz) : playerModel.position.clone();
+}
 const buildHud = document.getElementById('build-hud');
 const buildInfo = document.getElementById('build-info');
 function buildNearest() {
-  const p = playerModel.position;
+  const p = buildFocusPt();
   let best = null, bd = 30;
   for (const it of BUILD_ITEMS) {
     const d = Math.hypot(it.holder.position.x - p.x, it.holder.position.z - p.z);
@@ -7033,13 +7047,38 @@ function toggleBuildMode() {
     scene.add(buildRing);
   }
   if (buildRing) buildRing.visible = false;
+  if (buildMode && !buildCursor) {
+    buildCursor = new THREE.Mesh(new THREE.RingGeometry(1.1, 1.45, 24), new THREE.MeshBasicMaterial({ color: 0x7fe3ff, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false }));
+    buildCursor.rotation.x = -Math.PI / 2;
+    scene.add(buildCursor);
+  }
+  if (buildCursor) buildCursor.visible = buildMode;
+  if (buildMode) { // camera livre comeca no player
+    buildCam.fx = playerModel.position.x;
+    buildCam.fz = playerModel.position.z;
+    buildCam.yaw = camYaw;
+    buildCam.dist = 26;
+  }
   if (!buildMode && buildCarry) buildCarry = false; // desligou o modo: solta o que estava carregando
   if (buildHud) buildHud.classList.toggle('hidden', !buildMode);
-  if (buildMode && typeof toast === 'function') toast('MODO CONSTRUCAO! F pega e solta, R/T gira 15\u00b0, C copia as posicoes pra me mandar', 4200);
+  document.body.classList.toggle('buildcam', buildMode); // esconde joystick/barras/botoes (só HUD de construcao)
+  if (buildMode && typeof toast === 'function') toast('MODO CONSTRUCAO! Arrasta pra navegar, pinça pra zoom. 📍 pega/solta, ↺↻ gira, 📋 copia. ✕ sai', 5000);
 }
 function updateBuildHud() {
   if (!buildMode || !buildHud) return;
-  const p = playerModel.position;
+  // pan fino por teclado (desktop): WASD/setas movem o FOCO da camera livre
+  const panK = 26 * lastDt;
+  let px = 0, pz = 0;
+  if (keys['w'] || keys['arrowup']) pz -= 1;
+  if (keys['s'] || keys['arrowdown']) pz += 1;
+  if (keys['a'] || keys['arrowleft']) px -= 1;
+  if (keys['d'] || keys['arrowright']) px += 1;
+  if (px || pz) {
+    const cs = Math.cos(buildCam.yaw), sn = Math.sin(buildCam.yaw);
+    buildCam.fx = clamp(buildCam.fx + (px * cs + pz * sn) * panK, -520, 520);
+    buildCam.fz = clamp(buildCam.fz + (-px * sn + pz * cs) * panK, -520, 520);
+  }
+  const p = buildFocusPt();
   const zones = [
     ['Vila', VILLAGE], ['Fazenda', FARM], ['Ruinas', RUINS], ['Cemiterio', GRAVEYARD],
     ['Acampamento goblin', CAMP], ['Lago', POND], ['Pantano', SWAMP], ['Floresta', DEEPFOREST],
@@ -7052,10 +7091,9 @@ function updateBuildHud() {
   }
   let extra = '';
   if (buildCarry && buildSel) {
-    const ry = playerModel.rotation.y;
     buildSel.moved = true;
-    buildSel.x = Math.round(p.x + Math.sin(ry) * 5);
-    buildSel.z = Math.round(p.z + Math.cos(ry) * 5);
+    buildSel.x = Math.round(p.x); // v3.16: solta no FOCO da camera livre (cursor azul)
+    buildSel.z = Math.round(p.z);
     applyBuildItem(buildSel);
     extra = ' | 📍 levando: ' + buildSel.name + ' x=' + buildSel.x + ' z=' + buildSel.z +
       ' rot=' + Math.round(buildSel.rotY * 180 / Math.PI) + '\u00b0 (F solta)';
@@ -7076,13 +7114,19 @@ function updateBuildHud() {
       buildRing.position.set(buildSel.holder.position.x, terrainY(buildSel.holder.position.x, buildSel.holder.position.z) + 0.15, buildSel.holder.position.z);
     } else buildRing.visible = false;
   }
+  if (buildCursor) {
+    buildCursor.visible = true;
+    buildCursor.position.set(buildCam.fx, 0.12, buildCam.fz);
+  }
 }
 
 let mmThrottle = 0;
+let lastDt = 0.016; // dt do ultimo frame (pro pan do modo construcao)
 function animate() {
   requestAnimationFrame(animate);
   const rawDt = clock.getDelta();
   const dt = Math.min(rawDt, 0.05);
+  lastDt = dt;
   mmThrottle -= dt;
   if (fpsEl) {
     fpsFrames++;
@@ -7195,6 +7239,23 @@ canvas.addEventListener('pointermove', (e) => {
   if (!p) return;
   const dx = e.clientX - p.x, dy = e.clientY - p.y;
   p.x = e.clientX; p.y = e.clientY;
+  if (buildMode && state === 'world') {
+    // v3.16: no modo construcao o ARRASTO NAVEGA (estilo mapa): 1 dedo = pan do foco,
+    // 2 dedos = pinca zoom + girar. O player fica parado.
+    if (camPointers.size === 1) {
+      const s = buildCam.dist * 0.0013;
+      const fx = -Math.sin(buildCam.yaw), fz = -Math.cos(buildCam.yaw); // pra onde a camera olha
+      const rx = Math.cos(buildCam.yaw), rz = -Math.sin(buildCam.yaw);  // direita da tela
+      buildCam.fx = clamp(buildCam.fx + (-rx * dx + fx * dy) * s, -520, 520);
+      buildCam.fz = clamp(buildCam.fz + (-rz * dx + fz * dy) * s, -520, 520);
+    } else if (camPointers.size === 2) {
+      const [a, b] = [...camPointers.values()];
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (pinchD0 > 4) buildCam.dist = clamp(buildCam.dist * (pinchD0 / d), 9, 70);
+      buildCam.yaw -= dx * 0.002; // arrastar com 2 dedos gira a camera
+    }
+    return;
+  }
   if (camPointers.size === 1) {
     camYaw -= dx * 0.0052;
     camPitch = clamp(camPitch + dy * 0.0042, 0.2, 1.32);
@@ -7211,6 +7272,7 @@ canvas.addEventListener('pointerup', endCamPointer);
 canvas.addEventListener('pointercancel', endCamPointer);
 addEventListener('wheel', (e) => {
   if (state !== 'world') return;
+  if (buildMode) { buildCam.dist = clamp(buildCam.dist + e.deltaY * 0.03, 9, 70); return; }
   camDist = clamp(camDist + e.deltaY * 0.02, 5.5, 34);
 }, { passive: true });
 
@@ -7239,6 +7301,8 @@ if (bbPick) bbPick.addEventListener('pointerdown', (e) => { e.preventDefault(); 
 if (bbRotl) bbRotl.addEventListener('pointerdown', (e) => { e.preventDefault(); buildRotate(-1); });
 if (bbRotr) bbRotr.addEventListener('pointerdown', (e) => { e.preventDefault(); buildRotate(1); });
 if (bbCopy) bbCopy.addEventListener('pointerdown', (e) => { e.preventDefault(); buildCopyPositions(); });
+const bbExit = document.getElementById('bb-exit');
+if (bbExit) bbExit.addEventListener('pointerdown', (e) => { e.preventDefault(); unlockAudio(); toggleBuildMode(); });
 setTimeout(() => loadBuildOverrides(), 1500); // aplica posicoes salvas no celular do dono
 
 dialogEl.addEventListener('click', () => { if (state === 'dialog') advanceDialog(); });
@@ -7586,8 +7650,19 @@ function setLoading(pct, label) {
   await new Promise((r) => setTimeout(r, 30));
   const gltfKeys = Object.keys(gltfCache);
   if (gltfKeys.length) {
-    setLoading(0.42, 'Invocando as criaturas (' + gltfKeys.length + ' modelos)...');
-    await Promise.allSettled(gltfKeys.map((k) => gltfCache[k]));
+    // v3.16 (dono: "travando em 42%"): a barra ficava PARADA enquanto 29MB de GLB baixavam
+    // e decodificavam. Agora: progresso a cada modelo resolvido + timeout de seguranca
+    // (nenhum GLB preso trava o boot) + golem/ciclope (7.2MB, so em batalha distante)
+    // carregam em BACKGROUND — o jogo abre sem eles e eles chegam em seguida.
+    const bgLoad = ['models/golem.glb', 'models/cyclop.glb'];
+    // so promessas de verdade (gltfCache tambem guarda flags booleans de diagnostico!)
+    const front = gltfKeys.filter((k) => !bgLoad.includes(k) && gltfCache[k] && typeof gltfCache[k].catch === 'function');
+    let done = 0;
+    const withTimeout = (p) => Promise.race([p.catch(() => {}), new Promise((r) => setTimeout(r, 20000))]);
+    await Promise.all(front.map((k) => withTimeout(gltfCache[k]).then(() => {
+      done++;
+      setLoading(0.42 + 0.28 * (done / front.length), 'Invocando as criaturas (' + done + '/' + front.length + ')...');
+    })));
   }
   setLoading(0.72, 'Aquecendo shaders (evita engasgos no jogo)...');
   if (renderer.compile) {

@@ -676,3 +676,32 @@ CAUSAS RAIZ ACHADAS (aprendizado: testar clone/cache!):
 - Ordem das linhas do codigo do dono: mais recente primeiro (a 1a linha e a final).
 - Chao unico verde: JA entregue na v3.15 (dono provavelmente testou a v3.14 ainda /
   cache ou APK velho — orientado Ctrl+F5 e APK novo).
+
+
+## v3.16 — carregamento vivo + barris com aneis + chao verde solido + MODO CONSTRUCAO camera livre
+
+### 1. Carregamento "travando em 42%" (dono)
+- Causa: a barra ficava PARADA enquanto ~29MB de GLB baixavam/decodificavam (33 modelos).
+- Agora: progresso AO VIVO ("Invocando as criaturas (n/total)") a cada modelo resolvido +
+  timeout de seguranca 20s por modelo (nenhum GLB preso trava o boot) + golem/ciclope
+  (7.2MB, so usados em batalha distante) carregam em BACKGROUND.
+- BUG REAL achado no harness: gltfCache mistura flags booleanas (golem_ok, goblins_ok...)
+  com promessas — o filtro novo agora so espera promessas (typeof .catch === 'function').
+
+### 2. Barris: aneis FILHOS do holder (dono: "nao da pra mover")
+- Os aneis (torus) e a borda da caixe eram meshes soltos na cena em posicao absoluta —
+  quando o barril movia, eles ficavam. Agora sao filhos do holder do GLB (movem/giram juntos).
+- Fallbacks invisiveis removidos + colisor duplicado removido (placeGltf ja cria via opts.r).
+
+### 3. Chao: UM bloco verde SOLIDO (dono: "sem textura por enquanto")
+- buildGround: cor 0x4d8f3f pura, 1 quad, sem textura. Estradas de terra mantidas (navegacao).
+
+### 4. MODO CONSTRUCAO v2 — CAMERA LIVRE (lógica do dono)
+- HUD normal ESCONDE (status/minimapa/objetivo/joystick/botoes) via body.buildcam; ficam so
+  os controles de construcao + FPS. Botao novo "❕ sair" no build-hud (o mb-build some com o HUD).
+- Camera LIVRE que orbita um FOCO (cursor azul no chao) — nao depende do player; player PARADO.
+- Controles: 1 dedo arrasta = pan do foco (estilo mapa); 2 dedos = pinca zoom + girar;
+  wheel = zoom; WASD/setas = pan fino (desktop). G/T... F pega/solta no FOCO, R/T gira, C copia.
+- Selecao (buildNearest) e soltar item usam o FOCO da camera, nao o player.
+- Prova no harness (three real): foco inicia no player OK; pan WASD moveu 13.7m OK; camera
+  segue o foco OK; selecao pelo foco achou a pousada OK; soltar no cursor (5,95) exato OK; sair OK.
