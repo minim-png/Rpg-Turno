@@ -256,3 +256,16 @@ Um identifier 'async' solitario compila (passou no node --check) mas da Referenc
 modulo -> TODOS os botoes mortos (novo jogo/continuar), no link E no APK. FIX: removido.
 PROTECAO NOVA: teste de fumaca em Node com stubs de DOM/WebGL que roda o modulo inteiro e simula o
 clique em Novo Jogo. Toda atualizacao precisa passar nele antes do push (copia dev: smoke-test.mjs).
+
+
+## v3.7 - BUG RAIZ ABSOLUTO + SUPER ATUALIZACAO (sandbox resetado, repo reclonado)
+1. BUG RAIZ DE TODOS OS MODELOS (achado com teste de fumaca + GLTFLoader REAL em Node): computeGltfBox usava Matrix4.add() que NAO EXISTE no three.js -> todo GLB com skinning
+ (player, knight, golem, cyclop) crashava no bind -> player/golem/ciclope invisiveis.
+ Goblins funcionavam porque o mesh nao tem skin. FIX: acumulacao com Vector4 (tem .add).
+2. updatePlayer: branch sem GLB agora tem guard if(limbs) - nunca mais crash por quadro.
+3. Reservas de emergencia: player ganha manequim com espada se GLB falhar; golem/ciclope
+ ganham corpos de pedra/carne simplisticos; tudo com try/catch no bind e toast explicativo.
+4. SUPER ATUALIZACAO (pedido do dono): texturas pixel art 16-32px -> 128x128, com escala
+ relativa (u = n/16), mais tons, flores no gramado, rachaduras+musgo na pedra, nos no tronco,
+ tijolos com junta vertical e brilho, telhas com sombra/luz, veios e pregos na madeira.
+5. Validado: teste de fumaca PASSA nos dois cenarios (GLBs OK e GLBs falhando).

@@ -304,72 +304,143 @@ function pxNoise(ctx, n, cols) {
   }
 }
 const TEX = {
-  grass: pixelTex(32, (ctx, n) => {
-    pxNoise(ctx, n, ['#4d8f3f', '#4d8f3f', '#559a46', '#468539', '#5fa24c', '#3f7a34', '#6aae52', '#428237']);
-    for (let i = 0; i < 26; i++) {
+  grass: pixelTex(128, (ctx, n) => {
+    pxNoise(ctx, n, ['#4d8f3f', '#4d8f3f', '#559a46', '#468539', '#5fa24c', '#3f7a34', '#6aae52', '#428237', '#579948', '#4a8a3c']);
+    const u = n / 16;
+    for (let i = 0; i < 1664; i++) {
       ctx.fillStyle = Math.random() < 0.5 ? '#79bb5e' : '#386e2e';
-      ctx.fillRect(Math.floor(Math.random() * n), Math.floor(Math.random() * n), 1, 2);
+      ctx.fillRect(Math.floor(Math.random() * n), Math.floor(Math.random() * n), 1, 2 * u);
+    }
+    for (let i = 0; i < 200; i++) {
+      const x = Math.floor(Math.random() * (n - 3 * u)), y = Math.floor(Math.random() * (n - 3 * u));
+      ctx.fillStyle = Math.random() < 0.5 ? '#2f662a' : '#83c465';
+      ctx.fillRect(x, y, 2 * u, u);
+      ctx.fillRect(x + u, y - u, u, 2 * u);
+    }
+    for (let i = 0; i < 90; i++) {
+      ctx.fillStyle = Math.random() < 0.6 ? '#e8e07a' : '#f2f2e0';
+      ctx.fillRect(Math.floor(Math.random() * n), Math.floor(Math.random() * n), u, u);
     }
   }, 170),
-  bark: pixelTex(16, (ctx, n) => {
-    pxNoise(ctx, n, ['#7a5230', '#6e4a2c', '#6b4426', '#825a36', '#5f3f24', '#7a5230', '#7a5230']);
-    for (let x = 0; x < n; x += 3 + Math.floor(Math.random() * 2)) {
-      ctx.fillStyle = '#4e3319';
-      ctx.fillRect(x, 0, 1, n);
+  bark: pixelTex(128, (ctx, n) => {
+    pxNoise(ctx, n, ['#7a5230', '#6e4a2c', '#6b4426', '#825a36', '#5f3f24', '#7a5230', '#7a5230', '#75502f']);
+    const u = n / 16;
+    for (let x = 0; x < n; x += 3 * u + Math.floor(Math.random() * 2 * u)) {
+      ctx.fillStyle = Math.random() < 0.5 ? '#4e3319' : '#573a1e';
+      ctx.fillRect(x, 0, u, n);
+      ctx.fillStyle = '#8f6640';
+      ctx.fillRect(x + u, 0, Math.max(1, u / 2), n);
     }
-    ctx.fillStyle = '#42300f';
-    ctx.fillRect(3, 5, 2, 2);
-    ctx.fillRect(11, 11, 2, 2);
+    for (let i = 0; i < 10; i++) {
+      const x = Math.floor(Math.random() * (n - 4 * u)), y = Math.floor(Math.random() * (n - 4 * u));
+      ctx.fillStyle = '#42300f';
+      ctx.fillRect(x, y, 2 * u, 2 * u);
+      ctx.fillStyle = '#33250a';
+      ctx.fillRect(x + u / 2, y + u / 2, u, u);
+    }
+    for (let i = 0; i < 60; i++) {
+      ctx.fillStyle = '#5c7a3a';
+      ctx.fillRect(Math.floor(Math.random() * n), Math.floor(Math.random() * n), u, u);
+    }
   }),
-  leaf: pixelTex(16, (ctx, n) => {
-    pxNoise(ctx, n, ['#4e9440', '#4e9440', '#5aa348', '#3f8238', '#63b04f', '#356f2e', '#4e9440', '#6dbd58']);
-    for (let i = 0; i < 8; i++) {
+  leaf: pixelTex(128, (ctx, n) => {
+    pxNoise(ctx, n, ['#4e9440', '#4e9440', '#5aa348', '#3f8238', '#63b04f', '#356f2e', '#4e9440', '#6dbd58', '#58a846']);
+    const u = n / 16;
+    for (let i = 0; i < 512; i++) {
       ctx.fillStyle = '#2c5a26';
-      ctx.fillRect(Math.floor(Math.random() * n), Math.floor(Math.random() * n), 1, 1);
+      ctx.fillRect(Math.floor(Math.random() * n), Math.floor(Math.random() * n), u, u);
+    }
+    for (let i = 0; i < 260; i++) {
+      ctx.fillStyle = '#79c963';
+      ctx.fillRect(Math.floor(Math.random() * n), Math.floor(Math.random() * n), Math.max(1, u / 2), Math.max(1, u / 2));
     }
   }, 2),
-  wall: pixelTex(16, (ctx, n) => {
-    pxNoise(ctx, n, ['#e8dcc0', '#e8dcc0', '#e0d2b4', '#efe4cc', '#d8c9ab', '#e8dcc0', '#e3d6ba']);
-    ctx.fillStyle = '#c9b896';
-    ctx.fillRect(0, 0, n, 1);
-    ctx.fillRect(0, 8, n, 1);
+  wall: pixelTex(128, (ctx, n) => {
+    pxNoise(ctx, n, ['#e8dcc0', '#e8dcc0', '#e0d2b4', '#efe4cc', '#d8c9ab', '#e8dcc0', '#e3d6ba', '#eadec4']);
+    const u = n / 16;
+    for (let row = 0; row < 2; row++) {
+      const y0 = row * (n / 2);
+      ctx.fillStyle = '#c9b896';
+      ctx.fillRect(0, y0, n, u);
+      ctx.fillStyle = '#f4ecd8';
+      ctx.fillRect(0, y0 + u, n, Math.max(1, u / 2));
+      const off = row % 2 ? 0 : n / 2;
+      for (let x = off; x < n; x += n / 2) {
+        ctx.fillStyle = '#c9b896';
+        ctx.fillRect(x, y0, u, n / 2);
+        ctx.fillStyle = '#bda887';
+        ctx.fillRect(x + u, y0 + u, Math.max(1, u / 2), n / 2 - u);
+      }
+    }
+    for (let i = 0; i < 80; i++) {
+      ctx.fillStyle = Math.random() < 0.5 ? '#d0bf9e' : '#efe2c6';
+      ctx.fillRect(Math.floor(Math.random() * n), Math.floor(Math.random() * n), Math.max(1, u / 2), Math.max(1, u / 2));
+    }
   }, 2),
-  roof: pixelTex(16, (ctx, n) => {
-    pxNoise(ctx, n, ['#a84a3a', '#a84a3a', '#b05444', '#9c4232', '#af5138', '#a84a3a']);
-    for (let y = 0; y < n; y += 4) {
+  roof: pixelTex(128, (ctx, n) => {
+    pxNoise(ctx, n, ['#a84a3a', '#a84a3a', '#b05444', '#9c4232', '#af5138', '#a84a3a', '#a34536']);
+    const u = n / 16;
+    const rowH = n / 4;
+    for (let row = 0; row < 4; row++) {
+      const y = row * rowH;
       ctx.fillStyle = '#7e352a';
-      ctx.fillRect(0, y, n, 1);
-      const off = (y / 4) % 2 ? 4 : 0;
-      for (let x = off; x < n; x += 8) ctx.fillRect(x, y, 1, 4);
+      ctx.fillRect(0, y, n, u);
+      ctx.fillStyle = '#c46a52';
+      ctx.fillRect(0, y + u, n, Math.max(1, u / 2));
+      const off = row % 2 ? 0 : n / 4;
+      for (let x = off; x < n; x += n / 2) ctx.fillRect(x, y, u, rowH);
     }
   }, 3),
-  rock: pixelTex(16, (ctx, n) => {
-    pxNoise(ctx, n, ['#8f8578', '#8f8578', '#847a6c', '#9a9084', '#7a7264', '#8f8578', '#7f766a']);
-    for (let i = 0; i < 5; i++) {
+  rock: pixelTex(128, (ctx, n) => {
+    pxNoise(ctx, n, ['#8f8578', '#8f8578', '#847a6c', '#9a9084', '#7a7264', '#8f8578', '#7f766a', '#948a7c']);
+    const u = n / 16;
+    for (let i = 0; i < 40; i++) {
+      const x = Math.floor(Math.random() * n), y = Math.floor(Math.random() * n);
       ctx.fillStyle = '#645c50';
-      ctx.fillRect(Math.floor(Math.random() * n), Math.floor(Math.random() * n), 2, 1);
+      ctx.fillRect(x, y, 2 * u + Math.floor(Math.random() * 2 * u), Math.max(1, u / 2));
     }
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 30; i++) {
+      const x = Math.floor(Math.random() * (n - 3 * u)), y = Math.floor(Math.random() * (n - 3 * u));
       ctx.fillStyle = '#5f9440';
-      ctx.fillRect(Math.floor(Math.random() * n), Math.floor(Math.random() * n), 2, 2);
+      ctx.fillRect(x, y, 2 * u + Math.floor(Math.random() * 2 * u), 2 * u);
+      ctx.fillStyle = '#74ab52';
+      ctx.fillRect(x, y, u, u);
+    }
+    for (let i = 0; i < 60; i++) {
+      ctx.fillStyle = '#a8a094';
+      ctx.fillRect(Math.floor(Math.random() * n), Math.floor(Math.random() * n), Math.max(1, u / 2), Math.max(1, u / 2));
     }
   }),
-  skin: pixelTex(16, (ctx, n) => {
-    pxNoise(ctx, n, ['#7a8f5a', '#7a8f5a', '#718550', '#84a063', '#6c7f4c', '#7a8f5a']);
-    for (let i = 0; i < 6; i++) {
+  skin: pixelTex(128, (ctx, n) => {
+    pxNoise(ctx, n, ['#7a8f5a', '#7a8f5a', '#718550', '#84a063', '#6c7f4c', '#7a8f5a', '#768a57']);
+    const u = n / 16;
+    for (let i = 0; i < 90; i++) {
+      const x = Math.floor(Math.random() * n), y = Math.floor(Math.random() * n);
       ctx.fillStyle = '#5c7044';
-      ctx.fillRect(Math.floor(Math.random() * n), Math.floor(Math.random() * n), 1, 1);
+      ctx.fillRect(x, y, u, u);
+      ctx.fillStyle = '#4d6138';
+      ctx.fillRect(x, y + u, u, Math.max(1, u / 2));
     }
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 40; i++) {
       ctx.fillStyle = '#95ac74';
-      ctx.fillRect(Math.floor(Math.random() * n), Math.floor(Math.random() * n), 2, 1);
+      ctx.fillRect(Math.floor(Math.random() * n), Math.floor(Math.random() * n), 2 * u, u);
     }
   }),
-  wood: pixelTex(16, (ctx, n) => {
-    pxNoise(ctx, n, ['#8a6a45', '#8a6a45', '#81613e', '#93724c', '#7c5c3a', '#8a6a45']);
-    for (let y = 0; y < n; y += 5) {
+  wood: pixelTex(128, (ctx, n) => {
+    pxNoise(ctx, n, ['#8a6a45', '#8a6a45', '#81613e', '#93724c', '#7c5c3a', '#8a6a45', '#876642']);
+    const u = n / 16;
+    for (let y = 0; y < n; y += 5 * u) {
       ctx.fillStyle = '#5f4527';
-      ctx.fillRect(0, y, n, 1);
+      ctx.fillRect(0, y, n, u);
+      ctx.fillStyle = '#a07c54';
+      ctx.fillRect(0, y + u, n, Math.max(1, u / 2));
+      for (let i = 0; i < 14; i++) {
+        ctx.fillStyle = '#6e5230';
+        ctx.fillRect(Math.floor(Math.random() * n), y + u + Math.floor(Math.random() * (5 * u - u)), 2 * u, Math.max(1, u / 2));
+      }
+      ctx.fillStyle = '#4e3a1e';
+      ctx.fillRect(u, y + 2 * u, Math.max(1, u / 2), Math.max(1, u / 2));
+      ctx.fillRect(n - 2 * u, y + 3 * u, Math.max(1, u / 2), Math.max(1, u / 2));
     }
   }, 2),
 };
@@ -837,7 +908,7 @@ function computeGltfBox(root) {
   root.updateMatrixWorld(true);
   const box = new THREE.Box3();
   const v4 = new THREE.Vector4(), sv = new THREE.Vector3();
-  const tmp = new THREE.Matrix4(), boneM = new THREE.Matrix4(), sum = new THREE.Matrix4();
+  const boneM = new THREE.Matrix4(), acc = new THREE.Vector4(), pv = new THREE.Vector4();
   let found = false;
   root.traverse((o) => {
     if (!o.isSkinnedMesh || !o.skeleton || !o.geometry.attributes.skinIndex) return;
@@ -850,21 +921,17 @@ function computeGltfBox(root) {
     const bm = o.bindMatrix || new THREE.Matrix4();
     const bmi = o.bindMatrixInverse || o.skeleton.bindMatrixInverse || new THREE.Matrix4();
     for (let i = 0; i < pos.count; i++) {
-      v4.set(pos.getX(i), pos.getY(i), pos.getZ(i), 1).applyMatrix4(bm);
-      sum.set(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+      pv.set(pos.getX(i), pos.getY(i), pos.getZ(i), 1).applyMatrix4(bm);
+      acc.set(0, 0, 0, 0);
       for (let k = 0; k < 4; k++) {
         const w = gltfComp(sw, i, k);
         if (w <= 0.001) continue;
         const bi = Math.min(gltfComp(si, i, k) | 0, bones.length - 1);
         boneM.multiplyMatrices(bones[bi].matrixWorld, inv[bi]);
-        tmp.copy(boneM).multiplyScalar(w);
-        sum.add(tmp);
+        v4.copy(pv).applyMatrix4(boneM).multiplyScalar(w);
+        acc.add(v4);
       }
-      sv.set(
-        sum.elements[0] * v4.x + sum.elements[4] * v4.y + sum.elements[8] * v4.z + sum.elements[12] * v4.w,
-        sum.elements[1] * v4.x + sum.elements[5] * v4.y + sum.elements[9] * v4.z + sum.elements[13] * v4.w,
-        sum.elements[2] * v4.x + sum.elements[6] * v4.y + sum.elements[10] * v4.z + sum.elements[14] * v4.w
-      ).applyMatrix4(bmi).applyMatrix4(o.matrixWorld);
+      sv.set(acc.x, acc.y, acc.z).applyMatrix4(bmi).applyMatrix4(o.matrixWorld);
       box.expandByPoint(sv);
     }
   });
@@ -1111,16 +1178,36 @@ function makeDragon(color = 0x2c2620) {
 
 function makeGolem() {
   const g = new THREE.Group();
-  new GLTFLoader().load('models/golem.glb', (gltf) => {
-    bindGltfModel(g, gltf, 2.75, { raw: true });
-    if (!gltfCache['golem_ok']) {
-      gltfCache['golem_ok'] = true;
-      console.log('[modelos] golem.glb OK');
-    }
-  }, undefined, (err) => {
+  const fallback = () => {
+    const fb = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.DodecahedronGeometry(1.15, 0), toon(0x7f8a6a));
+    body.position.y = 1.75; body.scale.set(1.05, 1.15, 0.85);
+    const head = new THREE.Mesh(new THREE.IcosahedronGeometry(0.55, 0), toon(0x5f6a50));
+    head.position.set(0, 2.9, 0.35);
+    const armL = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.6, 0.55), toon(0x5f6a50));
+    armL.position.set(-1.4, 2.0, 0);
+    const armR = armL.clone(); armR.position.x = 1.4;
+    const legL = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.0, 0.65), toon(0x7f8a6a));
+    legL.position.set(-0.45, 0.5, 0);
+    const legR = legL.clone(); legR.position.x = 0.45;
+    fb.add(body, head, armL, armR, legL, legR);
+    fb.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+    return fb;
+  };
+  const fail = (err) => {
     console.error('[modelos] falha no golem.glb:', err);
-    modelStatus = '\u2716 golem.glb FALHOU: ' + ((err && err.message) || 'erro');
-  });
+    modelStatus = '\u2716 golem.glb FALHOU: ' + ((err && err.message) || 'erro') + ' \u2014 reserva ativo';
+    if (!g.userData.gltfHolder) g.add(fallback());
+  };
+  new GLTFLoader().load('models/golem.glb', (gltf) => {
+    try {
+      bindGltfModel(g, gltf, 2.75, { raw: true });
+      if (!gltfCache['golem_ok']) {
+        gltfCache['golem_ok'] = true;
+        console.log('[modelos] golem.glb OK');
+      }
+    } catch (err) { fail(err); }
+  }, undefined, fail);
   return g;
 }
 
@@ -1674,16 +1761,38 @@ function makeLich() {
 
 function makeTroll() {
   const g = new THREE.Group();
-  new GLTFLoader().load('models/cyclop.glb', (gltf) => {
-    bindGltfModel(g, gltf, 2.8, { raw: true });
-    if (!gltfCache['cyclop_ok']) {
-      gltfCache['cyclop_ok'] = true;
-      console.log('[modelos] cyclop.glb OK');
-    }
-  }, undefined, (err) => {
+  const fallback = () => {
+    const fb = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.9, 1.2, 6, 10), toon(0x7a8f5a));
+    body.position.y = 1.85;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.5, 10, 8), toon(0x7a8f5a));
+    head.position.set(0, 2.9, 0.35);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffaa33 }));
+    eye.position.set(0, 2.95, 0.8);
+    const armL = new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 1.2, 4, 8), toon(0x7a8f5a));
+    armL.position.set(-1.1, 2.3, 0);
+    const armR = armL.clone(); armR.position.x = 1.1;
+    const legL = new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 0.7, 4, 8), toon(0x5c7044));
+    legL.position.set(-0.45, 0.7, 0);
+    const legR = legL.clone(); legR.position.x = 0.45;
+    fb.add(body, head, eye, armL, armR, legL, legR);
+    fb.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+    return fb;
+  };
+  const fail = (err) => {
     console.error('[modelos] falha no cyclop.glb:', err);
-    modelStatus = '\u2716 cyclop.glb FALHOU: ' + ((err && err.message) || 'erro');
-  });
+    modelStatus = '\u2716 cyclop.glb FALHOU: ' + ((err && err.message) || 'erro') + ' \u2014 reserva ativo';
+    if (!g.userData.gltfHolder) g.add(fallback());
+  };
+  new GLTFLoader().load('models/cyclop.glb', (gltf) => {
+    try {
+      bindGltfModel(g, gltf, 2.8, { raw: true });
+      if (!gltfCache['cyclop_ok']) {
+        gltfCache['cyclop_ok'] = true;
+        console.log('[modelos] cyclop.glb OK');
+      }
+    } catch (err) { fail(err); }
+  }, undefined, fail);
   return g;
 }
 
@@ -3175,6 +3284,30 @@ function buildSwordModel() {
   sw.userData = { blade, tip, guard, hilt, pom };
   return sw;
 }
+function buildPlayerPlaceholder() {
+  const g = new THREE.Group();
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.24, 0.5, 6, 10), toon(0x2f9e5f));
+  torso.position.y = 1.05;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 10), toon(0xffdcc0));
+  head.position.y = 1.55;
+  const mkLimb = (r, len, c) => {
+    const geo = new THREE.CapsuleGeometry(r, len, 4, 8);
+    geo.translate(0, -len / 2 - r * 0.4, 0);
+    return new THREE.Mesh(geo, toon(c));
+  };
+  const armL = mkLimb(0.06, 0.5, 0x2f9e5f); armL.position.set(-0.3, 1.35, 0);
+  const armR = mkLimb(0.06, 0.5, 0x2f9e5f); armR.position.set(0.3, 1.35, 0);
+  const legL = mkLimb(0.08, 0.5, 0x35507a); legL.position.set(-0.12, 0.72, 0);
+  const legR = mkLimb(0.08, 0.5, 0x35507a); legR.position.set(0.12, 0.72, 0);
+  const sw = buildSwordModel();
+  sw.position.set(0.18, 0.95, -0.2);
+  sw.rotation.z = -0.5;
+  g.add(torso, head, armL, armR, legL, legR, sw);
+  g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  g.userData.limbs = { armL, armR, legL, legR };
+  g.userData.swordBack = sw;
+  return g;
+}
 playerModel.position.set(SPAWN.x, 0, SPAWN.z);
 scene.add(playerModel);
 loadGltfCached('models/player.glb').then((gltf) => {
@@ -3229,7 +3362,15 @@ loadGltfCached('models/player.glb').then((gltf) => {
 }).catch((err) => {
   modelStatus = '✖ Player novo FALHOU: ' + ((err && err.message) || 'erro') + ' — usando o antigo';
   console.error('[modelos] falha no player/knight:', err);
-  modelStatus = '\u2716 Player novo FALHOU: ' + ((err && err.message) || 'erro');
+  modelStatus = '\u2716 Player novo FALHOU: ' + ((err && err.message) || 'erro') + ' \u2014 manequim de emergencia ativo';
+  if (!playerModel.userData.limbs) {
+    const ph = buildPlayerPlaceholder();
+    playerModel.add(ph);
+    playerModel.userData.limbs = ph.userData.limbs;
+    playerModel.userData.swordBack = ph.userData.swordBack;
+    applyWeaponVisual(playerModel, player.equip.weapon);
+    applyArmorVisual(playerModel, player.equip.armor);
+  }
 });
 
 function xpNeeded(lv) { return 40 + lv * 35; }
@@ -5733,7 +5874,7 @@ function updatePlayer(dt) {
     walkTime += moving ? dt * (keys['shift'] || testFast ? 13 : 9) * (0.5 + 0.5 * mag) : 0;
     setGltfClip(playerModel, moving ? (keys['shift'] || testFast ? /run/i : /walk/i) : /idle/i);
     playerModel.position.y = moving ? Math.abs(Math.sin(walkTime)) * 0.05 : 0;
-  } else {
+  } else if (limbs) {
     walkTime += moving ? dt * (keys['shift'] ? 13 : 9) * (0.5 + 0.5 * mag) : 0;
     const swing = moving ? Math.sin(walkTime) * 0.55 : 0;
     const idleSway = moving ? 0 : Math.sin(performance.now() * 0.0016) * 0.07;
