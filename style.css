@@ -742,6 +742,7 @@ button:active:not(:disabled) { transform: translateY(1px); filter: brightness(0.
 /* Modo construcao: botoes de acao (pegar/girar/copiar) */
 #build-hud .bb-btns { display: inline-flex; gap: 6px; margin-left: 10px; vertical-align: middle; }
 #build-hud .bb-btns button {
+  pointer-events: auto; /* FIX v3.15: herdam pointer-events:none do #build-hud -> toques nunca chegavam */
   background: linear-gradient(180deg, #2c4a66, #1a2c40);
   border: 1px solid #4a7aa0;
   color: #cfe8ff;

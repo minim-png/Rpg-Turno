@@ -625,3 +625,44 @@ CAUSAS RAIZ ACHADAS (aprendizado: testar clone/cache!):
 - Dono testar modo construcao e MANDAR O CODIGO copiado — posicoes viram fixas no codigo.
 - Confirmar se muralha/portoes/casas internas ficaram no lugar certo (modo construtor
   mostra x,z de tudo).
+
+
+## v3.15 — FIX: modo construcao + muralha + pedra na mao + rei slime + chao plano
+
+### 1. MODO CONSTRUCAO NAO SELECIONAVA — CAUSA RAIZ ACHADA (prova no harness)
+- CSS: #build-hud tem `pointer-events: none` e os BOTOES (bb-pick/rotl/rotr/copy) nao tinham
+  `pointer-events: auto` -> no celular o toque NUNCA chegava nos botoes. A logica JS estava
+  SEMPRE certa (harness three real: buildNearest achou a pousada a 3.6m e buildPick funcionou).
+- Fix: `pointer-events: auto` nos botoes do build-hud.
+- Bonus: emojis do HUD estavam com barra dupla literal (`\\u{1F4CD}` aparecia como texto) — corrigido.
+
+### 2. MURALHA: buraco enorme + retangulos voando — 2 causas matematicas provadas
+- RETANGULOS VOANDO: a verga do portao usava `rotation.y = -ga` (RADIAL, atravessava o vao
+  pra fora). Correto: `-(ga + PI/2)` (tangencial). Verga agora 15.8m apoiada nos pilares.
+- BURACO: grade fixa de 60 segmentos com skip por distancia NAO fechava contra os pilares
+  (vao de ate ~1.5m dependendo do alinhamento da grade com o portao). Reescrito: cada arco
+  ENTRE portoes e preenchido com segmentos distribuidos EXATAMENTE da face interna de um
+  pilar ao outro (verificacao numerica: fecha nos 4 portoes, zero frestas fora dos vaos).
+
+### 3. PEDRA FORMA NA MAO (ciclope + golem) — redesign pedido pelo dono
+- Antes: abaixava, pedra crescia no chao, subia ate a mao, swing (dessoria braco/pedra).
+- Agora: ERGUE o braco livre (ciclope esquerdo / golem direito, 0.75-0.8s easeInOut),
+  a pedra NASCE PRESA NA MAO erguida (posicao segue o osso Hand por frame = sincronizacao
+  perfeita), graos cinzas (16 mini-pedras) sobem DO CHAO convergindo pra mao, pausa de mira
+  200ms, swing e solta a 70% (pedra continua grudada ate o release). Voo 0.75s em arco.
+
+### 4. REI SLIME v3.15 (sem ombreiras, espada quebrada, mais medonho)
+- REMOVIDAS as ombreiras + rebites (prova harness: 0 pads).
+- NOVA modelagem: poça de gosma na base + saia facetada ancorando o corpo, soquetes escuros
+  atras dos olhos acesos, presas de cima E de baixo, corpo icosaedro 1.42 (mais redondo).
+- ESPADA ANTIGA QUEBRADA NO MEIO (2.2x maior): cabo, guarda, meia-lamina reta, lasca do
+  corte, metade de cima torta/deslocada — trofeu do futuro boss gigante. Coroa mantida.
+- Prova headless: 31 meshes, 0 invisiveis, bbox 7.9x5.0x5.6 (com modelScale 1.5).
+
+### 5. CHAO PLANO VERDE (FPS — autorizacao explicita do dono)
+- terrainY() retorna 0 (era noise 0.35 consultado por todas as entidades/decos).
+- buildGround: 1 quad com textura pixel verde repetida (96x96) em vez de 63k vertices
+  com vertex colors por noise. Ganho grande de FPS (vertices + normals + fillrate).
+- Estradas preservadas: buildPaths() desenha faixas de terra (1 mesh mergeado) no PATHS.
+- Lagoa ganhou leito de areia; becos elevados p/ 0.07 (nao piscam com estradas 0.05);
+  tufos de grama usam terrainY (nao flutuam mais).

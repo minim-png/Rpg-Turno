@@ -1569,9 +1569,10 @@ function makeWraith(color = 0x8ad8d8) {
 }
 
 function makeSlimeKing() {
-  // Rei dos Slimes voxel medieval: gelatina escura translucida em CUBO, nucleo vermelho
-  // pulsante, olhos brilhando, coroa de ferro/ouro, ombreiras de armadura e uma espada
-  // antiga fincada no topo. Tudo cubico (estilo Minecraft add-on).
+  // Rei dos Slimes v3.15: gelatina escura translucida redonda, poça + saia de gosma na base,
+  // cara medonha (soquetes + olhos acesos + presas), coroa de ferro/ouro e a ESPADA ANTIGA
+  // QUEBRADA NO MEIO fincada no topo (trofeu — referência ao boss gigante futuro).
+  // Sem ombreiras (pedido do dono). Tudo cubico/facetado (estilo Minecraft add-on).
   const g = new THREE.Group();
   const mBody = new THREE.MeshLambertMaterial({ color: 0x2f6b3a, transparent: true, opacity: 0.86, flatShading: true });
   const mGoo = new THREE.MeshLambertMaterial({ color: 0x1c4226, flatShading: true });
@@ -1579,36 +1580,49 @@ function makeSlimeKing() {
   const mGold = toon(0xd8a83a);
   const mGlow = (c) => new THREE.MeshBasicMaterial({ color: c });
 
-  // corpo GOSMA redondo (icosaedro facetado: silhueta redonda, cara cubica — pedido do dono)
-  const body = new THREE.Mesh(new THREE.IcosahedronGeometry(1.35, 1), mBody);
-  body.scale.set(1, 0.92, 1);
-  body.position.y = 1.22;
+  // poça de gosma na base + saia facetada (ancora o corpo no chao, visual de slime pesado)
+  const puddle = new THREE.Mesh(new THREE.CylinderGeometry(1.62, 1.85, 0.14, 10), mBody);
+  puddle.position.y = 0.07;
+  const skirt = new THREE.Mesh(new THREE.CylinderGeometry(1.12, 1.6, 0.62, 8), mGoo);
+  skirt.position.y = 0.42;
+  skirt.rotation.y = Math.PI / 8;
+  // corpo GOSMA redondo (icosaedro facetado: silhueta redonda, cara cubica)
+  const body = new THREE.Mesh(new THREE.IcosahedronGeometry(1.42, 1), mBody);
+  body.scale.set(1, 0.95, 1);
+  body.position.y = 1.3;
   // nucleo vermelho pulsante dentro da gelatina
   const core = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.62, 0.62), mGlow(0xff3b2f));
-  core.position.set(0, 0.15, 0.55);
-  const coreWire = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.9, 0.9), mGoo);
-  coreWire.visible = false;
-  body.add(core, coreWire);
+  core.position.set(0, 0.15, 0.6);
+  body.add(core);
+  g.add(puddle, skirt);
 
-  // rosto medonho: olhos acesos + sobrancelhas bravas + boca larga com dentes
+  // rosto medonho: soquetes escuros + olhos acesos + sobrancelhas bravas + boca com presas
   [-1, 1].forEach((s) => {
-    const eye = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.16, 0.06), mGlow(0xffb43a));
-    eye.position.set(0.52 * s, 0.42, 1.18);
+    const socket = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.3, 0.06), mGoo);
+    socket.position.set(0.52 * s, 0.44, 1.14);
+    body.add(socket);
+    const eye = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.15, 0.06), mGlow(0xffb43a));
+    eye.position.set(0.52 * s, 0.44, 1.2);
     body.add(eye);
-    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.09, 0.07), mGoo);
-    brow.position.set(0.52 * s, 0.66, 1.18);
-    brow.rotation.z = -0.45 * s;
+    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.1, 0.08), mGoo);
+    brow.position.set(0.54 * s, 0.7, 1.16);
+    brow.rotation.z = -0.5 * s;
     body.add(brow);
   });
-  const mouth = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.22, 0.07), mGlow(0x12080a));
-  mouth.position.set(0, -0.42, 1.17);
+  const mouth = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.26, 0.07), mGlow(0x12080a));
+  mouth.position.set(0, -0.46, 1.16);
   body.add(mouth);
-  for (let i = 0; i < 5; i++) {
-    const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.17, 4), new THREE.MeshLambertMaterial({ color: 0xe8e4d8 }));
+  for (let i = 0; i < 5; i++) { // presas de cima (pra baixo)
+    const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.19, 4), new THREE.MeshLambertMaterial({ color: 0xe8e4d8, flatShading: true }));
     tooth.rotation.x = Math.PI;
-    tooth.position.set(-0.4 + i * 0.2, -0.54, 1.19);
+    tooth.position.set(-0.42 + i * 0.21, -0.6, 1.18);
     body.add(tooth);
   }
+  [-0.32, 0.32].forEach((tx) => { // presas de baixo (pra cima) — sorriso de caçador
+    const fang = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.16, 4), new THREE.MeshLambertMaterial({ color: 0xe8e4d8, flatShading: true }));
+    fang.position.set(tx, -0.56, 1.19);
+    body.add(fang);
+  });
 
   // coroa medieval: aro octogonal + espinos cubicos + gema vermelha
   const crown = new THREE.Group();
@@ -1626,38 +1640,42 @@ function makeSlimeKing() {
   const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), mGlow(0xff3b2f));
   gem.position.set(0, 0.52, 0);
   crown.add(midSpike, gem);
-  crown.position.y = 1.38;
+  crown.position.y = 1.44;
   crown.rotation.z = 0.12;
   body.add(crown);
 
-  // ombreiras de armadura cravadas na gelatina (medieval)
-  [-1, 1].forEach((s) => {
-    const pad = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.5, 0.9), mIron);
-    pad.position.set(1.2 * s, 0.62, -0.1);
-    pad.rotation.z = -0.28 * s;
-    body.add(pad);
-    const rivet = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1), mGold);
-    rivet.position.set(1.38 * s, 0.8, -0.1);
-    body.add(rivet);
-  });
+  // ESPADA ANTIGA QUEBRADA NO MEIO: cabo + guarda + meia-lamina reta + corte irregular +
+  // ponta torta deslocada (o dia em que um boss gigante partiu ela — historia no cenario)
+  const sword = new THREE.Group();
+  const mM = new THREE.MeshLambertMaterial({ color: 0xb8bec8, flatShading: true });
+  const mG = new THREE.MeshLambertMaterial({ color: 0x8a6a2a, flatShading: true });
+  const mH = new THREE.MeshLambertMaterial({ color: 0x5a3a6e, flatShading: true });
+  const hilt = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.34, 0.09), mH);
+  hilt.position.y = -0.06;
+  const pom = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.08, 0.1), mG);
+  pom.position.y = -0.26;
+  const guard = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.07, 0.09), mG);
+  guard.position.y = 0.13;
+  const bladeA = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.9, 0.045), mM);
+  bladeA.position.y = 0.62;
+  const nick = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.16, 3), mGoo); // lasca do corte
+  nick.position.y = 1.12;
+  nick.rotation.z = 0.35;
+  const bladeB = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.66, 0.04), mM); // metade de cima, torta
+  bladeB.position.set(0.11, 1.44, 0);
+  bladeB.rotation.z = -0.42;
+  sword.add(hilt, pom, guard, bladeA, nick, bladeB);
+  sword.scale.setScalar(2.2);
+  sword.position.set(-0.55, 1.66, 0.25);
+  sword.rotation.set(0.45, 0, 2.55);
+  body.add(sword);
 
-  // espada antiga fincada no topo (trofeu de rei morto-vivo)
-  const stuck = buildSwordModel();
-  stuck.scale.setScalar(1.5);
-  stuck.position.set(-0.5, 1.5, 0.3);
-  stuck.rotation.set(0.5, 0, 2.6);
-  body.add(stuck);
-
-  // drips removidos (o dono achou que pareciam "cocozinhos"); lista vazia
-  // mantida por compatibilidade com o idle que pulsa userData.drips
-  const drips = [];
-
-  g.add(body); // FIX v3.13.2: o corpo nunca era adicionado ao grupo -> rei 100% invisivel (prova headless: children=0)
+  g.add(body); // FIX v3.13.2: o corpo SEMPRE vai pro grupo (rei invisivel no passado)
   g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   g.userData.body = body;
   g.userData.crown = crown;
   g.userData.core = core;
-  g.userData.drips = drips;
+  g.userData.drips = []; // mantido por compatibilidade com o idle que pulsa userData.drips
   g.userData.mouth = mouth;
   return g;
 }
@@ -1944,62 +1962,54 @@ const MONSTER_FACTORIES = { slime: makeSlime, bat: makeBat, wolf: makeWolf, gole
 // Altura do terreno em qualquer ponto (MESMA formula do buildGround) —
 // usada pra pe do player/NPC/monstro acompanhar o chao em vez de afundar.
 function terrainY(x, z) {
-  const n = vnoise(x * 0.14, z * 0.14);
-  const pd = pathFactor(x, z);
-  const dp = Math.hypot(x - POND.x, z - POND.z);
-  const da = Math.hypot(x - ARENA.x, z - ARENA.z);
-  const flat = da < 18 ? 0 : da < 26 ? (da - 18) / 8 : 1; // arena achatada (mesmo fator do buildGround)
-  return n * 0.35 * (1 - pd) * (dp > POND.r ? 1 : 0.15) * flat;
+  // v3.15 (autorizacao do dono): CHAO 100% PLANO — o terreno com noise custava FPS caro
+  // (63k vertices + normals + tdas as entidades consultando terrainY). Retorna 0 e todos
+  // os sistemas (decos, entidades, arena) continuam funcionando sem alteracao.
+  return 0;
 }
 
 let water = null;
 function buildGround() {
-  const geo = new THREE.PlaneGeometry(1080, 1080, 250, 250);
+  // v3.15 (pedido do dono: "Deixa so um chao plano, verde"): UM plano, UMA quad (4 vertices
+  // em vez de 63k), textura pixel verde repetida. Estradas viram faixas de terra em
+  // buildPaths (1 draw call) pra manter a navegacao do mapa.
+  const geo = new THREE.PlaneGeometry(1080, 1080, 1, 1);
   geo.rotateX(-Math.PI / 2);
-  const pos = geo.attributes.position;
-  const colors = new Float32Array(pos.count * 3);
-  const cGrass1 = new THREE.Color(0x4d8f3f);
-  const cGrass2 = new THREE.Color(0x6fae4b);
-  const cPath = new THREE.Color(0xc9a96e);
-  const cSand = new THREE.Color(0xd9c48c);
-  const cBed = new THREE.Color(0x8a7350);
-  const cArenaSpace = new THREE.Color(0x46527a);
-  const tmp = new THREE.Color();
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i), z = pos.getZ(i);
-    const n = vnoise(x * 0.14, z * 0.14);
-    const n2 = vnoise(x * 0.5 + 40, z * 0.5 + 40);
-    tmp.copy(cGrass1).lerp(cGrass2, n * 0.75 + n2 * 0.25);
-    const ds = Math.max(Math.abs(x - SWAMP.x) / SWAMP.rx, Math.abs(z - SWAMP.z) / SWAMP.rz);
-    if (ds < 1) tmp.lerp(new THREE.Color(0x3f5a3a), 0.55 * (1 - ds));
-    const df = Math.max(Math.abs(x - DEEPFOREST.x) / DEEPFOREST.rx, Math.abs(z - DEEPFOREST.z) / DEEPFOREST.rz);
-    if (df < 1) tmp.lerp(new THREE.Color(0x2c4a30), 0.5 * (1 - df));
-    const dm = Math.max(Math.abs(x - MOUNTAIN.x) / MOUNTAIN.rx, Math.abs(z - MOUNTAIN.z) / MOUNTAIN.rz);
-    if (dm < 1) tmp.lerp(new THREE.Color(0x9a958c), 0.55 * (1 - dm));
-    const dr = Math.hypot(x - RUINS.x, z - RUINS.z);
-    if (dr < 20) tmp.lerp(new THREE.Color(0x8f8a7c), 0.4 * (1 - dr / 20));
-    const pd = pathFactor(x, z);
-    if (pd > 0) tmp.lerp(cPath, pd * 0.9);
-    const da = Math.hypot(x - ARENA.x, z - ARENA.z);
-    // arena espacial: chao azulado em volta (nada de grama verde dentro da cupula)
-    if (da < 46) tmp.lerp(cArenaSpace, da < 28 ? 1 : 1 - (da - 28) / 18);
-    const dp = Math.hypot(x - POND.x, z - POND.z);
-    if (dp < POND.r + 1.6) {
-      if (dp < POND.r - 0.4) tmp.copy(cBed);
-      else tmp.lerp(cSand, 0.85);
-    }
-    colors[i * 3] = tmp.r; colors[i * 3 + 1] = tmp.g; colors[i * 3 + 2] = tmp.b;
-    const flat = da < 18 ? 0 : da < 26 ? (da - 18) / 8 : 1;
-    pos.setY(i, n * 0.35 * (1 - pd) * (dp > POND.r ? 1 : 0.15) * flat);
+  const tex = TEX.grass.clone();
+  tex.needsUpdate = true;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(96, 96); // celula de ~11m
+  const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: tex }));
+  mesh.receiveShadow = true;
+  scene.add(mesh);
+}
+
+// estradas de terra (faixas planas mescladas em UM mesh — barato e mantem a orientacao)
+function buildPaths() {
+  const geos = [];
+  for (const [x1, z1, x2, z2] of PATHS) {
+    const dx = x2 - x1, dz = z2 - z1;
+    const len = Math.hypot(dx, dz);
+    if (len < 2) continue;
+    const g = new THREE.PlaneGeometry(4.6, len + 2.5, 1, 1);
+    g.rotateX(-Math.PI / 2);
+    g.rotateY(Math.atan2(dx, dz));
+    g.translate((x1 + x2) / 2, 0.05, (z1 + z2) / 2);
+    geos.push(g);
   }
-  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  geo.computeVertexNormals();
-  const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, map: TEX.grass }));
+  const mesh = new THREE.Mesh(mergeGeometries(geos), new THREE.MeshLambertMaterial({ color: 0xc2a06e }));
   mesh.receiveShadow = true;
   scene.add(mesh);
 }
 
 function buildWater() {
+  // v3.15: leito de areia embaixo da agua (o chao plano ficou verde em todo o mapa)
+  const bedGeo = new THREE.CircleGeometry(POND.r + 1.8, 32);
+  bedGeo.rotateX(-Math.PI / 2);
+  const bed = new THREE.Mesh(bedGeo, new THREE.MeshLambertMaterial({ color: 0x8a7350 }));
+  bed.position.set(POND.x, 0.02, POND.z);
+  bed.receiveShadow = true;
+  scene.add(bed);
   const geo = new THREE.CircleGeometry(POND.r, 40);
   geo.rotateX(-Math.PI / 2);
   const mesh = new THREE.Mesh(geo, new THREE.MeshPhongMaterial({
@@ -2178,7 +2188,7 @@ function buildGrassAndRocks() {
     for (let j = 0; j < 6 && ti < TUFT_N; j++) {
       const bx = x + rand(-1.5, 1.5), bz = z + rand(-1.5, 1.5);
       if (!grassOk(bx, bz)) continue;
-      const gy = vnoise(bx * 0.14, bz * 0.14) * 0.35 * (1 - Math.min(1, pathFactor(bx, bz)));
+      const gy = terrainY(bx, bz); // v3.15: chao plano (era formula de noise duplicada)
       dummy.position.set(bx, gy - 0.06, bz);
       dummy.scale.set(rand(0.7, 1.6), rand(0.75, 2.0), rand(0.7, 1.6));
       dummy.rotation.y = hash(bx, bz) * 6.28;
@@ -5330,72 +5340,82 @@ async function golemPunch() {
 
 async function golemThrow() {
   const e = battle.enemy;
-  setBattleMsg('O Guardião arranca uma rocha do chão e arremessa!');
+  setBattleMsg('O Guardião ergue o braço... uma pedra se FORMA na mão dele!');
   const model = battle.enemyModel;
-  const dir = playerModel.position.clone().sub(model.position).setY(0).normalize();
-  // 1) abaixa E a pedra cresce na terra AO MESMO TEMPO
-  const posePromise = castPose(model, {
-    Spine: { x: 0.5 }, Arm_R: { x: -0.95, z: -0.35 }, Forearm_R: { x: -0.45 },
+  // v3.15 (pedido do dono): ergue o braco DIREITO devagar, a pedra se FORMA PRESA NA MAO
+  // (segue o osso por frame = sincronizacao perfeita) com graos cinzas subindo do chao.
+  const specs = { Arm_R: { x: -2.7, z: -0.3 }, Forearm_R: { x: -0.4 }, Spine: { x: -0.18 } };
+  const windup = [];
+  for (const name of Object.keys(specs)) {
+    const b = gltfBone(model, name);
+    if (!b) continue;
+    const to = specs[name];
+    windup.push({ bone: b, from: b.rotation.clone(), to });
+  }
+  if (model.userData.gltfCur) { model.userData.gltfCur.action.fadeOut(0.12); model.userData.gltfCur = null; await sleep(140); }
+  await tween(0.75, (k) => {
+    const kk = easeInOut(k);
+    for (const pb of windup) {
+      pb.bone.rotation.x = pb.from.x + ((pb.to.x || 0) - pb.from.x) * kk;
+      pb.bone.rotation.y = pb.from.y + ((pb.to.y || 0) - pb.from.y) * kk;
+      pb.bone.rotation.z = pb.from.z + ((pb.to.z || 0) - pb.from.z) * kk;
+    }
   });
-  const formPos = model.position.clone().addScaledVector(dir, 2.0);
-  formPos.y = terrainY(formPos.x, formPos.z) + 0.4;
+  const hand = gltfBone(model, 'Hand_R');
+  const handPos = () => (hand ? hand.getWorldPosition(new THREE.Vector3()) : model.position.clone().add(new THREE.Vector3(1.2, 4.4, 0.2)));
   const rockM = new THREE.MeshLambertMaterial({ color: 0x8f8578, flatShading: true });
-  const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.5, 0), rockM);
+  const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.55, 0), rockM);
   rock.castShadow = true;
-  rock.position.copy(formPos);
+  rock.position.copy(handPos());
   rock.scale.setScalar(0.06);
   scene.add(rock);
-  spawnBurst(formPos, { count: 14, color: 0xb0a898, speed: 2.6, size: 0.24, life: 0.5, gravity: 4 });
+  // graos cinzas sobem DO CHAO e convergem pra mao (feed visual da formacao)
+  const gritM = new THREE.MeshBasicMaterial({ color: 0x9a958c, transparent: true, opacity: 0.95 });
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * Math.PI * 2 + Math.random() * 0.5;
+    const rr = 2.2 + Math.random() * 1.6;
+    const gp = new THREE.Mesh(new THREE.DodecahedronGeometry(0.1 + Math.random() * 0.08, 0), gritM);
+    gp.position.set(model.position.x + Math.cos(a) * rr, 0.12, model.position.z + Math.sin(a) * rr);
+    scene.add(gp);
+    const from = gp.position.clone();
+    sleep(i * 0.05).then(async () => {
+      await tween(0.85, (k) => {
+        gp.position.lerpVectors(from, handPos(), easeInOut(k));
+        gp.position.y += Math.sin(k * Math.PI) * 0.5;
+        gp.rotation.x += 0.15;
+      });
+      scene.remove(gp);
+    });
+  }
   sfx.select();
-  const pose = await posePromise;
-  await tween(0.85, (k) => {
+  // pedra CRESCE GRUDADA NA MAO (nunca se separa do braco)
+  await tween(1.15, (k) => {
     const kk = easeInOut(k);
+    rock.position.copy(handPos());
     rock.scale.setScalar(0.06 + kk * 0.94);
-    rock.rotation.set(kk * 1.1, kk * 1.6, 0);
-    rock.position.y = formPos.y + kk * 0.9;
+    rock.rotation.set(kk * 1.2, kk * 1.8, 0);
   });
-  // 2) levanta E a rocha sobe pra mão AO MESMO TEMPO
-  const hand = gltfBone(model, 'Hand_R');
-  const handPos = hand
-    ? hand.getWorldPosition(new THREE.Vector3())
-    : model.position.clone().add(new THREE.Vector3(1.2, 3.4, 0.2));
-  const raisePromise = pose ? castRestore(model, pose) : Promise.resolve();
-  const fromRock = rock.position.clone();
-  await Promise.all([
-    raisePromise,
-    tween(0.55, (k) => {
-      const kk = easeInOut(k);
-      rock.position.lerpVectors(fromRock, handPos, kk);
-      rock.rotation.y += 0.1;
-    }),
-  ]);
-  // 3) armado acima da cabeça
-  const windup = await castPose(model, {
-    Arm_R: { x: -2.7 }, Forearm_R: { x: -0.7 }, Spine: { x: -0.2 },
-  });
-  const handPos2 = hand ? hand.getWorldPosition(new THREE.Vector3()) : handPos;
-  await tween(0.25, (k) => rock.position.lerp(handPos2, easeInOut(k)));
-  await sleep(220); // pausa de mira: leitura do arremesso antes do swing
-  // 4) swing e solta — pedra sai da mao a 70% do swing (sincronizado)
+  await sleep(200); // pausa de mira: leitura do arremesso antes do swing
+  // swing: a pedra continua GRUDADA na mao ate soltar a 70% do movimento
   const armB = gltfBone(model, 'Arm_R');
   const swingFrom = armB ? armB.rotation.x : -2.7;
   const to = playerModel.position.clone().add(new THREE.Vector3(0, 1.2, 0));
   await new Promise((done) => {
     let released = false;
-    tween(0.55, (k) => {
-      if (armB) armB.rotation.x = swingFrom + (0.7 - swingFrom) * easeOut(k);
+    tween(0.6, (k) => {
+      if (armB) armB.rotation.x = swingFrom + (0.75 - swingFrom) * easeOut(k);
       if (!released && k >= 0.7) {
         released = true;
         const arcFrom = rock.position.clone();
         const ctrl = arcFrom.clone().lerp(to, 0.5).add(new THREE.Vector3(0, 3.4, 0));
-        tween(0.7, (k2) => {
+        tween(0.75, (k2) => {
           const a = arcFrom.clone().lerp(ctrl, k2);
           const b = ctrl.clone().lerp(to, k2);
           rock.position.copy(a.lerp(b, k2));
           rock.rotation.x += 0.2;
           rock.rotation.z += 0.12;
         }).then(done);
-      }
+      } else if (!released) rock.position.copy(handPos());
     });
   });
   scene.remove(rock);
@@ -5904,71 +5924,72 @@ async function lichNova() {
 
 async function trollBoulder() {
   const e = battle.enemy;
-  setBattleMsg('O Cíclope abaixa... arranca uma rocha do chão e ARREMESSA!');
+  setBattleMsg('O Cíclope ergue o braço esquerdo... uma pedra se FORMA na mão dele!');
   const m = battle.enemyModel;
   const rocks = m.userData.rocks || [];
   const donor = rocks.length ? rocks[0] : null;
   if (donor) donor.visible = false;
-  // 1) agacha E a pedra cresce na terra AO MESMO TEMPO
-  // v3.13.2: braco ESQUERDO (o livre) pegava a pedra; ritmo lento/fluido (0.45->0.8)
-  const posePromise = castPose(m, {
-    Thigh_R: { x: -0.7 }, Thigh_L: { x: -0.7 }, Shin_R: { x: 0.95 }, Shin_L: { x: 0.95 },
-    Spine: { x: 0.5 }, Arm_L: { x: -0.75, z: 0.3 },
+  // v3.15 (pedido do dono): ergue SÓ o braço ESQUERDO (o livre), a pedra se FORMA PRESA
+  // NA MÃO (segue o osso por frame) com graos cinzas subindo do chao, e ele lança.
+  const specs = { Arm_L: { x: -2.75, z: 0.3 }, Forearm_L: { x: -0.4 }, Spine: { x: -0.2 } };
+  const windup = [];
+  for (const name of Object.keys(specs)) {
+    const b = gltfBone(m, name);
+    if (!b) continue;
+    const to = specs[name];
+    windup.push({ bone: b, from: b.rotation.clone(), to });
+  }
+  if (m.userData.gltfCur) { m.userData.gltfCur.action.fadeOut(0.12); m.userData.gltfCur = null; await sleep(140); }
+  await tween(0.8, (k) => {
+    const kk = easeInOut(k);
+    for (const pb of windup) {
+      pb.bone.rotation.x = pb.from.x + ((pb.to.x || 0) - pb.from.x) * kk;
+      pb.bone.rotation.y = pb.from.y + ((pb.to.y || 0) - pb.from.y) * kk;
+      pb.bone.rotation.z = pb.from.z + ((pb.to.z || 0) - pb.from.z) * kk;
+    }
   });
-  // FIX do "flutua do nada": ao dobrar as pernas o CORPO desce junto (raiz afunda)
-  const sinkFromY = m.position.y;
-  const sinkPromise = tween(0.8, (k) => { m.position.y = sinkFromY - 0.62 * easeInOut(k); });
-  const dir = playerModel.position.clone().sub(m.position).setY(0).normalize();
-  const formPos = m.position.clone().addScaledVector(dir, 2.1);
-  formPos.y = terrainY(formPos.x, formPos.z) + 0.5;
+  const hand = gltfBone(m, 'Hand_L');
+  const handPos = () => (hand ? hand.getWorldPosition(new THREE.Vector3()) : m.position.clone().add(new THREE.Vector3(-1.3, 4.6, 0.2)));
   const rockM = new THREE.MeshLambertMaterial({ color: 0x8a8578, flatShading: true });
   const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.6, 0), rockM);
   rock.castShadow = true;
-  rock.position.copy(formPos);
+  rock.position.copy(handPos());
   rock.scale.setScalar(0.05);
   scene.add(rock);
-  spawnBurst(formPos, { count: 12, color: 0x9a958c, speed: 2.4, size: 0.26, life: 0.5, gravity: 4 });
+  // graos cinzas sobem do chao e convergem pra mao enquanto a pedra se forma
+  const gritM = new THREE.MeshBasicMaterial({ color: 0x8f8a80, transparent: true, opacity: 0.95 });
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2 + Math.random() * 0.5;
+    const rr = 2.4 + Math.random() * 1.8;
+    const gp = new THREE.Mesh(new THREE.DodecahedronGeometry(0.11 + Math.random() * 0.09, 0), gritM);
+    gp.position.set(m.position.x + Math.cos(a) * rr, 0.12, m.position.z + Math.sin(a) * rr);
+    scene.add(gp);
+    const from = gp.position.clone();
+    sleep(i * 0.05).then(async () => {
+      await tween(0.9, (k) => {
+        gp.position.lerpVectors(from, handPos(), easeInOut(k));
+        gp.position.y += Math.sin(k * Math.PI) * 0.55;
+        gp.rotation.x += 0.15;
+      });
+      scene.remove(gp);
+    });
+  }
   sfx.select();
-  const pose = await posePromise;
-  await tween(0.9, (k) => {
+  // pedra CRESCE GRUDADA NA MAO
+  await tween(1.2, (k) => {
     const kk = easeInOut(k);
+    rock.position.copy(handPos());
     rock.scale.setScalar(0.05 + kk * 0.95);
-    rock.rotation.set(kk * 0.9, kk * 1.3, 0);
-    rock.position.y = formPos.y + kk * 1.1;
+    rock.rotation.set(kk * 1.1, kk * 1.7, 0);
   });
-  // 2) levanta E a pedra sobe pra mão AO MESMO TEMPO
-  const hand = gltfBone(m, 'Hand_L');
-  const handPos = hand
-    ? hand.getWorldPosition(new THREE.Vector3())
-    : m.position.clone().add(new THREE.Vector3(-1.3, 3.8, 0.2));
-  const raisePromise = pose ? castRestore(m, pose) : Promise.resolve();
-  const risePromise = tween(0.55, (k) => { m.position.y = sinkFromY - 0.62 * (1 - easeInOut(k)); });
-  const fromRock = rock.position.clone();
-  await Promise.all([
-    raisePromise,
-    risePromise,
-    tween(0.55, (k) => {
-      const kk = easeInOut(k);
-      rock.position.lerpVectors(fromRock, handPos, kk);
-      rock.rotation.y += 0.1;
-    }),
-  ]);
-  m.position.y = sinkFromY;
-  // 3) armado acima da cabeça
-  // so o braco ESQUERDO sobe (o do porrete fica em repouso)
-  const windup = await castPose(m, {
-    Arm_L: { x: -2.75 }, Spine: { x: -0.25 },
-  });
-  const handPos2 = hand ? hand.getWorldPosition(new THREE.Vector3()) : handPos;
-  await tween(0.25, (k) => rock.position.lerp(handPos2, easeInOut(k)));
-  await sleep(220); // pausa de mira: o jogador le o arremesso antes do swing
-  // 4) swing e solta — a pedra sai da mao a 70% do swing (braco e pedra no mesmo ritmo)
+  await sleep(200); // pausa de mira
+  // swing SÓ do braço esquerdo; pedra grudada até soltar a 70%
   const armB = gltfBone(m, 'Arm_L');
   const swingFrom = armB ? armB.rotation.x : -2.75;
   const to = playerModel.position.clone().add(new THREE.Vector3(0, 1.2, 0));
   await new Promise((done) => {
     let released = false;
-    tween(0.55, (k) => {
+    tween(0.6, (k) => {
       if (armB) armB.rotation.x = swingFrom + (0.75 - swingFrom) * easeOut(k);
       if (!released && k >= 0.7) {
         released = true;
@@ -5981,7 +6002,7 @@ async function trollBoulder() {
           rock.rotation.x += 0.19;
           rock.rotation.z += 0.11;
         }).then(done);
-      }
+      } else if (!released) rock.position.copy(handPos());
     });
   });
   scene.remove(rock);
@@ -7025,8 +7046,8 @@ function updateBuildHud() {
     buildSel.x = Math.round(p.x + Math.sin(ry) * 5);
     buildSel.z = Math.round(p.z + Math.cos(ry) * 5);
     applyBuildItem(buildSel);
-    extra = ' | \\u{1F4CD} levando: ' + buildSel.name + ' x=' + buildSel.x + ' z=' + buildSel.z +
-      ' rot=' + Math.round(buildSel.rotY * 180 / Math.PI) + '\\u00b0 (F solta)';
+    extra = ' | 📍 levando: ' + buildSel.name + ' x=' + buildSel.x + ' z=' + buildSel.z +
+      ' rot=' + Math.round(buildSel.rotY * 180 / Math.PI) + '\u00b0 (F solta)';
   } else if (buildSel) {
     const d = Math.hypot(buildSel.holder.position.x - p.x, buildSel.holder.position.z - p.z);
     if (d > 34) buildSel = null;
@@ -7036,7 +7057,7 @@ function updateBuildHud() {
     const n = buildNearest();
     if (n) extra = ' | construcao perto: ' + n.name;
   }
-  if (buildInfo) buildInfo.textContent = '\\u{1F4D0} x: ' + Math.round(p.x) + '   z: ' + Math.round(p.z) +
+  if (buildInfo) buildInfo.textContent = '📐 x: ' + Math.round(p.x) + '   z: ' + Math.round(p.z) +
     '   |   perto de: ' + best[0] + ' (' + Math.round(best[1]) + 'm)' + extra;
   if (buildRing) {
     if (buildSel) {
@@ -7219,29 +7240,38 @@ function buildVillageWall() {
   const wallM = mat(0x8f887a);
   const darkM = mat(0x6e675c);
   const geos = [];
-  for (let i = 0; i < SEG; i++) {
-    const am = ((i + 0.5) / SEG) * Math.PI * 2;
-    let nearGate = false;
-    for (const ga of gates) {
-      let d = Math.abs(am - ga); d = Math.min(d, Math.PI * 2 - d);
-      if (d < 6.5 / R) { nearGate = true; break; }
+  // FIX v3.15 (buraco enorme): antes a grade fixa de 60 segmentos com skip por distancia
+  // NAO garantia fechamento contra os pilares (vao de ate ~1.5m dependendo do alinhamento).
+  // Agora cada arco ENTRE portoes e preenchido por segmentos distribuidos exatamente
+  // da face interna de um pilar a face interna do outro -> fecha sempre dos dois lados.
+  const OPEN = (7.5 - 1.6) / R; // ate a face interna do pilar (pilar a 7.5/R, meia-largura 1.6)
+  const segLen = 2 * Math.PI * R / SEG;
+  const gs = [...gates].sort((a, b) => a - b);
+  for (let gi = 0; gi < gs.length; gi++) {
+    const a0 = gs[gi] + OPEN;
+    const a1 = (gi + 1 < gs.length ? gs[gi + 1] : gs[0] + Math.PI * 2) - OPEN;
+    const span = a1 - a0;
+    if (span <= 0.02) continue;
+    const n = Math.max(1, Math.round((span * R) / segLen));
+    const w = span / n; // largura angular de cada segmento
+    for (let j = 0; j < n; j++) {
+      const am = a0 + w * (j + 0.5);
+      const x = Math.cos(am) * R, z = VZ + Math.sin(am) * R;
+      const len = w * R + 0.25; // pequena sobreposicao pra nao ter fresta
+      const ry = -(am + Math.PI / 2);
+      const g = new THREE.BoxGeometry(len, H, TH);
+      g.rotateY(ry);
+      g.translate(x, H / 2, z);
+      geos.push(g);
+      for (const s of [-1, 1]) { // ameias no topo
+        const da = (s * (len / 2 - 1.1)) / R;
+        const mg = new THREE.BoxGeometry(1.4, 1.15, TH);
+        mg.rotateY(ry);
+        mg.translate(Math.cos(am + da) * R, H + 0.57, VZ + Math.sin(am + da) * R);
+        geos.push(mg);
+      }
+      colliders.push({ x, z, hw: len / 2 + 0.2, hd: TH / 2 + 0.2, rot: ry });
     }
-    if (nearGate) continue;
-    const x = Math.cos(am) * R, z = VZ + Math.sin(am) * R;
-    const len = 2 * Math.PI * R / SEG + 0.4;
-    const ry = -(am + Math.PI / 2);
-    const g = new THREE.BoxGeometry(len, H, TH);
-    g.rotateY(ry);
-    g.translate(x, H / 2, z);
-    geos.push(g);
-    for (const s of [-1, 1]) { // ameias no topo
-      const da = (s * (len / 2 - 1.1)) / R;
-      const mg = new THREE.BoxGeometry(1.4, 1.15, TH);
-      mg.rotateY(ry);
-      mg.translate(Math.cos(am + da) * R, H + 0.57, VZ + Math.sin(am + da) * R);
-      geos.push(mg);
-    }
-    colliders.push({ x, z, hw: len / 2 + 0.2, hd: TH / 2 + 0.2, rot: ry });
   }
   const wallMesh = new THREE.Mesh(mergeGeometries(geos), wallM);
   wallMesh.castShadow = wallMesh.receiveShadow = true;
@@ -7263,9 +7293,12 @@ function buildVillageWall() {
       scene.add(cap);
       colliders.push({ x: px, z: pz, hw: 1.85, hd: 1.85, rot: 0 });
     }
-    const beam = new THREE.Mesh(new THREE.BoxGeometry(13, 1.5, 2.2), darkM);
-    beam.position.set(lx, H + 1.6, lz);
-    beam.rotation.y = -ga;
+    // FIX v3.15 (retangulos voando): a verga ficava com rotation.y=-ga -> apontava RADIAL
+    // pra fora da muralha, atravessando o portao. Correto: tangencial, -(ga+PI/2), apoiada
+    // nos pilares (vao centro-a-centro ~14.9m -> viga 15.8) logo acima do topo da muralha.
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(15.8, 1.5, TH), darkM);
+    beam.position.set(lx, H + 0.75, lz);
+    beam.rotation.y = -(ga + Math.PI / 2);
     beam.castShadow = true;
     scene.add(beam);
   }
@@ -7294,7 +7327,7 @@ function buildVillageDeco() {
   for (const [x, z, r] of alleys) {
     const g = new THREE.CircleGeometry(r, 16);
     g.rotateX(-Math.PI / 2);
-    g.translate(x, terrainY(x, z) + 0.045, z);
+    g.translate(x, terrainY(x, z) + 0.07, z); // acima das estradas (0.05) pra nao piscar
     geos.push(g);
   }
   const alleysMesh = new THREE.Mesh(mergeGeometries(geos), new THREE.MeshLambertMaterial({ color: 0xc2a06e }));
@@ -7311,6 +7344,7 @@ function buildVillageDeco() {
 
 // ---------- Boot ----------
 buildGround();
+buildPaths();
 buildWater();
 buildSky();
 buildTrees();
