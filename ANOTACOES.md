@@ -850,3 +850,28 @@ CAUSAS RAIZ ACHADAS (aprendizado: testar clone/cache!):
   liga/desliga, histerese e getWorldQuaternion no fonte).
 - Harness v317 ganhou o padrao toWorld() (o dialog assincrono deixava o teste
   rodando em state='dialog' — flake antigo, nao era bug do jogo).
+
+## v3.19.1 — o dono reportou: mapa ainda "tudo torto" + player AINDA piscando.
+### Investigacao profunda do piscar (o fix da histerese NAO resolveu sozinho)
+Descartado nesta rodada (comprovado no codigo/arquivo):
+- Clipe Walk do player.glb: 1.10s, 16 canais — SAUDAVEL (nao e clipe quebrado).
+- Mixer do player: atualizado 1x por frame (activeMixers) — nao e animacao 2x.
+- Joystick: sem auto-run; mag do touch vai 0..1 limpo.
+- terrainY = 0 (chao 100% plano) — nao e o chao tremendo.
+- Orientacao dos GLBs antigos: porta/frente em +Z (comprovado renderizando o
+  house1.glb triangulo a triangulo) = MESMA convencao dos cubos novos. O
+  "tudo torto" NAO e inversao de 180 graus.
+Achado provavel + fix aplicado:
+- O pulo manual `|sin(walkTime)|*0.05` por cima do bob que ja vem DENTRO do
+  clipe Walk tinha cuspide seca (velocidade descontinua no valley do |sin|) =
+  tranco/vibracao repetida ao andar. REMOVIDO do player GLB (mantido no
+  manequim procedural que nao tem bob no clipe).
+Diagnostico pro dono (v3.19.1):
+- A linha do FPS agora mostra `| Clipe m<mag> ANDA/PARA`. Pedido: quando o
+  player piscar, OLHAR essa linha. Se oscilar Walk<->PARA = logica (me manda).
+  Se ficar fixa "Walk m1.00 ANDA" piscando = problema VISUAL (material/sombra) —
+  aí o proximo passo e desligar a armadura graft e o shadow 2-em-1 pra isolar.
+### Pousada em cubos: oitões (gables) adicionados
+- As pontas do telhado da pousada ficavam com um BURACO triangular aberto
+  (esqueci os gables no builder) — parte do "tudo torto". Fechado com paredes
+  triangulares (mesmo material da parede).

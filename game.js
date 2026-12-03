@@ -2539,7 +2539,12 @@ function makeInnCube() {
   const chim = new THREE.Mesh(new THREE.BoxGeometry(0.75, 1.8, 0.75), rockM); chim.position.set(2.4, 6.3, -1.6);
   const chimCap = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.16, 0.95), rockM); chimCap.position.set(2.4, 7.25, -1.6);
   const found = new THREE.Mesh(new THREE.BoxGeometry(8.3, 0.5, 6.3), rockM); found.position.y = 0.22;
-  g.add(f1, f2, beamL, roofL, roofR, ridge, door, signPole, sign, chim, chimCap, found);
+  const inGShape = new THREE.Shape();
+  inGShape.moveTo(-3.75, 0); inGShape.lineTo(3.75, 0); inGShape.lineTo(0, 1.75); inGShape.closePath();
+  const inGGeo = new THREE.ShapeGeometry(inGShape);
+  const inG1 = new THREE.Mesh(inGGeo, wallM); inG1.position.set(0, 5.05, 2.7);
+  const inG2 = new THREE.Mesh(inGGeo, wallM); inG2.position.set(0, 5.05, -2.7); inG2.rotation.y = Math.PI;
+  g.add(f1, f2, beamL, roofL, roofR, ridge, door, signPole, sign, chim, chimCap, found, inG1, inG2);
   return g;
 }
 
@@ -6872,6 +6877,7 @@ function collide(pos, radius) {
 
 let touchVec = null;
 let moveLatch = false; // v3.19: histerese do joystick (fim do flicker walk<->idle)
+let dbgMove = ''; // v3.19.1: diagnostico do "piscando" (clipe + mag) na linha do FPS
 function updatePlayer(dt) {
   const mv = new THREE.Vector3();
   if (buildMode && state === 'world') {
@@ -6937,8 +6943,12 @@ function updatePlayer(dt) {
   } else if (playerModel.userData.gltfHolder) {
     walkTime += moving ? dt * (keys['shift'] || testFast ? 13 : 9) * (0.5 + 0.5 * mag) : 0;
     setGltfClip(playerModel, moving ? (keys['shift'] || testFast ? /run/i : /walk/i) : /idle/i);
-    playerModel.position.y = terrainY(playerModel.position.x, playerModel.position.z)
-      + (moving ? Math.abs(Math.sin(walkTime)) * 0.05 : 0);
+    // v3.19.1: SEM pulo manual — o clipe Walk do GLB ja tem o bob embutido. O
+    // |sin(walkTime)| tinha cuspide seca em y=0 (velocidade descontinua) = tranco
+    // repetido ao andar (candidato real do "player piscando").
+    playerModel.position.y = terrainY(playerModel.position.x, playerModel.position.z);
+    dbgMove = (playerModel.userData.gltfCur ? playerModel.userData.gltfCur.name : '-')
+      + ' m' + mag.toFixed(2) + (moving ? ' ANDA' : ' PARA');
   } else if (limbs) {
     walkTime += moving ? dt * (keys['shift'] ? 13 : 9) * (0.5 + 0.5 * mag) : 0;
     const swing = moving ? Math.sin(walkTime) * 0.55 : 0;
@@ -7478,7 +7488,8 @@ function animate() {
     fpsTime += rawDt;
     if (fpsTime >= 0.5) {
       const fps = fpsFrames / fpsTime;
-      fpsEl.textContent = Math.min(120, Math.round(fps)) + ' FPS';
+      // v3.19.1: dono consegue VER se o clipe oscila (logic) ou fica fixo (visual)
+      fpsEl.textContent = Math.min(120, Math.round(fps)) + ' FPS' + (dbgMove ? ' | ' + dbgMove : '');
       fpsAvg = fpsAvg * 0.6 + fps * 0.4;
       adaptTimer += fpsTime;
       if (adaptTimer >= 2) {
