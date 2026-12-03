@@ -666,3 +666,13 @@ CAUSAS RAIZ ACHADAS (aprendizado: testar clone/cache!):
 - Estradas preservadas: buildPaths() desenha faixas de terra (1 mesh mergeado) no PATHS.
 - Lagoa ganhou leito de areia; becos elevados p/ 0.07 (nao piscam com estradas 0.05);
   tufos de grama usam terrainY (nao flutuam mais).
+
+
+## v3.15.1 — POSICOES DO DONO viram padrao do jogo
+- Dono consertou a vila com o MODO CONSTRUCAO (funcionou na v3.15!) e mandou o codigo
+  AETHERIA-BUILD v1. As 7 posicoes (market, barracks, 2 barrels, house1, house2,
+  bell_tower) viraram BUILD_DEFAULTS: aplicadas no boot quando nao ha save local
+  (mesma logica de loadBuildOverrides, provado 7/7 no harness three real).
+- Ordem das linhas do codigo do dono: mais recente primeiro (a 1a linha e a final).
+- Chao unico verde: JA entregue na v3.15 (dono provavelmente testou a v3.14 ainda /
+  cache ou APK velho — orientado Ctrl+F5 e APK novo).

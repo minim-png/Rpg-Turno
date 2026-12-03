@@ -6992,11 +6992,22 @@ function saveBuildOverrides() {
     localStorage.setItem('aetheriaBuild', JSON.stringify(BUILD_ITEMS.filter((it) => it.moved).map((it) => ({ n: it.name, x: it.x, z: it.z, r: it.rotY }))));
   } catch (e) {}
 }
+// v3.15.1: posicoes corrigidas PELO PROPRIO DONO com o modo construcao (codigo AETHERIA-BUILD
+// v1 mandado no chat) — viram PADRAO do jogo: todo mundo ve a vila organizada igual.
+const BUILD_DEFAULTS = [
+  { n: 'market', x: 31, z: 82, r: -0.32 },
+  { n: 'barracks', x: 19, z: 71, r: -6.43 },
+  { n: 'barrel', x: -3, z: 73, r: 5.51 },
+  { n: 'barrel', x: -6, z: 75, r: 0.98 },
+  { n: 'house1', x: 25, z: 72, r: -6.19 },
+  { n: 'house2', x: 19, z: 82, r: 0.07 },
+  { n: 'bell_tower', x: 12, z: 70, r: 0.17 },
+];
 function loadBuildOverrides(attempt) {
   attempt = attempt || 0;
   let data = [];
   try { data = JSON.parse(localStorage.getItem('aetheriaBuild') || '[]'); } catch (e) { return; }
-  if (!data.length) return;
+  if (!data.length) data = BUILD_DEFAULTS; // sem save local: aplica as posicoes fixas do dono
   let applied = 0;
   for (const d of data) {
     const it = BUILD_ITEMS.find((i2) => i2.name === d.n && !i2.moved);
