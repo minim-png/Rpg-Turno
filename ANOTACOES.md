@@ -339,3 +339,15 @@ clique em Novo Jogo. Toda atualizacao precisa passar nele antes do push (copia d
  Decorative, gradiente ouro metalico + glow pulsante, ornamento e divisoria.
 8. Tudo para ao comecar o jogo (stopTitleFx nos 2 botoes). Mute desliga a chuva.
 9. Teste de fumaca: PASSA nos dois cenarios.
+7. DRAGAO DO MENU: "uma bosta total, parece um morcego passando no fundo" - refazer
+ (maior, mais lento, silhueta mais imponente, talvez versao 3D com o dragon.glb que ja temos,
+ com raios iluminando ele). AGUARDA autorizacao/detalhes do dono.
+
+## v3.10 - Sistema de carregamento
+- Tela #loading (padrao RPG): logo Aetheria, spinner, barra dourada com % e dicas por etapa.
+- Fluxo: mostra na hora -> mundo constroi -> ESPERA os GLBs (player/knight, goblins, golem,
+ ciclope) -> renderer.compile() + 3 quadros escondidos = PRE-COMPILA os shaders -> ai sim
+ revela o menu. Motivo do FPS cair no jogo era compilacao de shader na hora + GLBs chegando
+ tarde; agora tudo quente antes do jogo comecar.
+- Tempestade do menu so liga depois do carregamento (titleFxOn gate).
+- Validado: teste de fumaca nos dois cenarios.

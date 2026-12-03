@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Cinzel+Decorative:wght@700;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=39">
+<link rel="stylesheet" href="style.css?v=40">
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -91,12 +91,20 @@
   </div>
 </div>
 
-<div id="title-screen">
+<div id="loading">
+  <h1>AETHERIA</h1>
+  <div class="spin"></div>
+  <div id="loading-bar"><div id="loading-bar-fill"></div></div>
+  <div id="loading-pct">0%</div>
+  <div id="loading-tip">Forjando o mundo...</div>
+</div>
+
+<div id="title-screen" class="hidden">
   <canvas id="title-fx"></canvas>
   <div id="title-card">
     <div class="title-ornament">&#9876; &#10086; &#9876;</div>
     <h1>AETHERIA</h1>
-    <p class="sub">— Um pequeno RPG de turnos — v3.9</p>
+    <p class="sub">— Um pequeno RPG de turnos — v3.10</p>
     <div class="title-divider"></div>
     <button id="btn-new">Novo Jogo</button>
     <button id="btn-continue">Continuar</button>
@@ -131,6 +139,6 @@
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
 </script>
-<script type="module" src="game.js?v=39"></script>
+<script type="module" src="game.js?v=40"></script>
 </body>
 </html>

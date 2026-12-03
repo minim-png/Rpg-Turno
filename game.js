@@ -6595,7 +6595,7 @@ updateHud();
 const titleScreenEl = document.getElementById('title-screen');
 const tfxCanvas = document.getElementById('title-fx');
 const tfx = tfxCanvas ? tfxCanvas.getContext('2d') : null;
-let titleFxOn = true;
+let titleFxOn = false;
 function tfxResize() { if (tfxCanvas) { tfxCanvas.width = innerWidth; tfxCanvas.height = innerHeight; } }
 tfxResize();
 addEventListener('resize', tfxResize);
@@ -6777,5 +6777,45 @@ document.getElementById('btn-continue').onclick = () => {
     toast('Jogo carregado!', 1800);
   }
 };
+
+// ---------- Tela de carregamento ----------
+const loadingEl = document.getElementById('loading');
+const loadingBarEl = document.getElementById('loading-bar-fill');
+const loadingTipEl = document.getElementById('loading-tip');
+const loadingPctEl = document.getElementById('loading-pct');
+function setLoading(pct, label) {
+  const p = Math.max(0, Math.min(1, pct));
+  if (loadingBarEl) loadingBarEl.style.width = Math.round(p * 100) + '%';
+  if (loadingPctEl) loadingPctEl.textContent = Math.round(p * 100) + '%';
+  if (label && loadingTipEl) loadingTipEl.textContent = label;
+}
+(async () => {
+  setLoading(0.12, 'Pintando texturas pixel art...');
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  setLoading(0.3, 'Construindo o mundo de Aetheria...');
+  await new Promise((r) => setTimeout(r, 30));
+  const gltfKeys = Object.keys(gltfCache);
+  if (gltfKeys.length) {
+    setLoading(0.42, 'Invocando as criaturas (' + gltfKeys.length + ' modelos)...');
+    await Promise.allSettled(gltfKeys.map((k) => gltfCache[k]));
+  }
+  setLoading(0.72, 'Aquecendo shaders (evita engasgos no jogo)...');
+  if (renderer.compile) {
+    try { renderer.compile(scene, camera); } catch (e) {}
+  }
+  await new Promise((r) => setTimeout(r, 20));
+  for (let i = 0; i < 3; i++) {
+    try { renderer.render(scene, camera); } catch (e) {}
+    await new Promise((r) => setTimeout(r, 10));
+  }
+  setLoading(1, 'Pronto!');
+  await new Promise((r) => setTimeout(r, 250));
+  if (loadingEl) {
+    loadingEl.style.opacity = 0;
+    setTimeout(() => loadingEl.classList.add('hidden'), 550);
+  }
+  if (titleScreenEl) titleScreenEl.classList.remove('hidden');
+  titleFxOn = true;
+})();
 
 animate();
