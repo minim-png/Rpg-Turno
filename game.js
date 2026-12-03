@@ -3357,7 +3357,7 @@ function buildVillageProps() {
       const post = new THREE.Mesh(postG, postM);
       post.position.set(px, 0.5, pz);
       post.castShadow = true;
-      villageAdd(post);
+      villageInteriorAdd(post);
       colliders.push({ x: px, z: pz, r: 0.3 });
       if (i < n) {
         const mx = x1 + (dx / n) * (i + 0.5), mz = z1 + (dz / n) * (i + 0.5);
@@ -3370,7 +3370,7 @@ function buildVillageProps() {
       rail.rotation.y = Math.atan2(dx, dz) + Math.PI / 2;
       rail.scale.x = len / 1.6;
       rail.castShadow = true;
-      villageAdd(rail);
+      villageInteriorAdd(rail);
     }
   }
   fenceLine(16, 88, 16, 98);
@@ -3396,7 +3396,7 @@ function buildVillageProps() {
     g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
     g.position.set(x, 0, z);
     g.rotation.y = rot;
-    villageAdd(g);
+    villageInteriorAdd(g);
     colliders.push({ x, z, r: 1.4 });
   }
   stall(-15, 70, 0.4, 0xc94a3a);
@@ -3426,7 +3426,7 @@ function buildVillageProps() {
   fireG.add(flame, campfireLight);
   fireG.position.set(-9, 0, 91);
   fireG.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-  villageAdd(fireG);
+  villageInteriorAdd(fireG);
   colliders.push({ x: -9, z: 91, r: 0.8 });
 
   const scare = new THREE.Group();
@@ -3443,7 +3443,7 @@ function buildVillageProps() {
   scare.add(spost, scross, shead, shat, sshirt);
   scare.position.set(30, 0, 104);
   scare.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-  villageAdd(scare);
+  villageInteriorAdd(scare);
   colliders.push({ x: 30, z: 104, r: 0.5 });
 
   const dockX = POND.x + POND.r - 1.2;
@@ -3962,8 +3962,9 @@ function buildPropsGlb() {
     };
     // FASE 2: o mago carrega DEPOIS do boot (GLB async) — entra direto na regiao
     // da vila: some fora dela e o interact nasce desligado se estivermos no mundo
-    villageAdd(holder);
+    villageInteriorAdd(holder);
     interactables.push({ kind: 'npc', npc, x: VILLAGE.x + 5, z: VILLAGE.z - 8, label: 'Falar com o Mago', r: 2.6, reg: 'vila' });
+    applyRegion(); // mago chegou DEPOIS do boot: entra no borrao/visibilidade da regiao atual
   });
 }
 
@@ -7961,7 +7962,7 @@ function buildVillageDeco() {
   }
   const alleysMesh = new THREE.Mesh(mergeGeometries(geos), new THREE.MeshLambertMaterial({ color: 0xc2a06e }));
   alleysMesh.receiveShadow = true;
-  villageAdd(alleysMesh);
+  villageInteriorAdd(alleysMesh);
   // v3.21 (pedido do dono): vegetacao da vila MOVEVEL no modo construcao.
   // Antes era tudo mergiado em 1 mesh (imovel); agora cada arvore/arbusto/ferna/
   // mato e um item individual no BUILD_ITEMS. O material vem do cache compartilhado
@@ -7980,19 +7981,21 @@ function buildVillageDeco() {
 }
 
 // ======================================================================
-// FASE 2 (v3.22, ajuste v3.23): VILA COMO REGIAO SEPARADA — estilo Ocarina of Time.
+// FASE 2 (v3.22, ajustes v3.23/v3.24): VILA COMO REGIAO SEPARADA — estilo Ocarina of Time.
 // Fora da vila TUDO dela some (muralha, casas, NPCs, colisores) = o peso
 // sai do mapa principal (perf). MESMA grade de coordenadas: save, minimapa
 // e modo construcao intactos. Portoes FECHADOS: so entra/sai interagindo,
 // com fade escuro. Nada de cair no vazio: o teleport e sempre do lado
 // certo do portao mais proximo, 4.5m alem da barreira.
 // ======================================================================
-const villageStatics = []; // meshes estaticos da vila (muralha, torres, becos, cercas, fogueira)
+const villageStatics = []; // CASCA da vila (muralha, torres, vergas) — sempre visivel e com textura
+const villageInterior = []; // INTERIOR da vila (becos, cercas, barracas, fogueira) — vira borrao de fora
 let curRegion = 'mundo';   // 'mundo' | 'vila'
 const gateList = [];       // interactables dos 4 portoes
 const VILLAGE_GATES = [Math.PI / 2, -Math.PI / 2, -0.111, 2.763]; // N, S, Oeste, Leste (idem buildVillageWall)
 const GATE_R = 36;         // raio da muralha
 function villageAdd(o) { scene.add(o); villageStatics.push(o); }
+function villageInteriorAdd(o) { scene.add(o); villageInterior.push(o); }
 
 function applyRegion() {
   // v3.23 (dono): a vila NAO fica invisivel — muralha/casas/NPCs continuam visiveis
@@ -8009,6 +8012,42 @@ function applyRegion() {
   for (const npc of npcs) {
     if (npc.vreg === 'vila') npc.model.visible = true;
   }
+  setVillageBlur(!inV); // v3.24: de fora o interior vira borrao (muralha continua normal)
+}
+
+// ---------- MODO BORRAO (v3.24): de fora, o interior da vira "um borrao sem textura" ----------
+// A muralha/portoes continuam normais (a vila existe no horizonte), mas casas, NPCs,
+// vegetacao e props perdem textura (1 material liso compartilhado = menos troca de
+// textura/shader na GPU) e saem do shadow pass (castShadow off). Ao entrar, tudo
+// volta ao original (material guardado por mesh).
+const blurMat = new THREE.MeshLambertMaterial({ color: 0xa89a86 });
+function swapBlur(root, on) {
+  root.traverse((o) => {
+    if (!o.isMesh || o.isSkinnedMesh) return;
+    if (on) {
+      if (!o.userData._oMat) {
+        o.userData._oMat = o.material;
+        o.userData._oCast = o.castShadow;
+        o.userData._oRecv = o.receiveShadow;
+      }
+      o.material = blurMat;
+      o.castShadow = false;
+      o.receiveShadow = false;
+    } else if (o.userData._oMat) {
+      o.material = o.userData._oMat;
+      o.castShadow = o.userData._oCast;
+      o.receiveShadow = o.userData._oRecv;
+    }
+  });
+}
+function setVillageBlur(on) {
+  for (const o of villageInterior) swapBlur(o, on);
+  for (const b of BUILD_ITEMS) {
+    if (b.vreg === 'vila' && b.holder) swapBlur(b.holder, on);
+  }
+  for (const npc of npcs) {
+    if (npc.vreg === 'vila') swapBlur(npc.model, on);
+  }
 }
 
 // ---------- Portoes de madeira (visiveis, fechados, sem atravessar nada) ----------
@@ -8024,13 +8063,13 @@ function buildGateDoors() {
     const doors = [];
     for (const s of [-1, 1]) {
       const dg = new THREE.BoxGeometry(5.9, 8.0, 0.45);
-      dg.translate(s * 2.95, 4.0, 0); // pivo na DOBRADICA (borda encosta na face do pilar)
+      dg.translate(-s * 2.95, 4.0, 0); // FIX v3.24: a folha cresce PRO CENTRO (antes crescia pra fora = portao 'aberto')
       const d = new THREE.Mesh(dg, doorM);
       d.position.set(s * 5.9, 0, 0);
       d.castShadow = d.receiveShadow = true;
       for (const by of [2.3, 5.6]) { // travessas de ferro
         const band = new THREE.Mesh(new THREE.BoxGeometry(5.9, 0.26, 0.56), bandM);
-        band.position.set(s * 2.95, by, 0);
+        band.position.set(-s * 2.95, by, 0);
         d.add(band);
       }
       grp.add(d);
