@@ -269,3 +269,37 @@ clique em Novo Jogo. Toda atualizacao precisa passar nele antes do push (copia d
  relativa (u = n/16), mais tons, flores no gramado, rachaduras+musgo na pedra, nos no tronco,
  tijolos com junta vertical e brilho, telhas com sombra/luz, veios e pregos na madeira.
 5. Validado: teste de fumaca PASSA nos dois cenarios (GLBs OK e GLBs falhando).
+
+
+## v3.8 - Pacote de bugs das 6 prints + lista do dono
+1. CRITICO (congelou o jogo na aranha): useAttack, ultima linha do retorno
+ 'await tween(0.3, k => { armR.rotation.x = ... })' SEM guard - com player GLB
+ armR e null -> TypeError -> afterPlayerAction() nunca roda -> jogo congela
+ apos ataque pesado depois de magias. FIX: if (armR).
+2. Animacoes de magia com ossos do GLB (novos helpers gltfBone/castPose/castRestore):
+ fadeOut do clipe atual ANTES de posar (senao o mixer sobrescreve o tween).
+ - fogo: braco estendido + orb se formando na mao (Hand_R), pequena, cresce e lanca
+ - raio: levanta a mao | tempestade: levanta as duas maos
+ - gelo: aponta o braco | cura: mao no peito + brilho verde pulsante no Chest
+3. Melee: player DESEMBAINHA a espada (sai das costas -> Hand_R), pose, golpe,
+ guarda de volta (swordBackTransform salvo no bind). Espada nas costas reposicionada.
+4. Efeito de corte NOVO: slashArc reescrito (crescente em anel parcial com varredura
+ rotacional + borda branca + rajada de foscas).
+5. Grama de verdade estilo Minecraft: cones trocados por 2 planos cruzados com
+ textura alpha (TEX.grassBlade 64px, lâminas) + vento (addWind 0.14), base cola no chao
+ (altura calculada com vnoise/pathFactor).
+6. Pixels do chao: TEX.grass ganhou manchas suaves + grao fino (quebra de tiling).
+7. Telhado das casas: paineis afundavam na parede (eave y=2.44 vs parede 3.0).
+ FIX: Box(3.8,0.24,5.8) pos(+-1.65,3.8) rot +-0.427 -> eave y=3.015, cume y=4.585;
+ cumeeira 4.42->4.6, gables 1.55->1.6.
+8. Telhado do celeiro: paineis cobriam x=0.28-3.72 mas parede vai ate x=4 (buraco).
+ FIX: Box(5.85,0.3,6.6) pos(+-2.52,5.44) rot +-0.55; cumeeira 6.2->6.95; gables
+ triangulares novos (y=4.2, apex 6.9); trims acompanhando a inclinacao; loft 5.0->3.9.
+9. Cercas do celeiro atravessaveis: posts agora geram colliders (r=0.5).
+10. Camera atravessando construcoes: camBlockers para celeiro, silo, cripta, torre, mina
+ (casas ja tinham).
+11. Capacete REMOVIDO do player mas GUARDADO: Slit/Plume viram helmetParts (invisiveis);
+ Plate/Gilt (corpo+elmo no MESMO material) separados por altura de triangulo
+ (triangulo acima do osso Neck = elmo) -> bodyList=armorParts, helmList=helmetParts.
+ Futuros capacetes = itens separados usando helmetParts.
+12. Validado: teste de fumaca PASSA nos dois cenarios.

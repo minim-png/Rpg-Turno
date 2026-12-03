@@ -157,28 +157,27 @@ function addWind(material, strength = 0.05) {
 
 function slashArc(pos, color = 0xfff3c8, size = 1.7) {
   const g = new THREE.Group();
-  const cres = new THREE.Mesh(
-    new THREE.TorusGeometry(size * 0.62, 0.055, 6, 26, Math.PI * 0.75),
-    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false })
-  );
-  const inner = new THREE.Mesh(
-    new THREE.TorusGeometry(size * 0.44, 0.03, 6, 22, Math.PI * 0.6),
-    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false })
-  );
-  cres.rotation.z = -Math.PI * 0.37;
-  inner.rotation.z = -Math.PI * 0.32;
-  g.add(cres, inner);
+  const mk = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+  // crescente em arco (anel parcial) que varre o golpe
+  const arc = new THREE.Mesh(new THREE.RingGeometry(size * 0.38, size * 0.58, 26, 1, 0, 1.9), mk(color, 0.8));
+  const edge = new THREE.Mesh(new THREE.RingGeometry(size * 0.56, size * 0.7, 26, 1, 0, 1.9), mk(0xffffff, 0.9));
+  arc.add(edge);
+  g.add(arc);
   g.position.copy(pos);
-  g.rotation.y = rand(0, Math.PI * 2);
-  g.scale.setScalar(0.4);
+  g.rotation.set(rand(-0.55, 0.55), rand(0, Math.PI * 2), 0.95);
+  g.scale.setScalar(0.45);
   scene.add(g);
-  tween(0.26, (k) => {
-    g.scale.setScalar(0.4 + k * 0.9);
-    g.rotation.z = (k - 0.5) * 1.1;
-    cres.material.opacity = 0.95 * (1 - k);
-    inner.material.opacity = 0.7 * (1 - k);
+  tween(0.28, (k) => {
+    g.scale.setScalar(0.45 + k * 0.85);
+    g.rotation.z = 0.95 - k * 1.9;
+    arc.material.opacity = 0.8 * (1 - k * k);
+    edge.material.opacity = 0.9 * (1 - k);
   }).then(() => scene.remove(g));
-  spawnBurst(pos, { count: 8, color, speed: 3, size: 0.2, life: 0.3, gravity: 2 });
+  spawnBurst(pos, { count: 12, color, speed: 4.5, size: 0.22, life: 0.32, gravity: 3 });
+  spawnBurst(
+    pos.clone().add(new THREE.Vector3(rand(-0.5, 0.5), rand(-0.1, 0.6), rand(-0.5, 0.5))),
+    { count: 6, color: 0xffffff, speed: 5.5, size: 0.14, life: 0.25, gravity: 1 }
+  );
 }
 
 const fadeEl = document.getElementById('fade');
@@ -321,7 +320,38 @@ const TEX = {
       ctx.fillStyle = Math.random() < 0.6 ? '#e8e07a' : '#f2f2e0';
       ctx.fillRect(Math.floor(Math.random() * n), Math.floor(Math.random() * n), u, u);
     }
+    // quebra de tiling: manchas suaves claras/escuras + grao fino de baixa opacidade
+    for (let i = 0; i < 26; i++) {
+      const g = Math.random() < 0.5 ? 255 : 0;
+      ctx.fillStyle = 'rgba(' + g + ',' + g + ',' + g + ',0.05)';
+      ctx.beginPath();
+      ctx.arc(Math.random() * n, Math.random() * n, n * (0.12 + Math.random() * 0.2), 0, 6.28);
+      ctx.fill();
+    }
+    for (let i = 0; i < 1400; i++) {
+      const g = 140 + Math.floor(Math.random() * 115);
+      ctx.fillStyle = 'rgba(' + g + ',' + g + ',' + g + ',0.10)';
+      ctx.fillRect(Math.floor(Math.random() * n), Math.floor(Math.random() * n), 1, 1);
+    }
   }, 170),
+  // lâminas de grama com alpha (para a grama de verdade estilo Minecraft)
+  grassBlade: pixelTex(64, (ctx, n) => {
+    const u = n / 16;
+    const cols = ['#5da44a', '#6fbf55', '#4d8f3f', '#7fce63', '#3f7a34'];
+    for (let i = 0; i < 24; i++) {
+      const x = Math.floor(Math.random() * n);
+      const h = Math.floor(n * (0.45 + Math.random() * 0.5));
+      const w = Math.max(1, Math.floor(u * (0.5 + Math.random())));
+      const c1 = cols[Math.floor(Math.random() * cols.length)];
+      for (let y = 0; y < h; y++) {
+        const t = y / h;
+        const sway = Math.floor(Math.sin(t * 1.2 + i) * u * 0.8);
+        const ww = Math.max(1, Math.round(w * (1 - t * 0.7)));
+        ctx.fillStyle = y > h * 0.75 && Math.random() < 0.3 ? '#8fd874' : c1;
+        ctx.fillRect(x + sway, n - 1 - y, ww, 1);
+      }
+    }
+  }),
   bark: pixelTex(128, (ctx, n) => {
     pxNoise(ctx, n, ['#7a5230', '#6e4a2c', '#6b4426', '#825a36', '#5f3f24', '#7a5230', '#7a5230', '#75502f']);
     const u = n / 16;
@@ -1012,6 +1042,53 @@ function setGltfClip(model, pattern) {
 function gltfActive(model) {
   const h = model.userData.gltfHolder;
   return !!(h && h.visible);
+}
+
+function gltfBone(model, name) {
+  let found = null;
+  model.traverse((o) => { if (o.isBone && o.name === name) found = o; });
+  return found;
+}
+
+// Posa ossos do GLB manualmente. Precisa dar fadeOut no clipe atual ANTES,
+// senao o mixer sobrescreve as rotacoes que o tween escreve.
+async function castPose(model, specs) {
+  const uc = model.userData;
+  const names = Object.keys(specs);
+  if (!names.length || !uc.gltfHolder || !uc.gltfHolder.visible) return null;
+  if (uc.gltfCur) {
+    uc.gltfCur.action.fadeOut(0.12);
+    uc.gltfCur = null;
+    await sleep(140);
+  }
+  const bones = [];
+  for (const name of names) {
+    const b = gltfBone(model, name);
+    if (!b) continue;
+    const to = specs[name];
+    bones.push({ bone: b, from: b.rotation.clone(), to: { x: to.x || 0, y: to.y || 0, z: to.z || 0 } });
+  }
+  if (!bones.length) return null;
+  await tween(0.22, (k) => {
+    for (const pb of bones) {
+      pb.bone.rotation.x = pb.from.x + (pb.to.x - pb.from.x) * k;
+      pb.bone.rotation.y = pb.from.y + (pb.to.y - pb.from.y) * k;
+      pb.bone.rotation.z = pb.from.z + (pb.to.z - pb.from.z) * k;
+    }
+  });
+  return bones;
+}
+
+async function castRestore(model, bones) {
+  if (!bones || !bones.length) return;
+  await tween(0.28, (k) => {
+    for (const pb of bones) {
+      pb.bone.rotation.x = pb.to.x + (pb.from.x - pb.to.x) * k;
+      pb.bone.rotation.y = pb.to.y + (pb.from.y - pb.to.y) * k;
+      pb.bone.rotation.z = pb.to.z + (pb.from.z - pb.to.z) * k;
+    }
+  });
+  setGltfClip(model, /idle/i);
 }
 
 
@@ -1925,9 +2002,21 @@ function buildTrees() {
 }
 
 function buildGrassAndRocks() {
-  const tuftG = new THREE.ConeGeometry(0.19, 0.7, 4);
-  const tuftM = mat(0x5da44a);
-  addWind(tuftM, 0.09);
+  // grama de verdade (estilo Minecraft): 2 planos cruzados com textura alpha + vento
+  const tuftG = (() => {
+    const p1 = new THREE.PlaneGeometry(0.9, 0.9);
+    p1.translate(0, 0.45, 0);
+    const p2 = p1.clone();
+    p2.rotateY(Math.PI / 2);
+    const g1 = p1.toNonIndexed(), g2 = p2.toNonIndexed();
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([...g1.attributes.position.array, ...g2.attributes.position.array]), 3));
+    geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([...g1.attributes.uv.array, ...g2.attributes.uv.array]), 2));
+    geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array([...g1.attributes.normal.array, ...g2.attributes.normal.array]), 3));
+    return geo;
+  })();
+  const tuftM = new THREE.MeshLambertMaterial({ map: TEX.grassBlade, alphaTest: 0.5, side: THREE.DoubleSide });
+  addWind(tuftM, 0.14);
   const tufts = new THREE.InstancedMesh(tuftG, tuftM, 3000);
   const rockG = new THREE.DodecahedronGeometry(0.7, 0);
   const rockM = mat(0x8b8d90, { map: TEX.rock });
@@ -1940,7 +2029,8 @@ function buildGrassAndRocks() {
     if (pathFactor(x, z) > 0.25) continue;
     if (Math.hypot(x - POND.x, z - POND.z) < POND.r + 1) continue;
     if (Math.hypot(x - ARENA.x, z - ARENA.z) < 19) continue;
-    dummy.position.set(x, 0.26, z);
+    const gy = vnoise(x * 0.14, z * 0.14) * 0.35 * (1 - Math.min(1, pathFactor(x, z)));
+    dummy.position.set(x, gy - 0.06, z);
     dummy.scale.setScalar(rand(0.7, 1.7));
     dummy.rotation.y = hash(x, z) * 6.28;
     dummy.updateMatrix();
@@ -2014,12 +2104,12 @@ function makeHouse(x, z, rotY) {
   const walls = new THREE.Mesh(new THREE.BoxGeometry(6, 3, 5), mat(0xe8dcc0, { map: TEX.wall }));
   walls.position.y = 1.5;
   const roofM = mat(0xa84a3a, { map: TEX.roof });
-  const roofL = new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.24, 5.8), roofM);
-  roofL.position.set(-1.35, 3.6, 0);
-  roofL.rotation.z = 0.62;
+  const roofL = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.24, 5.8), roofM);
+  roofL.position.set(-1.65, 3.8, 0);
+  roofL.rotation.z = 0.427;
   const roofR = roofL.clone();
-  roofR.position.x = 1.35;
-  roofR.rotation.z = -0.62;
+  roofR.position.x = 1.65;
+  roofR.rotation.z = -0.427;
   const door = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.6, 0.12), mat(0x6e4a2c));
   door.position.set(0, 0.8, 2.53);
   const knob = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 6), mat(0xd8a83a));
@@ -2042,11 +2132,11 @@ function makeHouse(x, z, rotY) {
   const foundation = new THREE.Mesh(new THREE.BoxGeometry(6.3, 0.5, 5.3), mat(0x8b8d90));
   foundation.position.y = 0.22;
   const ridge = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.22, 5.9), mat(0x8a3a2c));
-  ridge.position.y = 4.42;
+  ridge.position.y = 4.6;
   const gableShape = new THREE.Shape();
   gableShape.moveTo(-3, 0);
   gableShape.lineTo(3, 0);
-  gableShape.lineTo(0, 1.55);
+  gableShape.lineTo(0, 1.6);
   gableShape.closePath();
   const gableGeo = new THREE.ShapeGeometry(gableShape);
   const gableM = new THREE.MeshLambertMaterial({ color: 0xd8ccb0, side: THREE.DoubleSide });
@@ -2362,27 +2452,41 @@ function buildFarm() {
   const bBody = new THREE.Mesh(new THREE.BoxGeometry(8, 4.2, 6), redM);
   bBody.position.y = 2.1;
   barn.add(bBody);
-  const roofL = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.3, 6.6), redD);
-  roofL.position.set(-2.0, 5.05, 0);
-  roofL.rotation.z = 0.72;
+  const roofL = new THREE.Mesh(new THREE.BoxGeometry(5.85, 0.3, 6.6), redD);
+  roofL.position.set(-2.52, 5.44, 0);
+  roofL.rotation.z = 0.55;
   const roofR = roofL.clone();
-  roofR.position.x = 2.0;
-  roofR.rotation.z = -0.72;
+  roofR.position.x = 2.52;
+  roofR.rotation.z = -0.55;
   barn.add(roofL, roofR);
   const ridge = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.35, 6.8), redD);
-  ridge.position.y = 6.2;
+  ridge.position.y = 6.95;
   barn.add(ridge);
+  const gableShape = new THREE.Shape();
+  gableShape.moveTo(-4, 0);
+  gableShape.lineTo(4, 0);
+  gableShape.lineTo(0, 2.7);
+  gableShape.closePath();
+  const gableGeo = new THREE.ShapeGeometry(gableShape);
+  const gableM = new THREE.MeshLambertMaterial({ color: 0x93331f, side: THREE.DoubleSide });
+  const gableF = new THREE.Mesh(gableGeo, gableM);
+  gableF.position.set(0, 4.2, 3.02);
+  const gableB = new THREE.Mesh(gableGeo, gableM);
+  gableB.position.set(0, 4.2, -3.02);
+  gableB.rotation.y = Math.PI;
+  barn.add(gableF, gableB);
   const door = new THREE.Mesh(new THREE.BoxGeometry(2.6, 3.2, 0.15), woodD);
   door.position.set(0, 1.6, 3.05);
   barn.add(door);
   const trim1 = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.22, 0.18), whiteM);
-  trim1.position.set(0, 2.6, 3.12);
-  trim1.rotation.z = 0.72;
+  trim1.position.set(-1.1, 3.0, 3.12);
+  trim1.rotation.z = 0.55;
   const trim2 = trim1.clone();
-  trim2.rotation.z = -0.72;
+  trim2.position.x = 1.1;
+  trim2.rotation.z = -0.55;
   barn.add(trim1, trim2);
   const loft = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.1, 0.15), woodD);
-  loft.position.set(0, 5.0, 3.02);
+  loft.position.set(0, 3.9, 3.02);
   barn.add(loft);
   barn.position.set(FARM.x - 4, 0, FARM.z - 6);
   barn.rotation.y = 0.35;
@@ -2435,6 +2539,7 @@ function buildFarm() {
       p.position.set(px, 0.5, fz - 5);
       p.castShadow = true;
       g.add(p);
+      colliders.push({ x: px, z: fz - 5, r: 0.5 });
     }
     if (i < 8) {
       const r = new THREE.Mesh(fenceRail, railM);
@@ -2461,6 +2566,7 @@ function buildFarm() {
 
   g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   scene.add(g);
+  camBlockers.push(barn, silo);
 }
 
 function buildGraveyard() {
@@ -2488,6 +2594,7 @@ function buildGraveyard() {
   crypt.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   g.add(crypt);
   colliders.push({ x: crypt.position.x, z: crypt.position.z, r: 3.2 });
+  camBlockers.push(crypt);
 
   const stones = new THREE.InstancedMesh(new THREE.BoxGeometry(0.8, 1.1, 0.22), stoneM, 14);
   const crosses = new THREE.InstancedMesh(new THREE.BoxGeometry(0.16, 1.5, 0.16), stoneD, 4);
@@ -2675,6 +2782,7 @@ function buildMine() {
   mound.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   g.add(mound);
   colliders.push({ x: MINE.x, z: MINE.z, r: 3.4 });
+  camBlockers.push(mound);
 
   const railM = mat(0x55565c);
   for (let i = 0; i < 8; i++) {
@@ -2761,6 +2869,7 @@ function buildWatchtower() {
   tower.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   g.add(tower);
   colliders.push({ x: TOWER.x, z: TOWER.z, r: 2.8 });
+  camBlockers.push(tower);
 
   for (let i = 0; i < 5; i++) {
     const a = hash(i * 3, 7) * 6.28;
@@ -3325,9 +3434,10 @@ loadGltfCached('models/player.glb').then((gltf) => {
     mount.quaternion.copy(chest.quaternion).invert();
     mount.position.set(0.02, -0.02, -0.14);
     chest.add(mount);
-    sword.position.set(0.1, 0.25, 0);
-    sword.rotation.set(0.15, 0, -0.55);
+    sword.position.set(0.06, 0.28, 0);
+    sword.rotation.set(0.2, 0.15, -0.9);
     mount.add(sword);
+    playerModel.userData.swordBackTransform = { parent: mount, pos: sword.position.clone(), rot: sword.rotation.clone() };
   } else {
     sword.position.set(0.15, 1.2, -0.18);
     sword.rotation.z = -0.5;
@@ -3337,22 +3447,85 @@ loadGltfCached('models/player.glb').then((gltf) => {
   applyWeaponVisual(playerModel, player.equip.weapon);
   return loadGltfCached('models/knight.glb').then((kg) => {
     const armorParts = [];
+    const helmetParts = []; // capacete fica guardado (futuros itens de cabeca separados)
     kg.scene.updateMatrixWorld(true);
+    const neckNode = kg.scene.getObjectByName('Neck') || kg.scene.getObjectByName('neck');
+    const neckY = neckNode ? neckNode.getWorldPosition(new THREE.Vector3()).y : 1.45;
+    const skinAttr = (geo, list, name, size) => {
+      const src = geo.getAttribute(name);
+      if (!src) return null;
+      const arr = new Float32Array(list.length * size);
+      list.forEach((vi, i) => { for (let c = 0; c < size; c++) arr[i * size + c] = gltfComp(src, vi, c); });
+      const out = new THREE.BufferAttribute(arr, size);
+      if (src.normalized) out.normalized = true;
+      return out;
+    };
+    const buildPart = (o, list) => {
+      const g2 = new THREE.BufferGeometry();
+      const pa = o.geometry.attributes.position;
+      const na = o.geometry.attributes.normal, ua = o.geometry.attributes.uv;
+      const pos = new Float32Array(list.length * 3);
+      const nor = na ? new Float32Array(list.length * 3) : null;
+      const uv = ua ? new Float32Array(list.length * 2) : null;
+      list.forEach((vi, i) => {
+        pos[i * 3] = pa.getX(vi); pos[i * 3 + 1] = pa.getY(vi); pos[i * 3 + 2] = pa.getZ(vi);
+        if (nor) { nor[i * 3] = na.getX(vi); nor[i * 3 + 1] = na.getY(vi); nor[i * 3 + 2] = na.getZ(vi); }
+        if (uv) { uv[i * 2] = ua.getX(vi); uv[i * 2 + 1] = ua.getY(vi); }
+      });
+      g2.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      if (nor) g2.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+      if (uv) g2.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+      const si = skinAttr(o.geometry, list, 'skinIndex', 4);
+      const swt = skinAttr(o.geometry, list, 'skinWeight', 4);
+      if (si) g2.setAttribute('skinIndex', si);
+      if (swt) g2.setAttribute('skinWeight', swt);
+      const nm = new THREE.SkinnedMesh(g2, o.material.clone());
+      nm.castShadow = true;
+      nm.frustumCulled = false;
+      nm.bind(skel, o.bindMatrix);
+      return nm;
+    };
     kg.scene.traverse((o) => {
-      if (o.isSkinnedMesh && o.skeleton && skel) {
-        const matName = (o.material && o.material.name) || '';
-        if (/^plate$|^gilt$|^mail$|^slit$|^plume/i.test(matName)) {
-          const nm = new THREE.SkinnedMesh(o.geometry, o.material.clone());
-          nm.castShadow = true;
-          nm.frustumCulled = false;
-          nm.bind(skel, o.bindMatrix);
-          nm.visible = false;
-          holder.add(nm);
-          armorParts.push(nm);
-        }
+      if (!o.isSkinnedMesh || !o.skeleton || !skel) return;
+      const matName = (o.material && o.material.name) || '';
+      if (!/^plate$|^gilt$|^mail$|^slit$|^plume/i.test(matName)) return;
+      if (/^slit$|^plume/i.test(matName)) {
+        // elmo fechado + pluma: material inteiro = capacete
+        const nm = new THREE.SkinnedMesh(o.geometry, o.material.clone());
+        nm.castShadow = true;
+        nm.frustumCulled = false;
+        nm.bind(skel, o.bindMatrix);
+        nm.visible = false;
+        holder.add(nm);
+        helmetParts.push(nm);
+        return;
       }
+      // Plate/Gilt misturam corpo e elmo no MESMO material: separa por altura (acima do pescoco = elmo)
+      const pa = o.geometry.attributes.position;
+      const idx = o.geometry.index ? o.geometry.index.array : null;
+      const triCount = idx ? idx.length / 3 : pa.count / 3;
+      const v3 = new THREE.Vector3();
+      const triMinY = (t) => {
+        let minY = Infinity;
+        for (let c = 0; c < 3; c++) {
+          const vi = idx ? idx[t * 3 + c] : t * 3 + c;
+          v3.fromBufferAttribute(pa, vi).applyMatrix4(o.bindMatrix);
+          if (v3.y < minY) minY = v3.y;
+        }
+        return minY;
+      };
+      const bodyList = [], helmList = [];
+      for (let t = 0; t < triCount; t++) {
+        const a0 = idx ? idx[t * 3] : t * 3;
+        const a1 = idx ? idx[t * 3 + 1] : t * 3 + 1;
+        const a2 = idx ? idx[t * 3 + 2] : t * 3 + 2;
+        (triMinY(t) > neckY ? helmList : bodyList).push(a0, a1, a2);
+      }
+      if (bodyList.length) { const nm = buildPart(o, bodyList); nm.visible = false; holder.add(nm); armorParts.push(nm); }
+      if (helmList.length) { const nm = buildPart(o, helmList); nm.visible = false; holder.add(nm); helmetParts.push(nm); }
     });
     playerModel.userData.armorParts = armorParts;
+    playerModel.userData.helmetParts = helmetParts;
     const platePart = armorParts.find((a) => /^plate$/i.test((a.material && a.material.name) || ''));
     playerModel.userData.armorPlateMat = platePart ? platePart.material : null;
     applyArmorVisual(playerModel, player.equip.armor);
@@ -4361,14 +4534,33 @@ async function useAttack(a) {
   const armR = playerModel.userData.limbs ? playerModel.userData.limbs.armR : null;
   const start = playerModel.position.clone();
   const dir = battle.enemyModel.position.clone().sub(start).setY(0).normalize();
+  // desembainha a espada das costas para a mao
+  const meleeSword = playerModel.userData.swordBack;
+  const meleeBack = playerModel.userData.swordBackTransform;
+  const meleeHand = gltfBone(playerModel, 'Hand_R');
+  let meleeBackPos = null, meleeBackRot = null;
+  if (meleeSword && meleeBack && meleeHand) {
+    meleeBackPos = meleeSword.position.clone();
+    meleeBackRot = meleeSword.rotation.clone();
+    meleeHand.add(meleeSword);
+    meleeSword.position.set(0.02, -0.02, 0.08);
+    meleeSword.rotation.set(-1.35, 0, 0.1);
+  }
   setBattleMsg(`Você prepara ${a.name}...`);
-  await tween(0.18, (k) => { if (armR) armR.rotation.x = -2.4 * easeOut(k); });
+  const poseBones = await castPose(playerModel, { UpperArm_R: { x: -2.2 }, LowerArm_R: { x: -0.5 } });
+  if (!poseBones) await tween(0.18, (k) => { if (armR) armR.rotation.x = -2.4 * easeOut(k); });
   setBattleMsg(`Você usa ${a.name}!`);
   await tween(0.2, (k) => {
     playerModel.position.copy(start).addScaledVector(dir, 3.6 * easeInOut(k));
     playerModel.position.y = Math.sin(k * Math.PI) * 0.5;
   });
-  await tween(0.1, (k) => { if (armR) armR.rotation.x = -2.4 + 3.0 * k; });
+  await tween(0.1, (k) => {
+    if (armR) armR.rotation.x = -2.4 + 3.0 * k;
+    if (poseBones) for (const pb of poseBones) {
+      const tgt = pb.bone.name.indexOf('Upper') === 0 ? 0.6 : pb.to.x;
+      pb.bone.rotation.x = pb.to.x + (tgt - pb.to.x) * k;
+    }
+  });
   const hitPos = battle.enemyModel.position.clone().add(new THREE.Vector3(0, 1.4, 0));
   slashArc(hitPos, a.id === 'pesado' ? 0xffd28a : 0xfff3c8, a.id === 'pesado' ? 2.1 : 1.7);
   if (a.id === 'corte') {
@@ -4417,7 +4609,13 @@ async function useAttack(a) {
     playerModel.position.y = Math.sin(k * Math.PI) * 0.35;
   });
   playerModel.position.copy(start);
-  await tween(0.3, (k) => { armR.rotation.x = 0.6 * (1 - k); });
+  await tween(0.3, (k) => { if (armR) armR.rotation.x = 0.6 * (1 - k); });
+  if (poseBones) await castRestore(playerModel, poseBones);
+  if (meleeSword && meleeBack && meleeBackPos) {
+    meleeBack.parent.add(meleeSword);
+    meleeSword.position.copy(meleeBackPos);
+    meleeSword.rotation.copy(meleeBackRot);
+  }
   await sleep(280);
   await afterPlayerAction();
 }
@@ -4456,7 +4654,11 @@ function makeBoltMesh() {
 }
 
 async function castFireball() {
-  const from = playerModel.position.clone().add(new THREE.Vector3(0.6, 1.5, 0.6));
+  const castBones = await castPose(playerModel, { UpperArm_R: { x: -1.45, z: -0.25 }, LowerArm_R: { x: -0.35 } });
+  const castHand = gltfBone(playerModel, 'Hand_R');
+  const from = castHand
+    ? castHand.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.1, 0))
+    : playerModel.position.clone().add(new THREE.Vector3(0.6, 1.5, 0.6));
   const to = battle.enemyModel.position.clone().add(new THREE.Vector3(0, 1.7, 0));
   const orb = new THREE.Mesh(
     new THREE.SphereGeometry(0.22, 14, 12),
@@ -4533,9 +4735,11 @@ async function castFireball() {
   popupAt(battle.enemyModel.position, '-' + dmg, '#ff9a4a');
   updateEnemyBar();
   await sleep(750);
+  if (castBones) await castRestore(playerModel, castBones);
 }
 
 async function castBolt() {
+  const castBones = await castPose(playerModel, { UpperArm_R: { x: -2.6 } });
   const to = battle.enemyModel.position.clone().add(new THREE.Vector3(0, 1.5, 0));
   const bolt = makeBoltMesh();
   bolt.position.set(to.x, 0.4, to.z);
@@ -4577,10 +4781,12 @@ async function castBolt() {
   await tween(0.4, (k) => (light.intensity = 55 * (1 - k)));
   scene.remove(light);
   await sleep(500);
+  if (castBones) await castRestore(playerModel, castBones);
 }
 
 async function castIce() {
   const e = battle.enemy;
+  const castBones = await castPose(playerModel, { UpperArm_R: { x: -1.55 } });
   setBattleMsg('Estacas de gelo despencam sobre o inimigo!');
   const to = battle.enemyModel.position;
   for (let i = 0; i < 3; i++) {
@@ -4607,9 +4813,11 @@ async function castIce() {
   addShake(0.6);
   sfx.crit();
   await sleep(500);
+  if (castBones) await castRestore(playerModel, castBones);
 }
 
 async function castStorm() {
+  const castBones = await castPose(playerModel, { UpperArm_R: { x: -2.6 }, UpperArm_L: { x: -2.6 } });
   setBattleMsg('Uma tempestade de raios cai do céu!');
   const to = battle.enemyModel.position;
   const light = new THREE.PointLight(0xaaddff, 70, 30);
@@ -4635,6 +4843,7 @@ async function castStorm() {
   await tween(0.4, (k) => (light.intensity = 70 * (1 - k)));
   scene.remove(light);
   await sleep(500);
+  if (castBones) await castRestore(playerModel, castBones);
 }
 
 async function useSkill(s) {
@@ -4645,13 +4854,32 @@ async function useSkill(s) {
   if (s.id === 'heal') {
     const amount = Math.round(player.maxHp * 0.45);
     player.hp = Math.min(player.maxHp, player.hp + amount);
+    const castBones = await castPose(playerModel, { UpperArm_R: { x: -0.95, z: 0.85 }, LowerArm_R: { x: -1.45 } });
+    const chestB = gltfBone(playerModel, 'Chest');
+    const glowPos = chestB
+      ? chestB.getWorldPosition(new THREE.Vector3())
+      : playerModel.position.clone().add(new THREE.Vector3(0, 1.2, 0));
     sfx.heal();
+    const glow = new THREE.Mesh(
+      new THREE.SphereGeometry(0.32, 12, 10),
+      new THREE.MeshBasicMaterial({ color: 0x66ff8a, transparent: true, opacity: 0.65, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    const glowLight = new THREE.PointLight(0x50ff70, 0, 10);
+    glow.position.copy(glowPos);
+    glowLight.position.copy(glowPos).add(new THREE.Vector3(0, 0.2, 0));
+    scene.add(glow, glowLight);
+    tween(0.9, (k) => {
+      glow.scale.setScalar(0.6 + Math.sin(k * Math.PI) * 0.9);
+      glow.material.opacity = 0.65 * Math.sin(k * Math.PI);
+      glowLight.intensity = Math.sin(k * Math.PI) * 14;
+    }).then(() => { scene.remove(glow); scene.remove(glowLight); });
     spawnBurst(playerModel.position.clone().add(new THREE.Vector3(0, 1.1, 0)), {
       count: 26, color: 0x7dff9b, speed: 1.8, size: 0.3, life: 1.0, gravity: -2.5,
     });
     popupAt(playerModel.position, '+' + amount, '#7dff9b');
     setBattleMsg(`Você usou ${s.name}! Recuperou ${amount} HP.`);
     updateHud();
+    if (castBones) await castRestore(playerModel, castBones);
     await sleep(900);
   } else {
     if (s.id === 'fire') await castFireball();
