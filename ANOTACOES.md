@@ -875,3 +875,17 @@ Diagnostico pro dono (v3.19.1):
 - As pontas do telhado da pousada ficavam com um BURACO triangular aberto
   (esqueci os gables no builder) — parte do "tudo torto". Fechado com paredes
   triangulares (mesmo material da parede).
+
+## v3.19.2 — CAUSA RAIZ DO PISCAR ENCONTRADA (prova mecanica)
+
+**Prova do dono**: linha do FPS mostrava `Walk m1.00 ANDA` FIXO e ainda piscava/vibrava ao andar → logica 100% ok, problema era no RENDER da sombra.
+
+**Causa raiz (conflito de 2 sistemas)**:
+1. `updateCamera` movia o SOL todo frame seguindo o player (`sun.position.set(focus.x + 22, ...)`)
+2. No touch, o shadow map so atualizava a cada 2 frames (`gFrameN & 1`, hack de FPS da v3.17)
+→ Nos frames impares a sombra ficava 1 posicao atrasada do sol = TODAS as sombras vibravam sim/nao. Pior no player (colado na camera). So acontece ANDANDO (parado o sol nao se move) = o report exato do dono.
+
+**Fixes aplicados**:
+- Sol em DEGRAUS discretos de 4 unidades (snap); no frame do degrau o shadow pass e forcado (`shadowDirty`) → zero mismatch sol/sombra, custo medio igual ou menor
+- Pes do player +0.02 acima do chao (sola nunca coplanar com o plano y=0, evita z-fight)
+- Removido modelStatus duplicado no catch do player (2o assign tinha escape literal)

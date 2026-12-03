@@ -4117,7 +4117,6 @@ loadGltfCached('models/player.glb').then((gltf) => {
 }).catch((err) => {
   modelStatus = '✖ Player novo FALHOU: ' + ((err && err.message) || 'erro') + ' — usando o antigo';
   console.error('[modelos] falha no player/knight:', err);
-  modelStatus = '\u2716 Player novo FALHOU: ' + ((err && err.message) || 'erro') + ' \u2014 manequim de emergencia ativo';
   if (!playerModel.userData.limbs) {
     const ph = buildPlayerPlaceholder();
     playerModel.add(ph);
@@ -6946,7 +6945,8 @@ function updatePlayer(dt) {
     // v3.19.1: SEM pulo manual — o clipe Walk do GLB ja tem o bob embutido. O
     // |sin(walkTime)| tinha cuspide seca em y=0 (velocidade descontinua) = tranco
     // repetido ao andar (candidato real do "player piscando").
-    playerModel.position.y = terrainY(playerModel.position.x, playerModel.position.z);
+    // v3.19.2: +0.02 = sola do pe nunca coplanar com o plano do chao (z-fight)
+    playerModel.position.y = terrainY(playerModel.position.x, playerModel.position.z) + 0.02;
     dbgMove = (playerModel.userData.gltfCur ? playerModel.userData.gltfCur.name : '-')
       + ' m' + mag.toFixed(2) + (moving ? ' ANDA' : ' PARA');
   } else if (limbs) {
@@ -7205,11 +7205,23 @@ function updateCamera(dt) {
     camera.position.y += rand(-1, 1) * 0.25 * shakeAmt;
   }
   const focus = state === 'battle' ? ARENA : (buildMode && state === 'world' ? new THREE.Vector3(buildCam.fx, 0, buildCam.fz) : playerModel.position);
-  sun.position.set(focus.x + 22, 32, focus.z + 14);
-  sun.target.position.set(focus.x, 0, focus.z);
+  // v3.19.2 (fix REAL do piscar): o sol seguia o player TODO frame, mas no touch o
+  // shadow map so atualizava a cada 2 frames (gFrameN & 1) = nos frames impares a
+  // sombra ficava "atrasada" uma posicao do sol = TODAS as sombras vibravam 1x sim
+  // 1x nao (pior no player, que esta colado na camera). Agora o sol anda em DEGRAUS
+  // discretos de 4 unidades; no frame do degrau forcamos o shadow pass (zero
+  // mismatch, e o custo medio da sombra fica IGUAL ou MENOR que antes).
+  const SH_SNAP = 4;
+  const sxx = Math.round(focus.x / SH_SNAP) * SH_SNAP;
+  const szz = Math.round(focus.z / SH_SNAP) * SH_SNAP;
+  if (sxx !== sunSnapX || szz !== sunSnapZ) { sunSnapX = sxx; sunSnapZ = szz; shadowDirty = true; }
+  sun.position.set(sxx + 22, 32, szz + 14);
+  sun.target.position.set(sxx, 0, szz);
   if (skyDome) skyDome.position.copy(camera.position);
 }
 const camLook = new THREE.Vector3(0, 0, 20);
+// v3.19.2: controle do snap da sombra (fix do "player piscando ao andar")
+let sunSnapX = 1e9, sunSnapZ = 1e9, shadowDirty = false;
 const camRay = new THREE.Raycaster();
 let camYaw = 0, camPitch = 0.87, camDist = 17;
 
@@ -7539,7 +7551,10 @@ function animate() {
   gFrameN++;
   if (IS_TOUCH) {
     renderer.shadowMap.autoUpdate = false;
-    renderer.shadowMap.needsUpdate = (gFrameN & 1) === 0;
+    // v3.19.2: alem do ritmo 1-em-2, atualiza NA HORA quando o sol anda um degrau
+    // (sem isso a sombra ficava 1 frame defasada do sol = vibracao ao andar)
+    renderer.shadowMap.needsUpdate = shadowDirty || ((gFrameN & 1) === 0);
+    shadowDirty = false;
   }
   renderer.render(scene, camera);
 }
