@@ -37,5 +37,9 @@
 - prints/pending/pack1 — pack vila (fence, blacksmith, bonfire, hay, well, portas/janelas...)
 - prints/pending/pack2 — pack natureza (flores, cogumelos, twisted trees, pine variants...)
 
+## IMPORTANTE
+- models/PENDENTE.txt TEM QUE EXISTIR (mesmo vazio): o workflow import-pending le dele
+  os links pixeldrain/Drive. Nao remover de novo!
+
 ## PENDENTE DO DONO
 - spider.glb — Rainha Aranha (nome esperado: models/spider.glb)
