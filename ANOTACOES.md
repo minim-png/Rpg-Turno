@@ -387,3 +387,42 @@ clique em Novo Jogo. Toda atualizacao precisa passar nele antes do push (copia d
  tarde; agora tudo quente antes do jogo comecar.
 - Tempestade do menu so liga depois do carregamento (titleFxOn gate).
 - Validado: teste de fumaca nos dois cenarios.
+
+## v3.12 - Mundo dos packs 3D + combate sincronizado
+### Bugs anotados do dono (prints de 03/12):
+1. Golem/Ciclope: animacao de bater ATRASADA ("avanca, bate, volta e ai anima") - CAUSA ACHADA:
+   updateEntities rodava no estado 'battle' e chamava setGltfClip(walk/idle) TODOS os frames,
+   sobrescrevendo o clipe Attack um frame depois de setado. FIX: gate `else if (state === 'world')`
+   + retrigger de one-shots no setGltfClip + updateBattleIdle devolve pro idle quando o Attack
+   termina (clamped). Corrigido SEM esperar ok (autorizacao total dada: "Pode mandar bala").
+2. Golem/Ciclope muito pequenos: alvo de altura 2.75/2.8 -> 3.8/4.1 (bindGltfModel).
+3. Golem ganha magia NOVA: golemCrystal() - estende os 2 bracos (castPose Arm/Forearm), cristais
+   octaedros convergem em espiral, rajada = feixe cilindrico ate o player + fragmentos + dano.
+   Novo roll: punch 30% / throw 25% / crystal 25% / slam 20%.
+4. Ciclope: trollBoulder refeito com ossos (Thigh/Shin/Spine agacha, pedra cresce no chao,
+   castRestore levanta, windup Arm_R/-2.75 com pedra indo pra Hand_R, swing e solta).
+5. Golem throw idem: abaixa (Spine/Arm_R), rocha cresce no chao, ergue com Hand_R, swing, arco.
+6. Arena ainda antiga no print (grama verde, cristais enterrados): buildGround achatado dentro
+   de r17 (fator flat), cor lerp pra 0x6b7d9e, terrainY com o MESMO fator (pe nao flutua),
+   cristais baseY 1.1-2.1.
+7. Gelo caia pouco: 3 -> 7 estacas (cone 0.34, queda 0.13). Raios: castBolt 1 fake -> 4 raios
+   REAIS em posicoes variadas; castStorm 4 -> 9 raios.
+8. Fogo travou e depois lancou: CAUSA = new THREE.PointLight em tempo real recompila shaders e
+   congela o frame. FIX: pool fxLights (2 PointLights intensity 0 ja na cena) + takeFxLight();
+   fireball/bolt/storm/heal agora usam o pool (luz nunca e removida, so desliga).
+9. Rei dos Slimes "4 cocozinho no chao": eram os 4 blobs dos cantos + 4 drips da base.
+   REMOVIDOS os dois grupos (userData.drips = [] mantido por compatibilidade).
+10. "Construcoes estranhas" = cemiterio (lapides + cripta): buildGraveyard() com return;
+    (removido sem bugar; baus continuam). Minimapa sem GRAVEYARD.
+11. Packs 3D do dono (pixeldrain 5adDAKd6 / GhLfZufH / LatyUkQT / UG94whMX):
+    - 34 GLBs em models/ (29MB): 3 casas, pousada, torre do sino, moinho, estabulo, serraria,
+      quartel, banco, barril, caixote, carroca, banca de mercado, coreto + 5 arvores + arbustos,
+      samambaias, grama, capim alto, pedra grande, seixo + mago (skinned, sem clipes - uso futuro).
+    - buildTrees GLB (340 arvores, 4 variantes, VENTO), buildGrassAndRocks GLB (4600 tufos de
+      grama + capim alto + arbustos + ferns + pedras com colisao + seixos, tudo com VENTO),
+      makeHouse GLB (house1/house2 alternado), buildProps GLB (barril/caixote).
+    - buildPropsGlb NOVO: torre do sino, pousada, quartel, 2 bancas, 2 bancos (vila); carroca,
+      moinho, estabulo (fazenda); serraria (mina); coreto (lago); cabana de pedra (ruinas).
+    - MAGO ELDIN: NPC estatico interativo na vila (E pra conversar, dialogo de 3 linhas).
+    - Ventinho nas plantas via addWind (merge geometry + onBeforeCompile).
+12. Loading: pode demorar mais (GLBs merged sao esperados pela tela de carregamento).

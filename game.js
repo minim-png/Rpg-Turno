@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // ---------- Core ----------
 const canvas = document.getElementById('game');
@@ -1066,7 +1067,12 @@ function setGltfClip(model, pattern) {
   const uc = model.userData;
   if (!uc.gltfClips || !uc.gltfHolder || !uc.gltfHolder.visible) return;
   const next = uc.gltfClips.find((c) => pattern.test(c.name));
-  if (!next || next === uc.gltfCur) return;
+  if (!next) return;
+  if (next === uc.gltfCur) {
+    // one-shots (Attack/Die/Roar) podem ser re-disparados sob demanda
+    if (/attack|die|roar/i.test(next.name)) next.action.reset().play();
+    return;
+  }
   next.action.reset().fadeIn(0.22).play();
   if (uc.gltfCur) uc.gltfCur.action.fadeOut(0.22);
   uc.gltfCur = next;
@@ -1311,7 +1317,7 @@ function makeGolem() {
   };
   new GLTFLoader().load('models/golem.glb', (gltf) => {
     try {
-      bindGltfModel(g, gltf, 2.75, { raw: true });
+      bindGltfModel(g, gltf, 3.8, { raw: true });
       if (!gltfCache['golem_ok']) {
         gltfCache['golem_ok'] = true;
         console.log('[modelos] golem.glb OK');
@@ -1570,12 +1576,6 @@ function makeSlimeKing() {
   // corpo cubico translucido (o idle anim escala com base 1.15/0.9/1.15)
   const body = new THREE.Mesh(new THREE.BoxGeometry(2.5, 2.35, 2.5), mBody);
   body.position.y = 1.25;
-  // blocos de gosma nos cantos (silhueta de slime voxel)
-  [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
-    const blob = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.7, 0.75), mBody);
-    blob.position.set(sx * 1.0, -0.85, sz * 1.0);
-    body.add(blob);
-  });
   // nucleo vermelho pulsante dentro da gelatina
   const core = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.62, 0.62), mGlow(0xff3b2f));
   core.position.set(0, 0.15, 0.55);
@@ -1641,15 +1641,9 @@ function makeSlimeKing() {
   stuck.rotation.set(0.5, 0, 2.6);
   body.add(stuck);
 
-  // gosma escorrendo na base (pulsam no idle)
+  // drips removidos (o dono achou que pareciam "cocozinhos"); lista vazia
+  // mantida por compatibilidade com o idle que pulsa userData.drips
   const drips = [];
-  for (let i = 0; i < 4; i++) {
-    const drip = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.42, 0.3), mGoo);
-    drip.position.set(Math.sin(i * 2.4) * 1.35, 0.21, Math.cos(i * 2.4) * 1.35);
-    drip.scale.y = 1.5;
-    g.add(drip);
-    drips.push(drip);
-  }
 
   g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   g.userData.body = body;
@@ -1926,7 +1920,7 @@ function makeTroll() {
   };
   new GLTFLoader().load('models/cyclop.glb', (gltf) => {
     try {
-      bindGltfModel(g, gltf, 2.8, { raw: true });
+      bindGltfModel(g, gltf, 4.1, { raw: true });
       if (!gltfCache['cyclop_ok']) {
         gltfCache['cyclop_ok'] = true;
         console.log('[modelos] cyclop.glb OK');
@@ -1945,7 +1939,9 @@ function terrainY(x, z) {
   const n = vnoise(x * 0.14, z * 0.14);
   const pd = pathFactor(x, z);
   const dp = Math.hypot(x - POND.x, z - POND.z);
-  return n * 0.35 * (1 - pd) * (dp > POND.r ? 1 : 0.15);
+  const da = Math.hypot(x - ARENA.x, z - ARENA.z);
+  const flat = da < 17 ? Math.max(0, (da - 6) / 11) : 1; // arena achatada (mesmo fator do buildGround)
+  return n * 0.35 * (1 - pd) * (dp > POND.r ? 1 : 0.15) * flat;
 }
 
 let water = null;
@@ -1975,13 +1971,16 @@ function buildGround() {
     if (dr < 20) tmp.lerp(new THREE.Color(0x8f8a7c), 0.4 * (1 - dr / 20));
     const pd = pathFactor(x, z);
     if (pd > 0) tmp.lerp(cPath, pd * 0.9);
+    const da = Math.hypot(x - ARENA.x, z - ARENA.z);
+    if (da < 17) tmp.lerp(new THREE.Color(0x6b7d9e), Math.min(1, (17 - da) / 5));
     const dp = Math.hypot(x - POND.x, z - POND.z);
     if (dp < POND.r + 1.6) {
       if (dp < POND.r - 0.4) tmp.copy(cBed);
       else tmp.lerp(cSand, 0.85);
     }
     colors[i * 3] = tmp.r; colors[i * 3 + 1] = tmp.g; colors[i * 3 + 2] = tmp.b;
-    pos.setY(i, n * 0.35 * (1 - pd) * (dp > POND.r ? 1 : 0.15));
+    const flat = da < 17 ? Math.max(0, (da - 6) / 11) : 1;
+    pos.setY(i, n * 0.35 * (1 - pd) * (dp > POND.r ? 1 : 0.15) * flat);
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.computeVertexNormals();
@@ -2021,16 +2020,31 @@ function treeSpotOk(x, z) {
 }
 
 function buildTrees() {
-  const pines = [], leafy = [];
+  // ARVORES GLB do dono (Kay Kit): 4 variantes mergeadas por material (poucos draw calls)
+  // + vento nas copas. Arvores antigas de cones REMOVIDAS.
+  const spots = [];
   let tries = 0;
-  while (pines.length + leafy.length < 700 && tries < 11000) {
+  while (spots.length < 340 && tries < 22000) {
     tries++;
     const x = rand(-500, 500), z = rand(-500, 500);
     if (!treeSpotOk(x, z)) continue;
     const inForest = Math.max(Math.abs(x - DEEPFOREST.x) / DEEPFOREST.rx, Math.abs(z - DEEPFOREST.z) / DEEPFOREST.rz) < 1;
-    if (inForest || Math.random() < 0.45) pines.push([x, z, rand(1.05, 1.75)]);
-    else leafy.push([x, z, rand(1.05, 1.6)]);
+    spots.push([x, z, inForest]);
+    colliders.push({ x, z, r: 0.5 });
   }
+  const norm = [], oak = [], twisted = [], dead = [];
+  spots.forEach(([x, z, inForest], i) => {
+    const rotY = hash(x, z) * 6.28;
+    if (inForest && i % 4 === 0) twisted.push([x, z, rand(0.42, 0.58), rotY]);
+    else if (inForest && i % 7 === 0) dead.push([x, z, rand(0.45, 0.62), rotY]);
+    else if (i % 2 === 0) norm.push([x, z, rand(0.55, 0.85), rotY]);
+    else oak.push([x, z, rand(0.55, 0.85), rotY]);
+  });
+  scatterGltf('models/tree1.glb', norm, { wind: 0.022, sink: 0.12 });
+  scatterGltf('models/tree2.glb', oak, { wind: 0.022, sink: 0.12 });
+  scatterGltf('models/tree3.glb', twisted, { wind: 0.026, sink: 0.1 });
+  scatterGltf('models/deadtree.glb', dead, { wind: 0.014, sink: 0.1 });
+  return;
   const trunkG = new THREE.CylinderGeometry(0.24, 0.4, 1.9, 8);
   trunkG.translate(0, 0.95, 0);
   const trunkM = mat(0x7a5230, { map: TEX.bark });
@@ -2038,6 +2052,7 @@ function buildTrees() {
   const pineMats = [mat(0x2f6b34, { map: TEX.leaf }), mat(0x3a7d3e, { map: TEX.leaf }), mat(0x2a5f30, { map: TEX.leaf })];
   const clumpG = new THREE.IcosahedronGeometry(1.1, 1);
   const leafMats = [mat(0x4e9440, { map: TEX.leaf }), mat(0x5aa348, { map: TEX.leaf }), mat(0x3f8238, { map: TEX.leaf })];
+  if (false) {
   const trunks = new THREE.InstancedMesh(trunkG, trunkM, pines.length + leafy.length);
   const pineLayers = pineMats.map((m) => new THREE.InstancedMesh(layerG, m, Math.max(1, pines.length)));
   const leafClumps = leafMats.map((m) => new THREE.InstancedMesh(clumpG, m, Math.max(1, leafy.length)));
@@ -2072,9 +2087,49 @@ function buildTrees() {
   pineLayers.forEach((m) => (m.count = pines.length));
   leafClumps.forEach((m) => (m.count = leafy.length));
   [trunks, ...pineLayers, ...leafClumps].forEach((m) => { m.castShadow = true; m.receiveShadow = true; scene.add(m); });
+  }
 }
 
 function buildGrassAndRocks() {
+  const grassOk2 = (x, z) => pathFactor(x, z) <= 0.25
+    && Math.hypot(x - POND.x, z - POND.z) >= POND.r + 1
+    && Math.hypot(x - ARENA.x, z - ARENA.z) >= 19
+    && Math.hypot(x - VILLAGE.x, z - VILLAGE.z) >= VILLAGE.r - 6;
+  // VEGETACAO GLB do dono: grama real, grama alta, arbustos, fernas, pedras.
+  // Tudo mergeado por material (pouquissimos draw calls) e com vento.
+  // (os tufos de plano e dodecaedros antigos foram REMOVIDOS)
+  const grassSpots = [], tallSpots = [], bushSpots = [], bushFSpots = [], fernSpots = [], rockSpots = [], pebbleSpots = [];
+  {
+    let tries = 0;
+    while (grassSpots.length < 4600 && tries < 90000) {
+      tries++;
+      const x = rand(-500, 500), z = rand(-500, 500);
+      if (!grassOk2(x, z)) continue;
+      const rotY = hash(x, z) * 6.28;
+      // tufos: um monte de grama junta
+      for (let j = 0; j < 3 && grassSpots.length < 4600; j++) {
+        const bx = x + rand(-1.2, 1.2), bz = z + rand(-1.2, 1.2);
+        if (!grassOk2(bx, bz)) continue;
+        grassSpots.push([bx, bz, rand(0.8, 1.5), rotY]);
+      }
+      const r = Math.random();
+      if (r < 0.16) tallSpots.push([x + rand(-2, 2), z + rand(-2, 2), rand(0.7, 1.2), rand(0, 6.28)]);
+      else if (r < 0.26) (r < 0.21 ? bushSpots : bushFSpots).push([x + rand(-3, 3), z + rand(-3, 3), rand(0.8, 1.6), rand(0, 6.28)]);
+      else if (r < 0.38) fernSpots.push([x + rand(-2.5, 2.5), z + rand(-2.5, 2.5), rand(0.16, 0.3), rand(0, 6.28)]);
+      else if (r < 0.46) rockSpots.push([x + rand(-3, 3), z + rand(-3, 3), rand(0.5, 1.15), rand(0, 6.28)]);
+      else if (r < 0.58) pebbleSpots.push([x + rand(-1.5, 1.5), z + rand(-1.5, 1.5), rand(0.8, 1.8), rand(0, 6.28)]);
+    }
+  }
+  rockSpots.forEach(([x, z]) => { if (Math.hypot(x - SPAWN.x, z - SPAWN.z) > 4) colliders.push({ x, z, r: 1.1 }); });
+  scatterGltf('models/grass.glb', grassSpots, { wind: 0.05, sink: 0.04, shadow: false });
+  scatterGltf('models/tallgrass.glb', tallSpots, { wind: 0.06, sink: 0.04, shadow: false });
+  scatterGltf('models/bush.glb', bushSpots, { wind: 0.03, sink: 0.1 });
+  scatterGltf('models/bush_flowers.glb', bushFSpots, { wind: 0.03, sink: 0.1 });
+  scatterGltf('models/fern.glb', fernSpots, { wind: 0.05, sink: 0.06, shadow: false });
+  scatterGltf('models/rock_big.glb', rockSpots, { sink: 0.12 });
+  scatterGltf('models/pebble.glb', pebbleSpots, { sink: 0.05, shadow: false });
+
+  if (false) {
   // grama de verdade (estilo Minecraft): 2 planos cruzados com textura alpha + vento
   const tuftG = (() => {
     const p1 = new THREE.PlaneGeometry(0.9, 0.9);
@@ -2097,6 +2152,7 @@ function buildGrassAndRocks() {
   const dummy = new THREE.Object3D();
   let ti = 0, guard = 0;
   const TUFT_N = 12000;
+  const grassOk2 = (x, z) => grassOk(x, z);
   const grassOk = (x, z) => pathFactor(x, z) <= 0.25
     && Math.hypot(x - POND.x, z - POND.z) >= POND.r + 1
     && Math.hypot(x - ARENA.x, z - ARENA.z) >= 19
@@ -2122,26 +2178,11 @@ function buildGrassAndRocks() {
   }
   tufts.count = ti;
   if (tufts.instanceColor) tufts.instanceColor.needsUpdate = true;
-  for (let i = 0; i < 400; i++) {
-    let x = 0, z = 0, ok = false, g2 = 0;
-    while (!ok && g2 < 60) {
-      g2++;
-      x = rand(-500, 500); z = rand(-500, 500);
-      ok = pathFactor(x, z) < 0.15 && Math.hypot(x - POND.x, z - POND.z) > POND.r + 2 && Math.hypot(x - ARENA.x, z - ARENA.z) > 19;
-    }
-    const rsx = rand(0.7, 1.7), rsy = rand(0.55, 1.2), rsz = rand(0.7, 1.7);
-    dummy.position.set(x, 0.3, z);
-    dummy.scale.set(rsx, rsy, rsz);
-    dummy.rotation.set(hash(x, z) * 3, hash(z, x) * 6.28, 0);
-    dummy.updateMatrix();
-    rocks.setMatrixAt(i, dummy.matrix);
-    // colisao proporcional ao tamanho da pedra desenhada
-    if (Math.hypot(x - SPAWN.x, z - SPAWN.z) > 4) colliders.push({ x, z, r: 0.62 * Math.max(rsx, rsz) });
-  }
   tufts.receiveShadow = true;
-  rocks.castShadow = true; rocks.receiveShadow = true;
-  scene.add(tufts, rocks);
+  scene.add(tufts);
+  }
 
+  const dummy = new THREE.Object3D(); // usado pelas flores/arbustos abaixo
   const flowerG = new THREE.SphereGeometry(0.09, 6, 5);
   const flowers = new THREE.InstancedMesh(flowerG, new THREE.MeshLambertMaterial({ color: 0xffffff }), 1200);
   const palette = [0xffffff, 0xffd76a, 0xff8ab0, 0xff5a5a, 0xb08aff].map((c) => new THREE.Color(c));
@@ -2186,7 +2227,10 @@ function buildGrassAndRocks() {
   scene.add(bushes);
 }
 
-function makeHouse(x, z, rotY) {
+function makeHouse(x, z, rotY, variant = 0) {
+  // CASAS GLB do dono (Kay Kit): 2 variantes grandes alternadas.
+  placeGltf(variant === 0 ? 'models/house1.glb' : 'models/house2.glb', x, z, 7.0, rotY, { collide: true, camBlocker: true });
+  if (true) {
   const g = new THREE.Group();
   const walls = new THREE.Mesh(new THREE.BoxGeometry(6, 3, 5), mat(0xe8dcc0, { map: TEX.wall }));
   walls.position.y = 1.5;
@@ -2242,6 +2286,7 @@ function makeHouse(x, z, rotY) {
   scene.add(g);
   colliders.push({ x, z, hw: 4.7, hd: 3.95, rot: rotY });
   camBlockers.push(g);
+  }
 }
 
 function buildRuins() {
@@ -2299,7 +2344,7 @@ function buildArena() {
     const a = (i / (inner ? 8 : 6)) * Math.PI * 2 + (inner ? 0 : 0.5);
     const r = inner ? 14.2 : 16.4;
     const c = new THREE.Mesh(new THREE.OctahedronGeometry(inner ? rand(0.5, 0.9) : rand(0.9, 1.5), 0), inner ? crystalM : crystalM2);
-    const baseY = rand(0.6, 1.8);
+    const baseY = rand(1.1, 2.1);
     c.position.set(Math.cos(a) * r, baseY, Math.sin(a) * r);
     c.rotation.y = rand(0, 3);
     c.scale.y = rand(1.2, 2.0);
@@ -2516,7 +2561,9 @@ function buildProps() {
   const spots = [[8, 74], [14, 70], [-13, 76], [-19, 72]];
   spots.forEach(([x, z], i) => {
     if (i < 2) {
+      placeGltf('models/barrel.glb', x, z, 1.05, hash(x, z) * 6.28, { r: 0.6 });
       const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.38, 0.95, 10), woodM);
+      barrel.visible = false;
       barrel.position.set(x, 0.48, z);
       barrel.castShadow = true;
       const ringT = new THREE.TorusGeometry(0.42, 0.035, 6, 14);
@@ -2524,7 +2571,9 @@ function buildProps() {
       const r2 = new THREE.Mesh(ringT, darkM); r2.rotation.x = Math.PI / 2; r2.position.set(x, 0.72, z);
       scene.add(barrel, r1, r2);
     } else {
+      placeGltf('models/crate.glb', x, z, 0.95, hash(x, z) * 6.28, { r: 0.6 });
       const crate = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.85, 0.85), woodM);
+      crate.visible = false;
       crate.position.set(x, 0.43, z);
       crate.rotation.y = hash(x, z) * 1.2;
       crate.castShadow = true;
@@ -2677,6 +2726,9 @@ function buildFarm() {
 }
 
 function buildGraveyard() {
+  // CEMITERIO ANTIGO REMOVIDO (pedido do dono: lapides/cripta estranhas sem utilidade).
+  // A area virou um clareira tranquila; o bau que existia aqui continua no lugar.
+  return;
   const g = new THREE.Group();
   const stoneM = mat(0x8f8d88);
   const stoneD = mat(0x6f6d68);
@@ -3479,6 +3531,129 @@ function loadGltfCached(url) {
   if (!gltfCache[url]) gltfCache[url] = new Promise((res, rej) => new GLTFLoader().load(url, res, undefined, rej));
   return gltfCache[url];
 }
+
+// ---------- Props GLB do dono (casas, arvores, pedras, grama) ----------
+let scatterSeq = 0;
+// Converte atributos interleaved em normais (mergeGeometries exige consistencia)
+function deinterleaveGeo(geo) {
+  for (const key of Object.keys(geo.attributes)) {
+    const a = geo.attributes[key];
+    if (a.isInterleavedBufferAttribute) {
+      const arr = new Float32Array(geo.attributes.position.count * a.itemSize);
+      for (let i = 0; i < geo.attributes.position.count; i++) {
+        for (let k = 0; k < a.itemSize; k++) arr[i * a.itemSize + k] = a.getComponent(i, k);
+      }
+      geo.setAttribute(key, new THREE.BufferAttribute(arr, a.itemSize));
+    }
+  }
+  return geo;
+}
+// Espalha um GLB estatico em N posicoes, mergeando tudo em 1 mesh por material.
+// placements: [x, z, escala, rotY]. opts: {wind, sink, shadow, noTint}
+async function scatterGltf(url, placements, opts = {}) {
+  const tag = url + '|scatter|' + (scatterSeq++);
+  const done = (async () => {
+    try {
+      const gltf = await loadGltfCached(url);
+      const src = gltf.scene;
+      src.updateMatrixWorld(true);
+      const srcBox = new THREE.Box3().setFromObject(src);
+      const baseParts = [];
+      src.traverse((o) => {
+        if (!o.isMesh || !o.geometry) return;
+        const g = deinterleaveGeo(o.geometry.clone());
+        g.applyMatrix4(o.matrixWorld);
+        if (!g.attributes.normal) g.computeVertexNormals();
+        baseParts.push({ geo: g, mat: o.material });
+      });
+      if (!baseParts.length) return;
+      const groups = new Map();
+      for (const [x, z, sc, rotY] of placements) {
+        const y = terrainY(x, z) - (opts.sink || 0) * sc - Math.max(0, -srcBox.min.y) * sc * 0.4;
+        const m = new THREE.Matrix4().compose(
+          new THREE.Vector3(x, y, z),
+          new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rotY || 0),
+          new THREE.Vector3(sc, sc, sc)
+        );
+        for (const bp of baseParts) {
+          const g = bp.geo.clone();
+          g.applyMatrix4(m);
+          if (!groups.has(bp.mat.uuid)) groups.set(bp.mat.uuid, { mat: bp.mat, geos: [] });
+          groups.get(bp.mat.uuid).geos.push(g);
+        }
+      }
+      const out = new THREE.Group();
+      for (const [, grp] of groups) {
+        try {
+          const merged = mergeGeometries(grp.geos, false);
+          if (!merged) continue;
+          if (opts.wind) addWind(grp.mat, opts.wind);
+          const mesh = new THREE.Mesh(merged, grp.mat);
+          mesh.castShadow = opts.shadow !== false;
+          mesh.receiveShadow = true;
+          out.add(mesh);
+        } catch (e) { console.error('[props] merge falhou', url, e); }
+      }
+      scene.add(out);
+    } catch (e) { console.error('[props] scatter falhou', url, e); }
+  })();
+  gltfCache[tag] = done; // tela de carregamento espera o merge terminar
+  return done;
+}
+// Coloca UM GLB estatico (casa, moinho etc.) com escala por altura alvo.
+async function placeGltf(url, x, z, targetH, rotY = 0, opts = {}) {
+  try {
+    const gltf = await loadGltfCached(url);
+    const m = gltf.scene;
+    const box = new THREE.Box3().setFromObject(m);
+    const size = new THREE.Vector3(); box.getSize(size);
+    const sc = targetH / Math.max(size.y, 0.001);
+    const holder = new THREE.Group();
+    m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    m.scale.setScalar(sc);
+    m.position.y = -box.min.y * sc;
+    holder.add(m);
+    holder.position.set(x, terrainY(x, z), z);
+    holder.rotation.y = rotY;
+    scene.add(holder);
+    if (opts.camBlocker) camBlockers.push(holder);
+    if (opts.collide) colliders.push({ x, z, hw: size.x * sc * 0.55, hd: size.z * sc * 0.55, rot: rotY });
+    else if (opts.r) colliders.push({ x, z, r: opts.r });
+    return holder;
+  } catch (e) { console.error('[props] place falhou', url, e); }
+  return null;
+}
+// Props e construcoes dos packs 3D (Kay Kit) + Mago NPC
+function buildPropsGlb() {
+  placeGltf('models/bell_tower.glb', VILLAGE.x + 13, VILLAGE.z + 2, 10, 0.4, { r: 2.2 });
+  placeGltf('models/inn.glb', VILLAGE.x - 24, VILLAGE.z + 14, 8.0, 2.4, { collide: true, camBlocker: true });
+  placeGltf('models/barracks.glb', VILLAGE.x + 18, VILLAGE.z - 12, 6.5, -2.2, { collide: true });
+  placeGltf('models/market.glb', VILLAGE.x + 5, VILLAGE.z + 10, 2.6, 0.3, { r: 0.8 });
+  placeGltf('models/market.glb', VILLAGE.x - 5, VILLAGE.z + 12, 2.6, -0.5, { r: 0.8 });
+  placeGltf('models/bench.glb', VILLAGE.x + 3, VILLAGE.z + 6, 0.75, 1.2, { r: 0.4 });
+  placeGltf('models/bench.glb', VILLAGE.x - 4, VILLAGE.z + 5, 0.75, -2.0, { r: 0.4 });
+  placeGltf('models/cart.glb', FARM.x + 8, FARM.z + 13, 1.6, 0.8, { r: 0.7 });
+  placeGltf('models/mill.glb', FARM.x + 17, FARM.z - 9, 9.5, 0.5, { collide: true, camBlocker: true });
+  placeGltf('models/stable.glb', FARM.x - 19, FARM.z + 5, 6.0, 1.6, { collide: true, camBlocker: true });
+  placeGltf('models/sawmill.glb', MINE.x - 14, MINE.z + 10, 6.0, 2.6, { collide: true });
+  placeGltf('models/gazebo.glb', POND.x + POND.r + 5, POND.z + 4, 3.6, 0.8, { r: 1.2 });
+  placeGltf('models/house3.glb', RUINS.x + 5, RUINS.z - 4, 3.4, 0.7, { collide: true });
+  // Mago Eldrin (NPC pra uso futuro): estatico, interativo na vila
+  placeGltf('models/mage.glb', VILLAGE.x + 3, VILLAGE.z + 3, 1.85, 2.6, {}).then((holder) => {
+    if (!holder) return;
+    const npc = {
+      name: 'Mago Eldrin',
+      model: holder,
+      talk: () => openDialog('Mago Eldrin', [
+        'Hmm... sinto uma magia antiga em ti, jovem.',
+        'Em breve terei feitiços novos pra te ensinar...',
+        'Volte mais tarde, o quanto antes. Aehuehue.',
+      ]),
+    };
+    interactables.push({ kind: 'npc', npc, x: VILLAGE.x + 3, z: VILLAGE.z + 3, label: 'Falar com o Mago', r: 2.6 });
+  });
+}
+
 function buildSwordModel() {
   const sw = new THREE.Group();
   const mM = new THREE.MeshLambertMaterial({ color: 0xc8ccd4 });
@@ -3850,7 +4025,7 @@ function drawMinimap() {
   mmCtx.fillStyle = '#d8b35a';
   [FARM, CAMP, MINE].forEach((p) => mmCtx.fillRect(cx(p.x) - 2, cz(p.z) - 2, 4, 4));
   mmCtx.fillStyle = '#9a958c';
-  [GRAVEYARD, TOWER].forEach((p) => mmCtx.fillRect(cx(p.x) - 2, cz(p.z) - 2, 4, 4));
+  [TOWER].forEach((p) => mmCtx.fillRect(cx(p.x) - 2, cz(p.z) - 2, 4, 4));
   mmCtx.fillStyle = '#e8dcc0';
   for (const [hx, hz] of houseSpots) mmCtx.fillRect(cx(hx) - 3, cz(hz) - 3, 6, 6);
   mmCtx.fillStyle = '#ffd76a';
@@ -3903,7 +4078,7 @@ function drawBigmap() {
   c.fillStyle = '#d8b35a';
   [FARM, CAMP, MINE].forEach((pt) => c.fillRect(cx(pt.x) - 5, cz(pt.z) - 5, 10, 10));
   c.fillStyle = '#9a958c';
-  [GRAVEYARD, TOWER].forEach((pt) => c.fillRect(cx(pt.x) - 5, cz(pt.z) - 5, 10, 10));
+  [TOWER].forEach((pt) => c.fillRect(cx(pt.x) - 5, cz(pt.z) - 5, 10, 10));
   c.fillStyle = '#e8dcc0';
   for (const [hx, hz] of houseSpots) c.fillRect(cx(hx) - 5, cz(hz) - 5, 10, 10);
   c.fillStyle = '#ffd76a';
@@ -4410,6 +4585,9 @@ function updateBattleIdle() {
   const t = performance.now() * 0.001;
   const model = battle.enemyModel;
   const type = battle.enemyType;
+  if (model.userData.gltfCur && /attack|roar/i.test(model.userData.gltfCur.name) && model.userData.gltfCur.action.paused) {
+    setGltfClip(model, /idle/i);
+  }
   if (!battle.busy && ['golem', 'kraken', 'slimeking', 'troll', 'lich', 'spider', 'dragon'].includes(type) && t > battleChipAt) {
     battleChipAt = t + rand(1.0, 2.4);
     const chipSpec = {
@@ -4774,6 +4952,17 @@ function makeBoltMesh() {
   return g;
 }
 
+// Pool de PointLights pros FX de batalha: criar luz nova em tempo real
+// recompila shaders e congela o frame (o "travao" da bola de fogo). Com o
+// pool, as luzes ja existem na cena e so trocamos cor/intensidade.
+const fxLights = [0, 1].map(() => { const l = new THREE.PointLight(0xffffff, 0, 24); scene.add(l); return l; });
+let fxLightIdx = 0;
+function takeFxLight(color, intensity, dist) {
+  const l = fxLights[fxLightIdx++ % 2];
+  l.color.setHex(color); l.intensity = intensity; l.distance = dist;
+  return l;
+}
+
 async function castFireball() {
   const castBones = await castPose(playerModel, { UpperArm_R: { x: -1.45, z: -0.25 }, LowerArm_R: { x: -0.35 } });
   const castHand = gltfBone(playerModel, 'Hand_R');
@@ -4796,8 +4985,8 @@ async function castFireball() {
     })
   );
   orb.add(halo);
-  const light = new THREE.PointLight(0xff6622, 0, 22);
-  scene.add(orb, light);
+  const light = takeFxLight(0xff6622, 0, 22);
+  scene.add(orb);
   sfx.fire();
   await tween(0.5, (k) => {
     orb.position.copy(from);
@@ -4846,7 +5035,7 @@ async function castFireball() {
   }).then(() => scene.remove(ring));
   light.position.copy(to);
   light.intensity = 70;
-  tween(0.55, (k) => (light.intensity = 70 * (1 - k))).then(() => scene.remove(light));
+  tween(0.55, (k) => (light.intensity = 70 * (1 - k))).then(() => (light.intensity = 0));
   addShake(1.0);
   sfx.crit();
   const dmg = calcDamage(effAtk() + 4, battle.enemy.def, 1.6);
@@ -4862,19 +5051,27 @@ async function castFireball() {
 async function castBolt() {
   const castBones = await castPose(playerModel, { UpperArm_R: { x: -2.6 } });
   const to = battle.enemyModel.position.clone().add(new THREE.Vector3(0, 1.5, 0));
-  const bolt = makeBoltMesh();
-  bolt.position.set(to.x, 0.4, to.z);
-  const light = new THREE.PointLight(0x88bbff, 55, 26);
+  const light = takeFxLight(0x88bbff, 0, 26);
   light.position.set(to.x, 4, to.z);
-  scene.add(bolt, light);
   sfx.crit();
-  for (let i = 0; i < 3; i++) {
-    bolt.visible = i % 2 === 0;
-    spawnBurst(to, { count: 14, color: 0x88bbff, speed: 5, size: 0.3, life: 0.4, gravity: 2 });
+  // 4 raios de verdade, em posicoes variadas ao redor do inimigo
+  for (let b = 0; b < 4; b++) {
+    const bx = to.x + rand(-1.1, 1.1), bz = to.z + rand(-1.1, 1.1);
+    const bolt = makeBoltMesh();
+    bolt.position.set(bx, 0.4, bz);
+    scene.add(bolt);
+    for (let f = 0; f < 3; f++) {
+      bolt.visible = f % 2 === 0;
+      light.intensity = f % 2 ? 25 : 60;
+      addShake(0.28);
+      await sleep(55);
+    }
+    bolt.visible = true;
+    spawnBurst(new THREE.Vector3(bx, 1, bz), { count: 16, color: 0x88bbff, speed: 5, size: 0.3, life: 0.4, gravity: 2 });
     addShake(0.35);
     await sleep(70);
+    scene.remove(bolt);
   }
-  bolt.visible = true;
   const ring = new THREE.Mesh(
     new THREE.RingGeometry(0.3, 0.55, 30),
     new THREE.MeshBasicMaterial({
@@ -4889,8 +5086,6 @@ async function castBolt() {
     ring.scale.setScalar(1 + k * 7);
     ring.material.opacity = 0.85 * (1 - k);
   }).then(() => scene.remove(ring));
-  await sleep(140);
-  scene.remove(bolt);
   spawnBurst(new THREE.Vector3(to.x, 0.4, to.z), { count: 20, color: 0xbfdcff, speed: 5, size: 0.28, life: 0.5, gravity: 5 });
   const dmg = calcDamage(effAtk() + 5, battle.enemy.def, 2.4);
   battle.enemy.hp -= dmg;
@@ -4900,7 +5095,7 @@ async function castBolt() {
   updateEnemyBar();
   addShake(0.5);
   await tween(0.4, (k) => (light.intensity = 55 * (1 - k)));
-  scene.remove(light);
+  light.intensity = 0;
   await sleep(500);
   if (castBones) await castRestore(playerModel, castBones);
 }
@@ -4910,17 +5105,17 @@ async function castIce() {
   const castBones = await castPose(playerModel, { UpperArm_R: { x: -1.55 } });
   setBattleMsg('Estacas de gelo despencam sobre o inimigo!');
   const to = battle.enemyModel.position;
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 7; i++) {
     const shard = new THREE.Mesh(
-      new THREE.ConeGeometry(0.28, 1.5, 6),
+      new THREE.ConeGeometry(0.34, 1.6, 6),
       new THREE.MeshStandardMaterial({ color: 0xbfe8ff, emissive: 0x66c8ff, emissiveIntensity: 0.6, roughness: 0.2 })
     );
-    const tx = to.x + rand(-0.9, 0.9), tz = to.z + rand(-0.9, 0.9);
+    const tx = to.x + rand(-1.3, 1.3), tz = to.z + rand(-1.3, 1.3);
     shard.position.set(tx, 6, tz);
     shard.rotation.z = rand(-0.2, 0.2);
     scene.add(shard);
     sfx.fire();
-    await tween(0.16, (k) => { shard.position.y = 6 * (1 - k) + 0.4 * k; });
+    await tween(0.13, (k) => { shard.position.y = 6 * (1 - k) + 0.4 * k; });
     scene.remove(shard);
     spawnBurst(new THREE.Vector3(tx, 1, tz), { count: 18, color: 0xbfe8ff, speed: 4, size: 0.32, life: 0.5, gravity: 5 });
     addShake(0.4);
@@ -4941,17 +5136,16 @@ async function castStorm() {
   const castBones = await castPose(playerModel, { UpperArm_R: { x: -2.6 }, UpperArm_L: { x: -2.6 } });
   setBattleMsg('Uma tempestade de raios cai do céu!');
   const to = battle.enemyModel.position;
-  const light = new THREE.PointLight(0xaaddff, 70, 30);
+  const light = takeFxLight(0xaaddff, 70, 30);
   light.position.set(to.x, 6, to.z);
-  scene.add(light);
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 9; i++) {
     const bolt = makeBoltMesh();
-    bolt.position.set(to.x + rand(-1.2, 1.2), 0.4, to.z + rand(-1.2, 1.2));
+    bolt.position.set(to.x + rand(-1.7, 1.7), 0.4, to.z + rand(-1.7, 1.7));
     scene.add(bolt);
     spawnBurst(bolt.position.clone().setY(1), { count: 14, color: 0xaaddff, speed: 5, size: 0.3, life: 0.4, gravity: 2 });
     addShake(0.4);
     sfx.crit();
-    await sleep(110);
+    await sleep(80);
     scene.remove(bolt);
   }
   const dmg = Math.round(calcDamage(effAtk() + 5, battle.enemy.def, 2.5));
@@ -4962,7 +5156,7 @@ async function castStorm() {
   updateEnemyBar();
   addShake(0.7);
   await tween(0.4, (k) => (light.intensity = 70 * (1 - k)));
-  scene.remove(light);
+  light.intensity = 0;
   await sleep(500);
   if (castBones) await castRestore(playerModel, castBones);
 }
@@ -4985,7 +5179,7 @@ async function useSkill(s) {
       new THREE.SphereGeometry(0.32, 12, 10),
       new THREE.MeshBasicMaterial({ color: 0x66ff8a, transparent: true, opacity: 0.65, blending: THREE.AdditiveBlending, depthWrite: false })
     );
-    const glowLight = new THREE.PointLight(0x50ff70, 0, 10);
+    const glowLight = takeFxLight(0x50ff70, 0, 10);
     glow.position.copy(glowPos);
     glowLight.position.copy(glowPos).add(new THREE.Vector3(0, 0.2, 0));
     scene.add(glow, glowLight);
@@ -4993,7 +5187,7 @@ async function useSkill(s) {
       glow.scale.setScalar(0.6 + Math.sin(k * Math.PI) * 0.9);
       glow.material.opacity = 0.65 * Math.sin(k * Math.PI);
       glowLight.intensity = Math.sin(k * Math.PI) * 14;
-    }).then(() => { scene.remove(glow); scene.remove(glowLight); });
+    }).then(() => { scene.remove(glow); glowLight.intensity = 0; });
     spawnBurst(playerModel.position.clone().add(new THREE.Vector3(0, 1.1, 0)), {
       count: 26, color: 0x7dff9b, speed: 1.8, size: 0.3, life: 1.0, gravity: -2.5,
     });
@@ -5133,40 +5327,59 @@ async function golemPunch() {
 
 async function golemThrow() {
   const e = battle.enemy;
-  setBattleMsg('O Guardião monta uma rocha no ar e a arremessa!');
-  setGltfClip(battle.enemyModel, /attack/i);
+  setBattleMsg('O Guardião arranca uma rocha do chão e arremessa!');
   const model = battle.enemyModel;
-  const arm = model.userData.limbs ? model.userData.limbs.armR : null;
-  const rockM = new THREE.MeshLambertMaterial({ color: 0x8f8578, flatShading: true });
-  const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.45, 0), rockM);
-  rock.castShadow = true;
   const dir = playerModel.position.clone().sub(model.position).setY(0).normalize();
-  const formPos = model.position.clone().addScaledVector(dir, 1.7).add(new THREE.Vector3(0, 2.5, 0));
-  rock.position.copy(formPos);
-  rock.scale.setScalar(0.05);
-  scene.add(rock);
-  if (arm) tween(0.4, (k) => { arm.rotation.x = -1.5 * easeOut(k); });
-  spawnBurst(formPos, { count: 10, color: 0xb0a898, speed: 2.2, size: 0.22, life: 0.5, gravity: 3 });
-  sfx.select();
-  await tween(0.55, (k) => {
-    rock.scale.setScalar(0.05 + k * 0.95);
-    rock.rotation.set(k * 0.9, k * 1.4, 0);
-    rock.position.y = formPos.y + Math.sin(k * Math.PI) * 0.3;
+  // 1) abaixa e finca o braço na terra
+  const pose = await castPose(model, {
+    Spine: { x: 0.5 }, Arm_R: { x: -0.95, z: -0.35 }, Forearm_R: { x: -0.45 },
   });
+  const formPos = model.position.clone().addScaledVector(dir, 2.0);
+  formPos.y = terrainY(formPos.x, formPos.z) + 0.4;
+  const rockM = new THREE.MeshLambertMaterial({ color: 0x8f8578, flatShading: true });
+  const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.5, 0), rockM);
+  rock.castShadow = true;
+  rock.position.copy(formPos);
+  rock.scale.setScalar(0.06);
+  scene.add(rock);
+  spawnBurst(formPos, { count: 14, color: 0xb0a898, speed: 2.6, size: 0.24, life: 0.5, gravity: 4 });
+  sfx.select();
+  // 2) a rocha cresce enquanto ele a arranca do chão
+  await tween(0.5, (k) => {
+    rock.scale.setScalar(0.06 + k * 0.94);
+    rock.rotation.set(k * 1.1, k * 1.6, 0);
+    rock.position.y = formPos.y + k * 0.9;
+  });
+  if (pose) await castRestore(model, pose);
+  // 3) ergue o braço com a rocha na mão
+  const hand = gltfBone(model, 'Hand_R');
+  const handPos = hand
+    ? hand.getWorldPosition(new THREE.Vector3())
+    : model.position.clone().add(new THREE.Vector3(1.2, 3.4, 0.2));
+  const windup = await castPose(model, {
+    Arm_R: { x: -2.7 }, Forearm_R: { x: -0.7 }, Spine: { x: -0.2 },
+  });
+  const fromRock = rock.position.clone();
+  await tween(0.22, (k) => {
+    rock.position.lerpVectors(fromRock, handPos, k);
+    rock.rotation.y += 0.12;
+  });
+  // 4) swing e solta
+  const armB = gltfBone(model, 'Arm_R');
+  const swingFrom = armB ? armB.rotation.x : -2.7;
+  await tween(0.16, (k) => { if (armB) armB.rotation.x = swingFrom + (0.7 - swingFrom) * easeOut(k); });
   const to = playerModel.position.clone().add(new THREE.Vector3(0, 1.2, 0));
   const arcFrom = rock.position.clone();
-  const ctrl = arcFrom.clone().lerp(to, 0.5).add(new THREE.Vector3(0, 3.2, 0));
-  if (arm) tween(0.16, (k) => { arm.rotation.x = -1.5 + 2.3 * k; });
-  await tween(0.55, (k) => {
+  const ctrl = arcFrom.clone().lerp(to, 0.5).add(new THREE.Vector3(0, 3.4, 0));
+  await tween(0.5, (k) => {
     const a = arcFrom.clone().lerp(ctrl, k);
     const b = ctrl.clone().lerp(to, k);
     rock.position.copy(a.lerp(b, k));
     rock.rotation.x += 0.35;
     rock.rotation.z += 0.2;
   });
-  if (arm) tween(0.4, (k) => { arm.rotation.x = 0.8 * (1 - k); });
-  const ground = playerModel.position.clone().add(new THREE.Vector3(0, 0.3, 0));
   scene.remove(rock);
+  const ground = playerModel.position.clone().add(new THREE.Vector3(0, 0.3, 0));
   spawnBurst(ground, { count: 34, color: 0x9a9084, speed: 6.5, size: 0.45, life: 0.65, gravity: 8 });
   spawnBurst(ground, { count: 14, color: 0x6a6156, speed: 3.4, size: 0.3, life: 0.9, gravity: 9 });
   const ring = new THREE.Mesh(
@@ -5188,6 +5401,87 @@ async function golemThrow() {
   const dmg = Math.round(calcDamage(e.atk, effDef(), 1.2));
   hurtPlayer(dmg);
   popupAt(playerModel.position, '-' + dmg, '#ffb35a');
+  if (windup) await castRestore(model, windup);
+  else setGltfClip(model, /idle/i);
+  await sleep(550);
+}
+
+async function golemCrystal() {
+  const e = battle.enemy;
+  setBattleMsg('O Guardião ergue os braços... cristais convergem!');
+  const model = battle.enemyModel;
+  const poseBones = await castPose(model, {
+    Arm_R: { x: -1.35, z: -0.45 }, Arm_L: { x: -1.35, z: 0.45 },
+    Forearm_R: { x: -0.3 }, Forearm_L: { x: -0.3 },
+  });
+  const dir = playerModel.position.clone().sub(model.position).setY(0).normalize();
+  const focus = model.position.clone().addScaledVector(dir, 2.2).add(new THREE.Vector3(0, 3.2, 0));
+  const crystalM = new THREE.MeshBasicMaterial({ color: 0x7fe3ff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
+  const crystals = [];
+  for (let i = 0; i < 6; i++) {
+    const c = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), crystalM);
+    c.userData.a = (i / 6) * Math.PI * 2;
+    scene.add(c);
+    crystals.push(c);
+  }
+  sfx.select();
+  // espiral convergindo pro ponto de foco
+  await tween(0.6, (k) => {
+    for (const c of crystals) {
+      const a = c.userData.a + k * 5;
+      const r = 2.6 * (1 - k);
+      c.position.set(
+        focus.x + Math.cos(a) * r,
+        focus.y + Math.sin(k * Math.PI) * 1.4 - 0.7,
+        focus.z + Math.sin(a) * r
+      );
+      c.rotation.set(k * 4, a, 0);
+      c.scale.setScalar(0.3 + k * 0.9);
+    }
+    if (Math.random() < 0.5) spawnBurst(focus, { count: 2, color: 0x7fe3ff, speed: 1.6, size: 0.22, life: 0.4, gravity: -1 });
+  });
+  // rajada: feixe de cristal ate o player
+  const to = playerModel.position.clone().add(new THREE.Vector3(0, 1.3, 0));
+  const beamLen = focus.distanceTo(to);
+  const beam = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.34, 0.5, beamLen, 10, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0x9ff0ff, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
+  );
+  beam.position.copy(focus.clone().lerp(to, 0.5));
+  beam.lookAt(to);
+  beam.rotateX(Math.PI / 2);
+  scene.add(beam);
+  const light = takeFxLight(0x7fe3ff, 55, 24);
+  light.position.copy(focus);
+  sfx.crit();
+  await tween(0.32, (k) => {
+    beam.scale.set(1 - k * 0.45, 1, 1 - k * 0.45);
+    beam.material.opacity = 0.75 * (1 - k);
+    light.intensity = 55 * (1 - k);
+    for (const c of crystals) {
+      c.position.lerp(to, 0.22);
+      c.scale.multiplyScalar(0.94);
+    }
+  });
+  scene.remove(beam);
+  crystals.forEach((c) => scene.remove(c));
+  light.intensity = 0;
+  spawnBurst(to, { count: 40, color: 0x7fe3ff, speed: 6, size: 0.34, life: 0.6, gravity: 2 });
+  spawnBurst(to, { count: 18, color: 0xd8f8ff, speed: 3.4, size: 0.26, life: 0.7, gravity: 1 });
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.25, 0.5, 30),
+    new THREE.MeshBasicMaterial({ color: 0x9ff0ff, transparent: true, opacity: 0.8, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.set(to.x, 0.12, to.z);
+  scene.add(ring);
+  tween(0.45, (k) => { ring.scale.setScalar(1 + k * 8); ring.material.opacity = 0.8 * (1 - k); }).then(() => scene.remove(ring));
+  addShake(1.0);
+  const dmg = Math.round(calcDamage(e.atk, effDef(), 1.3));
+  hurtPlayer(dmg);
+  popupAt(playerModel.position, '-' + dmg, '#8fe8ff');
+  if (poseBones) await castRestore(model, poseBones);
+  else setGltfClip(model, /idle/i);
   await sleep(550);
 }
 
@@ -5586,21 +5880,54 @@ async function lichNova() {
 
 async function trollBoulder() {
   const e = battle.enemy;
-  setBattleMsg('O Troll arranca uma rocha das costas e arremessa!');
+  setBattleMsg('O Cíclope abaixa... arranca uma rocha do chão e ARREMESSA!');
   const m = battle.enemyModel;
   const rocks = m.userData.rocks || [];
   const donor = rocks.length ? rocks[0] : null;
   if (donor) donor.visible = false;
+  // 1) agacha pra arrancar a pedra
+  const pose = await castPose(m, {
+    Thigh_R: { x: -0.85 }, Thigh_L: { x: -0.85 }, Shin_R: { x: 0.75 }, Shin_L: { x: 0.75 },
+    Spine: { x: 0.5 }, Arm_R: { x: -0.75, z: -0.3 }, Arm_L: { x: -0.75, z: 0.3 },
+  });
+  const dir = playerModel.position.clone().sub(m.position).setY(0).normalize();
+  const formPos = m.position.clone().addScaledVector(dir, 2.1);
+  formPos.y = terrainY(formPos.x, formPos.z) + 0.5;
   const rockM = new THREE.MeshLambertMaterial({ color: 0x8a8578, flatShading: true });
-  const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.55, 0), rockM);
-  const from = m.position.clone().add(new THREE.Vector3(0, 2.6, 0));
-  rock.position.copy(from);
+  const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.6, 0), rockM);
   rock.castShadow = true;
+  rock.position.copy(formPos);
+  rock.scale.setScalar(0.05);
   scene.add(rock);
-  await tween(0.25, (k) => { rock.position.y = from.y - k * 0.6; });
+  spawnBurst(formPos, { count: 12, color: 0x9a958c, speed: 2.4, size: 0.26, life: 0.5, gravity: 4 });
+  sfx.select();
+  // 2) a pedra cresce nas mãos dele
+  await tween(0.5, (k) => {
+    rock.scale.setScalar(0.05 + k * 0.95);
+    rock.rotation.set(k * 0.9, k * 1.3, 0);
+    rock.position.y = formPos.y + k * 1.1;
+  });
+  if (pose) await castRestore(m, pose);
+  // 3) ergue a pedra acima da cabeça (armado)
+  const hand = gltfBone(m, 'Hand_R');
+  const handPos = hand
+    ? hand.getWorldPosition(new THREE.Vector3())
+    : m.position.clone().add(new THREE.Vector3(1.3, 3.8, 0.2));
+  const windup = await castPose(m, {
+    Arm_R: { x: -2.75 }, Arm_L: { x: -2.75 }, Spine: { x: -0.25 },
+  });
+  const fromRock = rock.position.clone();
+  await tween(0.24, (k) => {
+    rock.position.lerpVectors(fromRock, handPos, k);
+    rock.rotation.y += 0.12;
+  });
+  // 4) swing e solta
+  const armB = gltfBone(m, 'Arm_R');
+  const swingFrom = armB ? armB.rotation.x : -2.75;
+  await tween(0.16, (k) => { if (armB) armB.rotation.x = swingFrom + (0.75 - swingFrom) * easeOut(k); });
   const to = playerModel.position.clone().add(new THREE.Vector3(0, 1.2, 0));
-  const ctrl = from.clone().lerp(to, 0.5).add(new THREE.Vector3(0, 3.4, 0));
   const arcFrom = rock.position.clone();
+  const ctrl = arcFrom.clone().lerp(to, 0.5).add(new THREE.Vector3(0, 3.6, 0));
   await tween(0.55, (k) => {
     const a = arcFrom.clone().lerp(ctrl, k);
     const b = ctrl.clone().lerp(to, k);
@@ -5610,14 +5937,17 @@ async function trollBoulder() {
   });
   scene.remove(rock);
   spawnBurst(to, { count: 30, color: 0x9a9084, speed: 6, size: 0.42, life: 0.6, gravity: 7 });
+  spawnBurst(new THREE.Vector3(to.x, 0.3, to.z), { count: 16, color: 0x6a6156, speed: 3.6, size: 0.3, life: 0.8, gravity: 8 });
   addShake(1.0);
   sfx.crit();
   const dmg = Math.round(calcDamage(e.atk, effDef(), 1.25));
   hurtPlayer(dmg);
   popupAt(playerModel.position, '-' + dmg, '#ffb35a');
-  await sleep(300);
+  if (windup) await castRestore(m, windup);
+  else setGltfClip(m, /idle/i);
+  await sleep(400);
   if (donor) donor.visible = true;
-  await sleep(300);
+  await sleep(250);
 }
 
 async function trollQuake() {
@@ -5670,8 +6000,9 @@ async function enemyTurn() {
     else await krakenCrush();
   } else if (battle.enemyType === 'golem') {
     const roll = Math.random();
-    if (roll < 0.4) await golemPunch();
-    else if (roll < 0.72) await golemThrow();
+    if (roll < 0.3) await golemPunch();
+    else if (roll < 0.55) await golemThrow();
+    else if (roll < 0.8) await golemCrystal();
     else await golemSlam();
   } else if (battle.enemyType === 'slimeking') {
     await slimeSlam();
@@ -6287,7 +6618,7 @@ function updateEntities(dt) {
       m.model.position.z += Math.cos(dir) * speed * dt;
       m.model.rotation.y = dir;
       setGltfClip(m.model, /run|walk/i);
-    } else {
+    } else if (state === 'world') {
       m.timer -= dt;
       if (m.timer <= 0) {
         m.timer = rand(1.5, 4);
@@ -6677,8 +7008,9 @@ buildSignposts();
 buildLanterns();
 buildProps();
 buildFireflies();
-houseSpots.forEach(([hx, hz]) => makeHouse(hx, hz, Math.atan2(-hx, VILLAGE.z - hz)));
+houseSpots.forEach(([hx, hz], hi) => makeHouse(hx, hz, Math.atan2(-hx, VILLAGE.z - hz), hi % 2));
 buildVillageProps();
+buildPropsGlb();
 buildDecor();
 buildRuins();
 buildPOIs();
