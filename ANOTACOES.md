@@ -306,8 +306,20 @@ clique em Novo Jogo. Toda atualizacao precisa passar nele antes do push (copia d
 
 
 ## PENDENTES DO DONO (reportados a noite, prints vem amanha - NAO corrigir sem autorizacao)
-1. Golem e Ciclope INVISIVEIS de novo - e o dono quer MODELAGENS COM ANIMACAO pra eles
- (investigar o bind de novo; possivel regrecao ou cache).
+1. Golem e Ciclope INVISIVEIS de novo - CAUSA RAIZ CONFIRMADA COM TESTE EM NODE (diag com parse
+ real dos GLBs, 3 cenrios):
+   - golem.glb e cyclop.glb salvam skinWeight como Uint16Array NORMALIZED (valores crus 0-65535,
+     ex: 48921 = peso 0.746). player.glb e knight.glb usam Float32Array (0-1 direto).
+   - A GPU entende normalized e desenha certo, mas o computeGltfBox (bbox na CPU pra escalar o
+     modelo) le o valor CRU 48921 como peso -> caixa explode pra 152.000 unidades de altura ->
+     escala final = 2.75/152712 = 0.000018 -> modelo vira um PONTO invisivel. O load NAO falha
+     (por isso o fallback nunca aparece: o bind "funciona").
+   - CORRECAO PROPOSTA (aguarda ok do dono): no computeGltfBox/gltfComp, se attr.normalized,
+     dividir por 65535 (Uint16) ou 255 (Uint8); + trava de sanidade (se size.y > 40, usar
+     setFromObject). Deve deixar golem/ciclope visiveis e escalados (~2.7-2.8) de vez.
+   - Knight/player/graft da armadura NAO sao afetados (float32). Dono tambem quer modelagens com
+     animacao pra eles: os GLBs JA tem clipes Idle/Walk/Run/Attack/Roar/Die (confirmado no parse),
+     entao com o fix de escala as animacoes devem funcionar via setGltfClip.
 2. Espada ainda bugada (posicao/desenho - ver prints de amanha).
 3. Cabeca do player fica MUITO PEQUENA sem capacete (o squire tem cabeca menor q o knight;
  considerar escala da cabeca ou outro modelo).
