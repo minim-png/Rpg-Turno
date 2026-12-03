@@ -952,6 +952,18 @@ function gltfComp(attr, i, k) {
   if (attr.data && attr.data.array) return attr.data.array[i * attr.data.stride + attr.offset + k];
   return attr.array[i * attr.itemSize + k];
 }
+// Peso de skin decodificado: alguns GLBs salvam skinWeight como Uint8/Uint16 NORMALIZADO
+// (valor cru 0-65535). A GPU divide sozinha, mas na CPU precisamos decodificar,
+// senao o bbox explode e o modelo fica com escala ~0 (invisivel).
+function gltfWeight(attr, i, k) {
+  let v = gltfComp(attr, i, k);
+  if (attr.normalized) {
+    const arr = attr.array || (attr.data && attr.data.array);
+    if (arr instanceof Uint16Array) v /= 65535;
+    else if (arr instanceof Uint8Array) v /= 255;
+  }
+  return v;
+}
 function computeGltfBox(root) {
   root.updateMatrixWorld(true);
   const box = new THREE.Box3();
@@ -972,7 +984,7 @@ function computeGltfBox(root) {
       pv.set(pos.getX(i), pos.getY(i), pos.getZ(i), 1).applyMatrix4(bm);
       acc.set(0, 0, 0, 0);
       for (let k = 0; k < 4; k++) {
-        const w = gltfComp(sw, i, k);
+        const w = gltfWeight(sw, i, k);
         if (w <= 0.001) continue;
         const bi = Math.min(gltfComp(si, i, k) | 0, bones.length - 1);
         boneM.multiplyMatrices(bones[bi].matrixWorld, inv[bi]);
@@ -984,6 +996,9 @@ function computeGltfBox(root) {
     }
   });
   if (!found || box.isEmpty()) return new THREE.Box3().setFromObject(root);
+  const chk = new THREE.Vector3();
+  box.getSize(chk);
+  if (Math.max(chk.x, chk.y, chk.z) > 40) return new THREE.Box3().setFromObject(root); // sanidade
   return box;
 }
 
@@ -1542,65 +1557,95 @@ function makeWraith(color = 0x8ad8d8) {
 }
 
 function makeSlimeKing() {
+  // Rei dos Slimes voxel medieval: gelatina escura translucida em CUBO, nucleo vermelho
+  // pulsante, olhos brilhando, coroa de ferro/ouro, ombreiras de armadura e uma espada
+  // antiga fincada no topo. Tudo cubico (estilo Minecraft add-on).
   const g = new THREE.Group();
-  const mBody = new THREE.MeshLambertMaterial({ color: 0x5fbf6e, transparent: true, opacity: 0.82, flatShading: true });
-  const mDark = new THREE.MeshLambertMaterial({ color: 0x3f8f4e, transparent: true, opacity: 0.75, flatShading: true });
-  const mGold = toon(0xe8b23a);
+  const mBody = new THREE.MeshLambertMaterial({ color: 0x2f6b3a, transparent: true, opacity: 0.86, flatShading: true });
+  const mGoo = new THREE.MeshLambertMaterial({ color: 0x1c4226, flatShading: true });
+  const mIron = new THREE.MeshLambertMaterial({ color: 0x4a4f58, flatShading: true });
+  const mGold = toon(0xd8a83a);
+  const mGlow = (c) => new THREE.MeshBasicMaterial({ color: c });
 
-  const body = new THREE.Mesh(new THREE.SphereGeometry(1.5, 14, 12), mBody);
-  body.position.y = 1.15;
-  body.scale.set(1.15, 0.9, 1.15);
-
-  const lip = new THREE.Mesh(new THREE.TorusGeometry(1.35, 0.16, 8, 18), mDark);
-  lip.rotation.x = Math.PI / 2;
-  lip.position.y = -0.85;
-  body.add(lip);
-  const inner = new THREE.Mesh(new THREE.IcosahedronGeometry(0.7, 1), mDark);
-  inner.position.y = 0.35;
-  body.add(inner);
-  const core = new THREE.Mesh(new THREE.IcosahedronGeometry(0.34, 1), new THREE.MeshBasicMaterial({ color: 0xbdf5c8 }));
-  core.position.set(0, 0.25, 1.15);
-  body.add(core);
-
-  const mWhite = new THREE.MeshLambertMaterial({ color: 0xffffff });
-  const mBlack = new THREE.MeshBasicMaterial({ color: 0x1a1a24 });
-  [-1, 1].forEach((s) => {
-    const e = new THREE.Mesh(new THREE.SphereGeometry(0.26, 10, 8), mWhite);
-    e.position.set(0.45 * s, 0.42, 1.02);
-    e.scale.set(1, 1.15, 0.7);
-    body.add(e);
-    const p = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), mBlack);
-    p.position.set(0.45 * s, 0.42, 1.32);
-    body.add(p);
-    const shine = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 6), mWhite);
-    shine.position.set(0.5 * s, 0.52, 1.42);
-    body.add(shine);
+  // corpo cubico translucido (o idle anim escala com base 1.15/0.9/1.15)
+  const body = new THREE.Mesh(new THREE.BoxGeometry(2.5, 2.35, 2.5), mBody);
+  body.position.y = 1.25;
+  // blocos de gosma nos cantos (silhueta de slime voxel)
+  [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
+    const blob = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.7, 0.75), mBody);
+    blob.position.set(sx * 1.0, -0.85, sz * 1.0);
+    body.add(blob);
   });
-  const mouth = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), mBlack);
-  mouth.scale.set(1.5, 0.55, 0.4);
-  mouth.position.set(0, -0.28, 1.32);
-  body.add(mouth);
+  // nucleo vermelho pulsante dentro da gelatina
+  const core = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.62, 0.62), mGlow(0xff3b2f));
+  core.position.set(0, 0.15, 0.55);
+  const coreWire = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.9, 0.9), mGoo);
+  coreWire.visible = false;
+  body.add(core, coreWire);
 
-  const crown = new THREE.Group();
-  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.46, 0.22, 8), mGold);
-  crown.add(band);
+  // rosto medonho: olhos acesos + sobrancelhas bravas + boca larga com dentes
+  [-1, 1].forEach((s) => {
+    const eye = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.16, 0.06), mGlow(0xffb43a));
+    eye.position.set(0.52 * s, 0.42, 1.24);
+    body.add(eye);
+    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.09, 0.07), mGoo);
+    brow.position.set(0.52 * s, 0.66, 1.24);
+    brow.rotation.z = -0.45 * s;
+    body.add(brow);
+  });
+  const mouth = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.22, 0.07), mGlow(0x12080a));
+  mouth.position.set(0, -0.42, 1.24);
+  body.add(mouth);
   for (let i = 0; i < 5; i++) {
-    const a = (i / 5) * Math.PI * 2;
-    const spike = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.3, 4), mGold);
-    spike.position.set(Math.cos(a) * 0.42, 0.25, Math.sin(a) * 0.42);
+    const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.17, 4), new THREE.MeshLambertMaterial({ color: 0xe8e4d8 }));
+    tooth.rotation.x = Math.PI;
+    tooth.position.set(-0.4 + i * 0.2, -0.54, 1.26);
+    body.add(tooth);
+  }
+
+  // coroa medieval: aro octogonal + espinos cubicos + gema vermelha
+  const crown = new THREE.Group();
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.56, 0.24, 8), mIron);
+  crown.add(band);
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+    const spike = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.34, 0.13), mGold);
+    spike.position.set(Math.cos(a) * 0.46, 0.28, Math.sin(a) * 0.46);
+    spike.rotation.y = a;
     crown.add(spike);
   }
-  const jewel = new THREE.Mesh(new THREE.OctahedronGeometry(0.1, 0), new THREE.MeshBasicMaterial({ color: 0x54d8ff }));
-  jewel.position.set(0, 0.3, 0.44);
-  crown.add(jewel);
-  crown.position.y = 1.62;
-  crown.rotation.y = 0.4;
+  const midSpike = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.5, 0.16), mGold);
+  midSpike.position.y = 0.36;
+  const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), mGlow(0xff3b2f));
+  gem.position.set(0, 0.52, 0);
+  crown.add(midSpike, gem);
+  crown.position.y = 1.42;
+  crown.rotation.z = 0.12;
   body.add(crown);
 
+  // ombreiras de armadura cravadas na gelatina (medieval)
+  [-1, 1].forEach((s) => {
+    const pad = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.5, 0.9), mIron);
+    pad.position.set(1.32 * s, 0.72, -0.1);
+    pad.rotation.z = -0.28 * s;
+    body.add(pad);
+    const rivet = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1), mGold);
+    rivet.position.set(1.52 * s, 0.9, -0.1);
+    body.add(rivet);
+  });
+
+  // espada antiga fincada no topo (trofeu de rei morto-vivo)
+  const stuck = buildSwordModel();
+  stuck.scale.setScalar(1.5);
+  stuck.position.set(-0.55, 1.6, 0.35);
+  stuck.rotation.set(0.5, 0, 2.6);
+  body.add(stuck);
+
+  // gosma escorrendo na base (pulsam no idle)
   const drips = [];
-  for (let i = 0; i < 3; i++) {
-    const drip = new THREE.Mesh(new THREE.SphereGeometry(0.16 + i * 0.03, 8, 6), mDark);
-    drip.position.set(Math.sin(i * 2.4) * 1.2, 0.35 - i * 0.1, Math.cos(i * 2.4) * 1.2);
+  for (let i = 0; i < 4; i++) {
+    const drip = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.42, 0.3), mGoo);
+    drip.position.set(Math.sin(i * 2.4) * 1.35, 0.21, Math.cos(i * 2.4) * 1.35);
     drip.scale.y = 1.5;
     g.add(drip);
     drips.push(drip);
@@ -1894,6 +1939,15 @@ function makeTroll() {
 const MONSTER_FACTORIES = { slime: makeSlime, bat: makeBat, wolf: makeWolf, golem: makeGolem, kraken: makeKraken, goblin: makeGoblin, wraith: makeWraith, slimeking: makeSlimeKing, spider: makeSpiderQueen, lich: makeLich, troll: makeTroll, dragon: makeDragon };
 
 // ---------- Terrain ----------
+// Altura do terreno em qualquer ponto (MESMA formula do buildGround) —
+// usada pra pe do player/NPC/monstro acompanhar o chao em vez de afundar.
+function terrainY(x, z) {
+  const n = vnoise(x * 0.14, z * 0.14);
+  const pd = pathFactor(x, z);
+  const dp = Math.hypot(x - POND.x, z - POND.z);
+  return n * 0.35 * (1 - pd) * (dp > POND.r ? 1 : 0.15);
+}
+
 let water = null;
 function buildGround() {
   const geo = new THREE.PlaneGeometry(1080, 1080, 250, 250);
@@ -1956,6 +2010,7 @@ for (let i = 0; i < 8; i++) {
 
 function treeSpotOk(x, z) {
   if (pathFactor(x, z) > 0.12) return false;
+  if (Math.hypot(x - ARENA.x, z - ARENA.z) < 20) return false; // arena limpa
   if (Math.hypot(x - POND.x, z - POND.z) < POND.r + 2.4) return false;
   if (Math.hypot(x - SPAWN.x, z - SPAWN.z) < 6) return false;
   if (Math.hypot(x - RUINS.x, z - RUINS.z) < 14) return false;
@@ -2035,23 +2090,24 @@ function buildGrassAndRocks() {
   })();
   const tuftM = new THREE.MeshLambertMaterial({ map: TEX.grassBlade, alphaTest: 0.5, side: THREE.DoubleSide });
   addWind(tuftM, 0.14);
-  const tufts = new THREE.InstancedMesh(tuftG, tuftM, 7200);
+  const tufts = new THREE.InstancedMesh(tuftG, tuftM, 12000);
   const rockG = new THREE.DodecahedronGeometry(0.7, 0);
   const rockM = mat(0x8b8d90, { map: TEX.rock });
   const rocks = new THREE.InstancedMesh(rockG, rockM, 400);
   const dummy = new THREE.Object3D();
   let ti = 0, guard = 0;
+  const TUFT_N = 12000;
   const grassOk = (x, z) => pathFactor(x, z) <= 0.25
     && Math.hypot(x - POND.x, z - POND.z) >= POND.r + 1
     && Math.hypot(x - ARENA.x, z - ARENA.z) >= 19
     && Math.hypot(x - VILLAGE.x, z - VILLAGE.z) >= VILLAGE.r - 6;
   const gtint = [0xffffff, 0xe6ffd8, 0xd2f2be, 0xf2ffe0].map((c) => new THREE.Color(c));
-  while (ti < 7200 && guard < 90000) {
+  while (ti < TUFT_N && guard < 160000) {
     guard++;
     const x = rand(-500, 500), z = rand(-500, 500);
     if (!grassOk(x, z)) continue;
     // tufo: varias lâminas juntas (grama densa estilo Minecraft)
-    for (let j = 0; j < 6 && ti < 7200; j++) {
+    for (let j = 0; j < 6 && ti < TUFT_N; j++) {
       const bx = x + rand(-1.5, 1.5), bz = z + rand(-1.5, 1.5);
       if (!grassOk(bx, bz)) continue;
       const gy = vnoise(bx * 0.14, bz * 0.14) * 0.35 * (1 - Math.min(1, pathFactor(bx, bz)));
@@ -2073,22 +2129,24 @@ function buildGrassAndRocks() {
       x = rand(-500, 500); z = rand(-500, 500);
       ok = pathFactor(x, z) < 0.15 && Math.hypot(x - POND.x, z - POND.z) > POND.r + 2 && Math.hypot(x - ARENA.x, z - ARENA.z) > 19;
     }
+    const rsx = rand(0.7, 1.7), rsy = rand(0.55, 1.2), rsz = rand(0.7, 1.7);
     dummy.position.set(x, 0.3, z);
-    dummy.scale.set(rand(0.7, 1.7), rand(0.55, 1.2), rand(0.7, 1.7));
+    dummy.scale.set(rsx, rsy, rsz);
     dummy.rotation.set(hash(x, z) * 3, hash(z, x) * 6.28, 0);
     dummy.updateMatrix();
     rocks.setMatrixAt(i, dummy.matrix);
-    if (Math.hypot(x - SPAWN.x, z - SPAWN.z) > 4) colliders.push({ x, z, r: 0.8 });
+    // colisao proporcional ao tamanho da pedra desenhada
+    if (Math.hypot(x - SPAWN.x, z - SPAWN.z) > 4) colliders.push({ x, z, r: 0.62 * Math.max(rsx, rsz) });
   }
   tufts.receiveShadow = true;
   rocks.castShadow = true; rocks.receiveShadow = true;
   scene.add(tufts, rocks);
 
   const flowerG = new THREE.SphereGeometry(0.09, 6, 5);
-  const flowers = new THREE.InstancedMesh(flowerG, new THREE.MeshLambertMaterial({ color: 0xffffff }), 800);
+  const flowers = new THREE.InstancedMesh(flowerG, new THREE.MeshLambertMaterial({ color: 0xffffff }), 1200);
   const palette = [0xffffff, 0xffd76a, 0xff8ab0, 0xff5a5a, 0xb08aff].map((c) => new THREE.Color(c));
   let fi = 0, fg = 0;
-  while (fi < 800 && fg < 14000) {
+  while (fi < 1200 && fg < 20000) {
     fg++;
     const x = rand(-500, 500), z = rand(-500, 500);
     if (pathFactor(x, z) > 0.15) continue;
@@ -2231,24 +2289,36 @@ function buildArena() {
   ring.rotation.x = Math.PI / 2;
   ring.position.y = 0.06;
   const crystalM = new THREE.MeshStandardMaterial({
-    color: 0x7fe3ff, emissive: 0x2a7f9f, emissiveIntensity: 0.8, roughness: 0.2,
+    color: 0x7fe3ff, emissive: 0x35a8d8, emissiveIntensity: 1.7, roughness: 0.15, metalness: 0.1,
   });
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2;
-    const c = new THREE.Mesh(new THREE.OctahedronGeometry(rand(0.5, 0.9), 0), crystalM);
-    const baseY = rand(0.6, 1.4);
-    c.position.set(Math.cos(a) * 14.2, baseY, Math.sin(a) * 14.2);
+  const crystalM2 = new THREE.MeshStandardMaterial({
+    color: 0xb08aff, emissive: 0x6a4ad8, emissiveIntensity: 1.5, roughness: 0.15, metalness: 0.1,
+  });
+  for (let i = 0; i < 14; i++) {
+    const inner = i < 8;
+    const a = (i / (inner ? 8 : 6)) * Math.PI * 2 + (inner ? 0 : 0.5);
+    const r = inner ? 14.2 : 16.4;
+    const c = new THREE.Mesh(new THREE.OctahedronGeometry(inner ? rand(0.5, 0.9) : rand(0.9, 1.5), 0), inner ? crystalM : crystalM2);
+    const baseY = rand(0.6, 1.8);
+    c.position.set(Math.cos(a) * r, baseY, Math.sin(a) * r);
     c.rotation.y = rand(0, 3);
+    c.scale.y = rand(1.2, 2.0);
     c.castShadow = true;
     c.userData.baseY = baseY;
     arenaCrystals.push(c);
     g.add(c);
   }
+  // luz das cristais (2 point lights de alcance curto, custo baixo no mobile)
+  const cl1 = new THREE.PointLight(0x7fe3ff, 14, 30, 1.6);
+  cl1.position.set(10, 4, 6);
+  const cl2 = new THREE.PointLight(0xb08aff, 12, 30, 1.6);
+  cl2.position.set(-10, 4, -6);
+  g.add(cl1, cl2);
   const sky = new THREE.Mesh(
     new THREE.SphereGeometry(60, 24, 16),
     new THREE.MeshBasicMaterial({ color: 0x121a30, side: THREE.BackSide })
   );
-  const starCount = 240;
+  const starCount = 460;
   const starPos = new Float32Array(starCount * 3);
   for (let i = 0; i < starCount; i++) {
     const v = new THREE.Vector3(rand(-1, 1), rand(0.08, 1), rand(-1, 1)).normalize().multiplyScalar(rand(46, 56));
@@ -2257,10 +2327,18 @@ function buildArena() {
   const starGeo = new THREE.BufferGeometry();
   starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
   const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({
-    color: 0xcfe4ff, size: 0.35, map: particleSprite, transparent: true, opacity: 0.85,
+    color: 0xcfe4ff, size: 0.35, map: particleSprite, transparent: true, opacity: 0.9,
     depthWrite: false,
   }));
-  g.add(platform, ring, sky, stars);
+  // lua + halo (fundo espacial)
+  const moon = new THREE.Mesh(new THREE.SphereGeometry(3.6, 18, 14), new THREE.MeshBasicMaterial({ color: 0xdfe8f2 }));
+  moon.position.set(20, 30, -38);
+  const halo = new THREE.Mesh(new THREE.CircleGeometry(6.2, 24), new THREE.MeshBasicMaterial({
+    color: 0x9fc0e8, transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending, depthWrite: false,
+  }));
+  halo.position.set(20, 30, -37.8);
+  halo.lookAt(0, 6, 13.5);
+  g.add(platform, ring, sky, stars, moon, halo);
   g.position.copy(ARENA);
   scene.add(g);
 }
@@ -3463,8 +3541,8 @@ loadGltfCached('models/player.glb').then((gltf) => {
     mount.quaternion.copy(chest.quaternion).invert();
     mount.position.set(0.02, -0.02, -0.14);
     chest.add(mount);
-    sword.position.set(0.06, 0.28, 0);
-    sword.rotation.set(0.2, 0.15, -0.9);
+    sword.position.set(0.05, 0.3, -0.03);
+    sword.rotation.set(0.12, 0.08, -0.42);
     mount.add(sword);
     playerModel.userData.swordBackTransform = { parent: mount, pos: sword.position.clone(), rot: sword.rotation.clone() };
   } else {
@@ -4236,7 +4314,8 @@ function slimekingIdleAnim(model, t) {
   if (co) co.scale.setScalar(1 + Math.sin(t * 3) * 0.12);
   const mo = model.userData.mouth;
   if (mo) mo.scale.y = 0.55 + Math.max(0, Math.sin(t * 1.3)) * 0.6;
-  model.position.y = Math.abs(Math.sin(t * 2.6)) * 0.06;
+  model.position.y = (state === 'world' ? terrainY(model.position.x, model.position.z) : 0)
+    + Math.abs(Math.sin(t * 2.6)) * 0.06;
   (model.userData.drips || []).forEach((dp, i) => {
     dp.scale.y = 1.5 + Math.sin(t * 2.2 + i * 2) * 0.3;
   });
@@ -4574,21 +4653,33 @@ async function useAttack(a) {
     meleeBackRot = meleeSword.rotation.clone();
     meleeHand.add(meleeSword);
     meleeSword.position.set(0.02, -0.02, 0.08);
-    meleeSword.rotation.set(-1.35, 0, 0.1);
+    // lamea PRA FRENTE: rotacao X positiva gira a lamea (+Y) na direcao +Z (frente do golpe)
+    meleeSword.rotation.set(1.35, 0, 0.1);
   }
   setBattleMsg(`Você prepara ${a.name}...`);
   const poseBones = await castPose(playerModel, { UpperArm_R: { x: -2.2 }, LowerArm_R: { x: -0.5 } });
   if (!poseBones) await tween(0.18, (k) => { if (armR) armR.rotation.x = -2.4 * easeOut(k); });
   setBattleMsg(`Você usa ${a.name}!`);
+  // antecipacao: recua o braco/corpo antes de golpear (movimento fluido, nao robotico)
+  await tween(0.13, (k) => {
+    if (poseBones) for (const pb of poseBones) {
+      const tgt = pb.bone.name.indexOf('Upper') === 0 ? -2.65 : -0.85;
+      pb.bone.rotation.x = pb.to.x + (tgt - pb.to.x) * easeOut(k);
+    } else if (armR) armR.rotation.x = -2.4 - 0.25 * easeOut(k);
+  });
   await tween(0.2, (k) => {
     playerModel.position.copy(start).addScaledVector(dir, 3.6 * easeInOut(k));
     playerModel.position.y = Math.sin(k * Math.PI) * 0.5;
   });
-  await tween(0.1, (k) => {
-    if (armR) armR.rotation.x = -2.4 + 3.0 * k;
+  // golpe: acelera no fim (easeIn) com overshoot e assentada suave
+  await tween(0.17, (k) => {
+    const s = Math.min(1, k / 0.72);
+    const e = s * s; // easeIn cubico-ish
+    const over = Math.max(0, (k - 0.72) / 0.28);
+    if (armR) armR.rotation.x = -2.65 + 3.45 * e - over * 0.15;
     if (poseBones) for (const pb of poseBones) {
-      const tgt = pb.bone.name.indexOf('Upper') === 0 ? 0.6 : pb.to.x;
-      pb.bone.rotation.x = pb.to.x + (tgt - pb.to.x) * k;
+      const tgt = pb.bone.name.indexOf('Upper') === 0 ? 0.8 : 0.45;
+      pb.bone.rotation.x = pb.to.x + (tgt - pb.to.x) * e - over * 0.15;
     }
   });
   const hitPos = battle.enemyModel.position.clone().add(new THREE.Vector3(0, 1.4, 0));
@@ -6116,7 +6207,8 @@ function updatePlayer(dt) {
     l.fr.rotation.x = -sw;
     l.bl.rotation.x = -sw;
     l.br.rotation.x = sw;
-    h.position.y = moving ? Math.abs(Math.sin(horseState.walk * 1.7)) * 0.07 : 0;
+    h.position.y = terrainY(h.position.x, h.position.z)
+      + (moving ? Math.abs(Math.sin(horseState.walk * 1.7)) * 0.07 : 0);
     const fwd = new THREE.Vector3(Math.sin(h.rotation.y), 0, Math.cos(h.rotation.y));
     playerModel.position.copy(h.position).addScaledVector(fwd, -0.1);
     playerModel.position.y += 1.62;
@@ -6131,7 +6223,8 @@ function updatePlayer(dt) {
   } else if (playerModel.userData.gltfHolder) {
     walkTime += moving ? dt * (keys['shift'] || testFast ? 13 : 9) * (0.5 + 0.5 * mag) : 0;
     setGltfClip(playerModel, moving ? (keys['shift'] || testFast ? /run/i : /walk/i) : /idle/i);
-    playerModel.position.y = moving ? Math.abs(Math.sin(walkTime)) * 0.05 : 0;
+    playerModel.position.y = terrainY(playerModel.position.x, playerModel.position.z)
+      + (moving ? Math.abs(Math.sin(walkTime)) * 0.05 : 0);
   } else if (limbs) {
     walkTime += moving ? dt * (keys['shift'] ? 13 : 9) * (0.5 + 0.5 * mag) : 0;
     const swing = moving ? Math.sin(walkTime) * 0.55 : 0;
@@ -6140,7 +6233,8 @@ function updatePlayer(dt) {
     limbs.armR.rotation.x = moving ? -swing : idleSway;
     limbs.legL.rotation.x = -swing;
     limbs.legR.rotation.x = swing;
-    playerModel.position.y = moving ? Math.abs(Math.sin(walkTime)) * 0.08 : 0;
+    playerModel.position.y = terrainY(playerModel.position.x, playerModel.position.z)
+      + (moving ? Math.abs(Math.sin(walkTime)) * 0.08 : 0);
   }
 }
 
@@ -6161,6 +6255,7 @@ function updateEntities(dt) {
         npc.dir = Math.atan2(npc.home.x - p.x, npc.home.z - p.z);
       }
       collide(p, 0.5);
+      p.y = terrainY(p.x, p.z);
       let rd = npc.dir - npc.model.rotation.y;
       while (rd > Math.PI) rd -= Math.PI * 2;
       while (rd < -Math.PI) rd += Math.PI * 2;
@@ -6220,6 +6315,10 @@ function updateEntities(dt) {
       }
     } else {
       collide(m.model.position, 0.5);
+    }
+    if (state === 'world' && m.type !== 'bat' && m.type !== 'kraken' && m.type !== 'dragon'
+        && m.type !== 'slimeking' && !(m.type === 'wolf' && m.model.userData.gltfHolder)) {
+      m.model.position.y = terrainY(m.model.position.x, m.model.position.z);
     }
 
     if (dist > 55) {
@@ -6358,7 +6457,7 @@ function updateCamera(dt) {
       camRay.far = clen;
       const hits = camRay.intersectObjects(camBlockers, true);
       if (hits.length && hits[0].distance < clen) {
-        desired = look.clone().add(cdir.normalize().multiplyScalar(Math.max(1.6, hits[0].distance - 0.6)));
+        desired = look.clone().add(cdir.normalize().multiplyScalar(Math.max(1.8, hits[0].distance - 1.4)));
         if (desired.y < 0.8) desired.y = 0.8;
       }
     }

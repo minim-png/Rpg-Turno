@@ -305,6 +305,30 @@ clique em Novo Jogo. Toda atualizacao precisa passar nele antes do push (copia d
 12. Validado: teste de fumaca PASSA nos dois cenarios.
 
 
+## v3.11 - "Manda bala" (autorizacao dada pelo dono no lote inteiro)
+1. GOLEM/CICLOPE INVISIVEIS: CORRIGIDO - gltfWeight() decodifica skinWeight Uint8/Uint16
+   normalizado (golem/cyclop usam Uint16; player/knight float) + trava de sanidade no
+   computeGltfBox (caixa > 40 = usa setFromObject). Testado em Node com parse real:
+   golem agora escala 0.35 (2.75 alvo) e ciclope 0.37 (2.8) com pe no chao.
+2. REI DOS SLIMES NOVO (dono: "tres bolinhas estranhas/horriveis"): refeito voxel medieval
+   medonho - gelatina CUBO translucida escura, nucleo vermelho pulsante, olhos acesos com
+   sobrancelhas bravas, boca com dentes, coroa de ferro/ouro com gema, ombreiras de armadura
+   e espada antiga fincada no topo. Mesmo contrato de userData (body/crown/core/drips/mouth)
+   entao o idle anim e o ataque continuam funcionando.
+3. ESPADA: lamea agora PRA FRENTE na mao (rotacao X positiva; antes -1.35 apontava pra tras,
+   estilo adaga de anime invertido); nas costas mais engainhada (menos torta: tilt -0.9->-0.42);
+   golpe fluido: antecipacao (recuo do braco) + aceleracao no fim do golpe (easeIn) + overshoot.
+4. CAMERA NA CASA: margem do raycast 0.6 -> 1.4 (camera para mais longe da parede).
+5. PE AFUNDADO NO CHAO: terrainY() replica a formula exata do terreno; player (GLB/procedural),
+   cavalo, NPCs e monstros (menos voadores/nadador/rei-slime) acompanham a altura do chao.
+6. GRAMA MAIS DENSA: 7200 -> 12000 tufos (72k lâminas), flores 800 -> 1200.
+7. ARENA: arvore removida (treeSpotOk agora exclui raio 20 da arena); cristais 6 -> 14 em dois
+   aneis (azuis + roxos) com brilho 0.8 -> 1.7 e 2 point lights cianas; estrelas 240 -> 460;
+   lua com halo no fundo espacial. Chao azul-meio-cinza mantido.
+8. PEDRAS DO MAPA: colisao agora proporcional ao tamanho desenhado (antes r=0.8 fixo vs pedra
+   de escala 1.7 - dava sensacao de atravessar). Dono mandou print de "construcoes estranhas"
+   mas o upload nao chegou no repo - se forem outras estruturas, aguardar a print.
+
 ## PENDENTES DO DONO (reportados a noite, prints vem amanha - NAO corrigir sem autorizacao)
 1. Golem e Ciclope INVISIVEIS de novo - CAUSA RAIZ CONFIRMADA COM TESTE EM NODE (diag com parse
  real dos GLBs, 3 cenrios):
